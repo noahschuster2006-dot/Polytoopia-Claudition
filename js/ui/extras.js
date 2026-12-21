@@ -282,6 +282,9 @@
     const g = G.newGame({ mode: 'perfection', map: Tut.map(), mapType: 'custom', difficulty: 'easy', seed: 4242, tag: 'tutorial', turnLimit: 30,
       players: [{ faction: 'hollenvar', skin: Math.max(0, ...(P.unlocked.hollenvar || [0])), human: true }, { faction: 'marovia', skin: 0, persona: 'turtle' }] });
     g.replay.off = true;
+    // a gentle introduction: the camp's guardian stays home and sends no raiders
+    g.tameWilds = true;
+    for (const w of g.units.filter(x => x.owner < 0)) { w.leash = 1; if (w.type === 'marauder') { w.type = 'wolf'; w.hp = Math.min(w.hp, SL.UNITS.wolf.hp); } }
     SL.GameUI.start(g);
     const u = g.units.find(x => x.owner === 0);
     tst = { g, i: 0, ux: u.x, uy: u.y, grow: grow(g), techs: Object.keys(g.players[0].techs).length, diploOpened: false };

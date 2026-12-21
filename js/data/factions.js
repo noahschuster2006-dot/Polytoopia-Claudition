@@ -418,7 +418,7 @@
   { id: 'oakenkin', n: 'Oakenkin', cat: 'fantasy', lore: 'Walking trees and their sapling kin, slow to anger and slower to fall.',
     c: ['#6a4a2a', '#8ac04a', '#8a6a4a'], head: 'leafy', city: 'grove', mount: 'stag', b: ['#78b858', 'oak', '#3a7a2a', '#8a8a7a', .5, .1, 0],
     tech: 'gathering', trait: 'regrowth', ai: [.3, .2, .5],
-    A: ['defender', 'Sapling Guard', { hp: 16 }, ['+regen'], { body: 'treant', small: true }],
+    A: ['defender', 'Sapling Guard', { hp: 15 }, ['+regen'], { body: 'treant', small: true }],
     B: ['archer', 'Thorn Thrower', {}, ['+poison'], { weapon: 'thorn', body: 'treant', small: true }, 'forestry'],
     S: ['Wildwood Ancient', { hp: 50 }, ['+regen'], { body: 'treant', big: true }],
     L: ['Masks of the Wild Gods', '#2a6a2a', '#f8f8e8', '#c0ffb0', 'leaves', ['mask', 'flower', 'glowEyes']] },

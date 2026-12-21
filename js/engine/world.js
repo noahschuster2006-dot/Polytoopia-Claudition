@@ -355,7 +355,7 @@
     g.wildsDue = false;
     const w = g.map.w;
     // camps call raiders every few rounds while they have room
-    if (g.turn > 2 && g.turn % 4 === 0) {
+    if (g.turn > 2 && g.turn % 4 === 0 && !g.tameWilds) {
       for (let i = 0; i < g.map.tiles.length; i++) {
         if (!g.map.tiles[i].camp) continue;
         const x = i % w, y = (i / w) | 0;
@@ -377,7 +377,7 @@
       if (s0.ab.has('regen')) u.hp = Math.min(s0.maxHp, u.hp + 2);
       u.moved = u.attacked = false; u.frozen = 0;
       const lx = u.lair != null ? u.lair % w : u.x, ly = u.lair != null ? (u.lair / w) | 0 : u.y;
-      const leash = u.raider ? 6 : 3;
+      const leash = u.leash != null ? u.leash : u.raider ? 6 : 3;
       let acted = false;
       // 1. strike anything in reach
       let tg = wildTargets(g, u, s0).sort((a, b) => a.hp - b.hp)[0];

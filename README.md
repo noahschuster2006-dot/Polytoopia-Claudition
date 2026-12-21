@@ -21,18 +21,49 @@ There is no build step and nothing to install: open `index.html` in a modern bro
   - 4 purchasable city upgrades (Barracks, Bastion, Shipyard, Sanctum) and 10 tile buildings.
 - **Tech tree**: 25 techs in 5 branches.
 - **Worlds**: land and sea maps in 6 map types and 6 sizes, with biome-blended generation and ruins, villages, fish and leviathans.
-- **Game modes**: Score Rush (30 turns), Conquest, Renown (10k points) and Custom. Four AI difficulties, and **hotseat** play for 2–6 players on one device.
-- **Skin packs**: every faction has 5 skins (Common, Rare, Rare, Epic and **Legendary**).
-  - Winning unlocks them in order.
-  - Legendary packs unlock on Hard or Crazy wins. They add auras, particle effects and extra detail on units and cities, and are themed as genre homages.
+- **Game modes**: Score Rush (30 turns), Conquest, Renown (10k points) and Custom, plus **hotseat** play for 2–6 players on one device. Monsters, seasons, diplomacy and live fog can each be switched off in the game setup.
+- **AI**:
+  - Every AI has a personality: **Rusher** (early armies, attacks early), **Turtle** (walls and defenders, stays home), **Builder** (economy and its wonder) or **Balanced**.
+  - Difficulty comes from smarter play, not bonus stars. Higher levels focus fire, finish wounded units, retreat damaged ones, weigh danger, save up for plans and coordinate sieges.
+- **Diplomacy**:
+  - Meeting a faction starts a 3-turn truce.
+  - You can propose peace (optionally adding stars), propose an alliance after 3 turns of peace, send tribute, or declare war.
+  - Allies share vision and win together.
+  - Breaking a treaty makes you treacherous for 10 turns, and your victim's allies join the war.
+  - The AI remembers how you treated it.
+- **Wonders**: each of the 60 factions has its own monument. Build it once, in a level 3+ city, for 18 stars. It adds 400 score and a small bonus (stars, defence, vision, healing, cheaper techs, faster boats and more). Whoever holds the city keeps the bonus.
+- **The Wilds**:
+  - Marauder camps guard ruins and send raiders every few turns.
+  - Wolves, marauders, trolls, drakes and sea serpents attack anything nearby and pay a bounty when slain.
+  - Move a unit onto a camp to raze it for 6 stars.
+- **Seasons and weather**:
+  - Seasons change every 4 turns.
+  - In winter, snow stops units entering cold lands, forests and mountains. Cold-climate factions and mountaineers don't mind, and roads stay clear.
+  - Storms roam the sea, mostly in autumn and winter. A boat entering one stops, and boats inside move 1 less.
+- **Fog of war**: you only see what your units and cities see right now. Faded markers show where enemies were last spotted, and how many turns ago.
+- **Match replays**: the engine is fully deterministic, so every match is stored as its starting options plus each action. The last 5 finished matches can be watched again with animation, speed control, a turn slider, and either a full view or the player's own view.
+- **Daily challenge**: one seed, faction, rival set, map and rule twist per day, the same for everyone. Each day has a local leaderboard, and your streak is tracked.
+- **Tutorial**: a guided first match on a small fixed island. It covers moving, founding cities, growing, research, training, monsters and diplomacy.
+- **Skins and achievements**:
+  - Every faction has **11 looks**: the default, 8 themed skins and **2 Legendary** skins.
+  - Winning unlocks skins 1–4 in order.
+  - 13 **achievements** (such as *Unbroken*: win without losing a city) unlock skins 6–9 for the faction you played them with.
+  - Legendary I unlocks on Hard or Crazy wins. Legendary II unlocks when you earn all four achievement skins, or win on Crazy.
+  - Legendary skins add auras, particle effects and extra detail, and are themed as genre homages.
 - **Menus and tools**:
   - An animated splash screen, and a main menu with a live AI diorama.
   - A faction codex, skin collection and hall of records.
   - Settings, a how-to-play page, and save/load with autosave every turn.
 - **World editor**:
   - Paint terrain, resources, villages, ruins, roads, cities, units and start slots.
+  - Paint marauder camps too.
   - Save, export or import maps as JSON, and play them directly.
-- Original generative music and sound effects (WebAudio).
+  - **Share codes** pack a map into a short text code (a 16×16 map is about 500 characters) that a friend can paste in.
+- **Sound** (WebAudio, all original):
+  - Every projectile has its own launch and impact sound: arrows, darts, bullets, stones, rocks, cannonballs, shells, bombs, javelins, magic, lightning, fire, thorns and webs.
+  - Melee hits sound different for blades, clubs, axes and claws.
+  - Each faction family (Tribe, Myth, Evil, Fantasy) has its own musical theme: scale, tempo, motif and percussion.
+- **Accessibility**: colour-blind palettes (red–green safe, blue–yellow safe, or symbols only), with a symbol on every city, unit and name. Text can be scaled from 90% to 150%, and motion can be reduced.
 - **Animation everywhere**:
   - **Units, idle:** units breathe, sway their weapons, fidget and hop. Mounts graze and swish their tails, wings flap, and boats bob and roll.
   - **Moving:** units hop tile to tile with a stride cycle and kick up dust; boats leave a wake.
@@ -60,6 +91,7 @@ There is no build step and nothing to install: open `index.html` in a modern bro
 | End turn | `Space` or `Enter`. |
 | Next unit | `N`. |
 | Tech tree | `T`. |
+| Diplomacy | `D`. |
 | Menu | `Esc`. |
 
 ## Project layout
@@ -71,8 +103,9 @@ js/util.js          RNG, math, colour helpers
 js/data/            techs, units & abilities, traits, factions, skins, names
 js/engine/          map generation, game rules, AI (DOM-free)
 js/render/          procedural unit/world art and the isometric view
-js/ui/              profile/storage, audio, menus, in-game UI, editor
-tools/              Node scripts (engine loader, balance simulator)
+js/ui/              profile/storage, audio, menus, in-game UI, editor,
+                    extras (achievements, daily, replays, tutorial, map codes, accessibility)
+tools/              Node scripts (engine loader, balance simulator, difficulty ladder)
 ```
 
 ## Balance simulator
@@ -86,6 +119,12 @@ node tools/sim.js 480 4 30 16
 The arguments are: games, players per game, turns, map size.
 
 Tuning is checked at 2, 4 and 6 players, because some traits only stand out in crowded games.
+
+The difficulty ladder plays games with mixed AI levels. It rotates every faction through every level, then reports each level's win rate and relative score:
+
+```bash
+node tools/ladder.js 80 30 16
+```
 
 A second tool audits unit prices. Every unit duels every base unit, and the tool compares each faction unique's combat value per star with the base unit it's built from:
 
