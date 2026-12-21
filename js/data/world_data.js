@@ -22,7 +22,7 @@
   // fid: [name, bonus, shape]  shapes are drawn by SL.Art.drawWonder
   const W = {
     valdren: ['The Longship Pyre', 'tides', 'ship'], ashkari: ['Oasis of Mirrors', 'bounty', 'dome'], tenmori: ['Thousand-Bell Pagoda', 'bulwark', 'pagoda'],
-    quilloa: ['Sun Gate of the Peaks', 'vigil', 'gate'], marovia: ['The Grand Forum', 'renown', 'columns'], zambaru: ['Great Baobab Council', 'feast', 'tree'],
+    quilloa: ['Sun Gate of the Peaks', 'bounty', 'gate'], marovia: ['The Grand Forum', 'renown', 'columns'], zambaru: ['Great Baobab Council', 'feast', 'tree'],
     hollenvar: ['The Endless Mill', 'bounty', 'tower'], ixtaca: ['Pyramid of Five Suns', 'lore', 'ziggurat'], seluun: ['Sky Burial Cairn', 'vigil', 'obelisk'],
     koralai: ['Coral Throne', 'tides', 'shell'], dravik: ['The First Furnace', 'muster', 'tower'], lumeri: ['Lantern Lighthouse', 'vigil', 'lighthouse'],
     ombasi: ['Hanging Rain Gardens', 'feast', 'tree'], tsurai: ['Ice Mother Totem', 'mending', 'totem'], velloran: ['Masquerade Opera', 'renown', 'dome'],

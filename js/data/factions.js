@@ -34,7 +34,7 @@
   { id: 'quilloa', n: 'Quilloa', cat: 'tribe', lore: 'Terrace-builders of the high peaks who herd woolly beasts through thin air.',
     c: ['#7b4fa0', '#f2c14e', '#b9825a'], head: 'beanie', city: 'terrace', mount: 'llama', b: ['#a9c07a', 'round', '#5b8a3c', '#b0896b', .15, .35, -.05],
     tech: 'climbing', trait: 'mountaineer', ai: [.4, .2, .7],
-    A: ['warrior', 'Peak Runner', {}, ['+creep'], { weapon: 'club' }],
+    A: ['warrior', 'Peak Runner', { cost: 2 }, ['+creep'], { weapon: 'club' }],
     B: ['archer', 'Sling Thrower', { atk: 2.5 }, [], { weapon: 'sling' }, 'mining'],
     S: ['Sky Condor', { hp: 30, atk: 4, def: 3, mv: 2 }, ['+fly'], { body: 'bird', tint: '#3a3a3a' }],
     L: ['Sun-Gold Emperor', '#f5c000', '#7a1d1d', '#ffe680', 'sparkle', ['crown', 'cape', 'gold']] },
@@ -457,7 +457,7 @@
     const base = SL.UNITS[bt];
     const u = Object.assign({}, base, st, { id: fid + '_' + key, name, ab: abApply(base.ab, ch), look: Object.assign({}, base.look, look), faction: fid, baseType: bt, unique: true });
     if (tech) u.tech = tech;
-    u.cost = SL.priceUnit(base, u);
+    u.cost = st.cost != null ? st.cost : SL.priceUnit(base, u); // an explicit price wins over the formula
     return u;
   }
   SL.buildFactions = function () {
