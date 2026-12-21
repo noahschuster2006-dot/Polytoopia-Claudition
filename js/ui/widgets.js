@@ -71,7 +71,10 @@
       if (opts.bg !== false) { const g = ctx.createRadialGradient(cw / 2, ch * 0.75, 2, cw / 2, ch * 0.75, cw * 0.6); g.addColorStop(0, SL.U.rgba(skin.ground, 0.9)); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch); }
       const def = SL.UNITS[type];
       const sc = (opts.scale || 1) * ch / 52 / (def.super ? 1.4 : 1);
-      SL.Art.drawUnit(ctx, cw / 2, ch * 0.88, sc, { type, faction: fid, skin, t, boat: opts.boat });
+      // showcase loop: every few seconds the unit hops and swings its weapon
+      const cyc = (t + (fid.length * 0.37)) % 3.6, pose = {};
+      if (cyc < 0.55 && !opts.boat) { const k = cyc / 0.55; pose.arm = k < 0.4 ? -1.8 * (k / 0.4) : -1.8 + 3 * Math.min(1, (k - 0.4) / 0.25) * (1 - Math.max(0, (k - 0.65) / 0.35)); pose.hop = Math.sin(k * Math.PI) * 4; pose.lean = k < 0.4 ? -0.15 * k / 0.4 : 0.15 * (1 - k); }
+      SL.Art.drawUnit(ctx, cw / 2, ch * 0.88, sc, { type, faction: fid, skin, t, boat: opts.boat, pose });
     };
     return skin.legendary || opts.live ? W.liveCanvas(w, h2, draw) : W.canvas(w, h2, (c, a, b) => draw(c, a, b, 0));
   };

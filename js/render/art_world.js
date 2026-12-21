@@ -17,11 +17,23 @@
     P(ctx, [cx + hw, cy, cx, cy + hh, cx, cy + hh + d, cx + hw, cy + d], D(col, -0.4));
     P(ctx, A.diamond(cx, cy, hw, hh), top);
     P(ctx, [cx, cy - hh, cx + hw, cy, cx, cy + hh], D(top, -0.035));
+    // rim light on the sun-facing edges and a dark crease at the base
+    ctx.globalAlpha = 0.28; A.line(ctx, [cx - hw + 1, cy, cx, cy - hh + 0.5, cx + hw - 1, cy], D(top, 0.35), 1.2 * s); ctx.globalAlpha = 1;
+    ctx.globalAlpha = 0.18; A.line(ctx, [cx - hw, cy + d, cx, cy + hh + d, cx + hw, cy + d], '#000', 1 * s); ctx.globalAlpha = 1;
   };
   A.drawWater = function (ctx, cx, cy, s, deep, t, seed) {
     const hw = A.TW / 2 * s, hh = A.TH / 2 * s, oy = A.DEPTH * s * 0.75;
-    const col = deep ? '#2b74b8' : '#4fb3e0';
-    P(ctx, A.diamond(cx, cy + oy, hw, hh), col);
+    P(ctx, A.diamond(cx, cy + oy, hw, hh), deep ? '#2b74b8' : '#4fb3e0');
+    A.waterDetail(ctx, cx, cy, s, deep, t, seed, true);
+  };
+  // animated part of a water tile (the flat base can come from a cached sprite)
+  A.waterDetail = function (ctx, cx, cy, s, deep, t, seed, fine) {
+    const hw = A.TW / 2 * s, hh = A.TH / 2 * s, oy = A.DEPTH * s * 0.75;
+    // slow light caustics: a lighter inner diamond that breathes
+    if (fine) {
+    const br = 0.5 + Math.sin(t * 0.9 + seed * 1.3) * 0.5;
+    ctx.globalAlpha = deep ? 0.035 + br * 0.035 : 0.045 + br * 0.045; P(ctx, A.diamond(cx, cy + oy, hw * 0.62, hh * 0.62), '#ffffff'); ctx.globalAlpha = 1;
+    }
     const ph = t * 1.2 + seed * 0.7;
     ctx.globalAlpha = 0.35;
     const sx = Math.sin(ph) * hw * 0.25;
@@ -55,10 +67,18 @@
       case 'oak': default: R(ctx, x - 1.3 * s, y - 6 * s, 2.6 * s, 6 * s, trunk); C(ctx, x, y - 11 * s, 6 * s, col, 7); P(ctx, [x, y - 17 * s, x + 6 * s, y - 11 * s, x, y - 5 * s], dk); break;
     }
   };
-  A.drawForest = function (ctx, cx, cy, s, kind, col, seed) {
+  A.drawForest = function (ctx, cx, cy, s, kind, col, seed, t) {
     const spots = [[-9, 1], [6, -2], [-1, 6], [10, 5]];
     const n = 3 + (seed % 2);
-    for (let i = 0; i < n; i++) A.drawTree(ctx, cx + spots[i][0] * s, cy + spots[i][1] * s, s * (0.85 + ((seed >> i) % 3) * 0.08), kind, i % 2 ? D(col, -0.06) : col);
+    for (let i = 0; i < n; i++) {
+      const x = cx + spots[i][0] * s, y = cy + spots[i][1] * s;
+      // wind: a gust travels across the map, plus a gentle per-tree sway
+      const sw = t == null ? 0 : (Math.sin(t * 1.3 + i * 1.7 + (seed % 17)) * 0.05 + Math.max(0, Math.sin(t * 0.4 - cx * 0.004)) * 0.06) * (kind === 'crystal' || kind === 'cactus' ? 0.2 : 1);
+      // skew about the trunk base, then undo (cheaper than save/restore per tree)
+      if (sw) ctx.transform(1, 0, -sw, 1, sw * y, 0);
+      A.drawTree(ctx, x, y, s * (0.85 + ((seed >> i) % 3) * 0.08), kind, i % 2 ? D(col, -0.06) : col);
+      if (sw) ctx.transform(1, 0, sw, 1, -sw * y, 0);
+    }
   };
   A.drawMountain = function (ctx, cx, cy, s, col, seed) {
     const peaks = seed % 2 ? [[-7, 3, 15, 9], [7, 2, 12, 8]] : [[0, 2, 19, 11], [-10, 5, 9, 6]];
@@ -72,9 +92,9 @@
   // ---- resources ----
   A.drawResource = function (ctx, cx, cy, s, res, t) {
     switch (res) {
-      case 'fruit': for (const [dx, dy] of [[-6, 2], [5, 4]]) { C(ctx, cx + dx * s, cy + (dy - 3) * s, 4 * s, '#3f8f3a', 7); for (const [a, b] of [[-2, -4], [1.5, -2.5], [-0.5, -1]]) C(ctx, cx + (dx + a) * s, cy + (dy + b - 1) * s, 1.1 * s, '#e8483a', 5); } break;
-      case 'crop': for (let i = -2; i <= 2; i++) { const x = cx + i * 4 * s, y = cy + Math.abs(i) * 1 * s; A.line(ctx, [x, y + 3 * s, x, y - 6 * s], '#c8a030', 1.2 * s); P(ctx, [x - 1.5 * s, y - 5 * s, x, y - 9 * s, x + 1.5 * s, y - 5 * s], '#f0c840'); } break;
-      case 'game': { const x = cx + 4 * s, y = cy + 3 * s; P(ctx, [x - 5 * s, y - 6 * s, x + 4 * s, y - 6 * s, x + 4 * s, y - 2 * s, x - 5 * s, y - 2 * s], '#a0703a'); for (const dx of [-4, -2, 2, 3]) R(ctx, x + dx * s, y - 2 * s, 1 * s, 3 * s, '#7a5028'); P(ctx, [x + 3 * s, y - 6 * s, x + 7 * s, y - 9 * s, x + 7 * s, y - 6 * s], '#a0703a'); A.line(ctx, [x + 6 * s, y - 9 * s, x + 5 * s, y - 13 * s], '#d8c8a0', 0.8 * s); break; }
+      case 'fruit': for (const [dx, dy] of [[-6, 2], [5, 4]]) { const r = 4 * s * (1 + Math.sin(t * 2 + dx) * 0.04); C(ctx, cx + dx * s, cy + (dy - 3) * s, r, '#3f8f3a', 7); for (const [a, b] of [[-2, -4], [1.5, -2.5], [-0.5, -1]]) C(ctx, cx + (dx + a) * s, cy + (dy + b - 1) * s, 1.1 * s, '#e8483a', 5); } break;
+      case 'crop': for (let i = -2; i <= 2; i++) { const x = cx + i * 4 * s, y = cy + Math.abs(i) * 1 * s, w = Math.sin(t * 2.2 + i * 0.8) * 1.6 * s; A.line(ctx, [x, y + 3 * s, x + w * 0.5, y - 2 * s, x + w, y - 6 * s], '#c8a030', 1.2 * s); P(ctx, [x + w - 1.5 * s, y - 5 * s, x + w * 1.3, y - 9 * s, x + w + 1.5 * s, y - 5 * s], '#f0c840'); } break;
+      case 'game': { const hop = Math.max(0, Math.sin(t * 1.1) - 0.93) * 40 * s, x = cx + 4 * s, y = cy + 3 * s - hop; P(ctx, [x - 5 * s, y - 6 * s, x + 4 * s, y - 6 * s, x + 4 * s, y - 2 * s, x - 5 * s, y - 2 * s], '#a0703a'); for (const dx of [-4, -2, 2, 3]) R(ctx, x + dx * s, y - 2 * s, 1 * s, 3 * s, '#7a5028'); P(ctx, [x + 3 * s, y - 6 * s, x + 7 * s, y - 9 * s, x + 7 * s, y - 6 * s], '#a0703a'); A.line(ctx, [x + 6 * s, y - 9 * s, x + 5 * s, y - 13 * s], '#d8c8a0', 0.8 * s); break; }
       case 'ore': for (const [dx, dy, c] of [[-4, 4, '#8a8a9a'], [3, 5, '#a0a0b0'], [0, 2, '#c8a0ff']]) { P(ctx, [cx + (dx - 3) * s, cy + dy * s, cx + dx * s, cy + (dy - 5) * s, cx + (dx + 3) * s, cy + dy * s], c); } break;
       case 'fish': { const j = Math.sin(t * 3) * 2 * s; for (const [dx, dy] of [[-6, 4], [5, 8]]) { const x = cx + dx * s, y = cy + dy * s + j; P(ctx, [x - 4 * s, y, x, y - 2 * s, x + 3 * s, y, x, y + 2 * s], '#f0a040'); P(ctx, [x - 4 * s, y, x - 7 * s, y - 2 * s, x - 7 * s, y + 2 * s], '#e08a30'); } break; }
       case 'leviathan': { const j = Math.sin(t * 1.5) * 2 * s, x = cx, y = cy + 6 * s + j; P(ctx, [x - 10 * s, y, x - 4 * s, y - 5 * s, x + 6 * s, y - 4 * s, x + 10 * s, y, x, y + 1 * s], '#3a4a6a'); P(ctx, [x + 9 * s, y - 1 * s, x + 14 * s, y - 8 * s, x + 12 * s, y - 1 * s, x + 16 * s, y - 5 * s, x + 13 * s, y + 1 * s], '#3a4a6a'); A.line(ctx, [x - 4 * s, y - 5 * s, x - 6 * s, y - 10 * s], '#e0f0ff', 1 * s); break; }

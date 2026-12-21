@@ -279,6 +279,11 @@
         while (G.unit(g, u0.id) && !u2.attacked) { const t2 = bestAttack(g, u2); if (!t2) break; yield { type: 'attack', res: G.attack(g, u2, t2) }; }
         continue;
       }
+      // nomads settle where they stand (founding needs a unit that has not moved yet)
+      if (G.trait(g, pid) === 'nomads' && !u2.moved && !u2.attacked && G.canFound(g, u2) && g.players[pid].stars >= G.foundCost(g, pid) + 3 && G.rand(g) < 0.6) {
+        const fx = u2.x, fy = u2.y;
+        if (G.doUnitAction(g, u2, 'found')) { yield { type: 'found', x: fx, y: fy }; continue; }
+      }
       const mv = chooseMove(g, u2, pid, smart);
       if (mv) {
         const fx = u2.x, fy = u2.y;
@@ -288,10 +293,6 @@
         if (u3) {
           t = bestAttack(g, u3);
           if (t) yield { type: 'attack', res: G.attack(g, u3, t) };
-          const u4 = G.unit(g, u0.id);
-          if (u4 && G.trait(g, pid) === 'nomads' && G.canFound(g, u4) && g.players[pid].stars >= 9 && G.rand(g) < 0.8) {
-            const a = G.doUnitAction(g, u4, 'found'); if (a) yield { type: 'found', x: u4.x, y: u4.y };
-          }
         }
       }
     }

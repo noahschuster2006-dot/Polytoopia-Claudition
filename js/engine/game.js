@@ -174,7 +174,7 @@
     if (s.ab.has('scout')) s.vision += 1;
     if (u.owner >= 0 && G.has(g, u.owner, 'cartography')) s.vision += 1;
     if (tr === 'explorers') s.vision += 1;
-    if (tr === 'skyborn' && s.ab.has('fly')) s.vision += 1;
+    if (tr === 'skyborn' && s.ab.has('fly')) { s.vision += 1; s.maxHp += 2; }
     if (G.T(g, u.x, u.y) && G.T(g, u.x, u.y).t === 'mountain') s.vision += 1;
     return s;
   };
@@ -321,12 +321,14 @@
     let atk = as.atk;
     const atr = G.trait(g, a.owner), dtr = G.trait(g, d.owner);
     if (adjAlly(g, a, o => G.stats(g, o).ab.has('rally'))) atk += 0.5;
-    if ((as.ab.has('berserk') && a.hp < as.maxHp / 2) || (atr === 'berserkers' && a.hp < as.maxHp * 0.6)) atk *= 1.5;
+    if ((as.ab.has('berserk') && a.hp < as.maxHp / 2) || (atr === 'berserkers' && a.hp < as.maxHp * 0.7)) atk *= 1.5;
     if (as.ab.has('charge') && a.moved) atk += 1;
     const at = G.T(g, a.x, a.y);
     if (atr === 'ambush' && (at.t === 'forest' || at.t === 'mountain')) atk += 1;
+    const dtl = G.T(g, d.x, d.y);
     if (atr === 'phalanx' && adjAlly(g, a)) atk += 0.25;
     let def = ds.def;
+    if (dtr === 'ambush' && (dtl.t === 'forest' || dtl.t === 'mountain')) def += 0.5;
     if (adjAlly(g, d, o => G.stats(g, o).ab.has('guard'))) def += 0.5;
     if (dtr === 'phalanx' && adjAlly(g, d)) def += 0.5;
     if (d.poison > 0) def *= 0.7;
@@ -360,12 +362,12 @@
       return res;
     }
     const f = G.forces(g, a, d);
-    res.dmg = f.dmg;
+    res.dmg = f.dmg; res.arng = as.rng; res.drng = f.ds ? f.ds.rng : 1;
     d.hp -= f.dmg;
     if (as.ab.has('poison')) d.poison = 2;
     if (as.ab.has('freeze')) d.frozen = 1;
     const ltr = G.trait(g, a.owner);
-    const steal = (as.ab.has('lifesteal') ? 0.5 : 0) + (ltr === 'vampiric' ? 0.34 : 0);
+    const steal = (as.ab.has('lifesteal') ? 0.5 : 0) + (ltr === 'vampiric' ? 0.5 : 0);
     if (steal) a.hp = Math.min(as.maxHp, a.hp + Math.round(f.dmg * steal));
     if (as.ab.has('splash')) {
       for (const o of g.units.slice()) if (o !== d && G.enemy(g, o.owner, a.owner) && U.dist(o.x, o.y, d.x, d.y) === 1) {
@@ -406,7 +408,7 @@
     const ks = G.stats(g, killer), tr = G.trait(g, killer.owner);
     if (ks.ab.has('zealous')) killer.hp = Math.min(ks.maxHp, killer.hp + 4);
     if (tr === 'bloodlust') { killer.hp = Math.min(ks.maxHp, killer.hp + 5); killer.bonusMv = 1; }
-    if (tr === 'berserkers') killer.hp = Math.min(ks.maxHp, killer.hp + 2);
+    if (tr === 'berserkers') killer.hp = Math.min(ks.maxHp, killer.hp + 3);
     if (tr === 'plunder') kp.stars += 2;
     if (tr === 'raise' && !kp._raised && !G.unitAt(g, victim.x, victim.y) && G.isLand(G.T(g, victim.x, victim.y))) {
       kp._raised = true;
@@ -423,7 +425,7 @@
   };
 
   // ---------- cities ----------
-  G.cityNeed = (g, c) => c.level + 1 - (c.level >= 2 && c.owner >= 0 && G.trait(g, c.owner) === 'fertile' ? 1 : 0);
+  G.cityNeed = (g, c) => c.level + 1 - (c.level >= 3 && c.owner >= 0 && G.trait(g, c.owner) === 'fertile' ? 1 : 0);
   G.addPop = function (g, c, n) {
     if (!c) return;
     c.pop += n;
@@ -446,7 +448,9 @@
     const tr = G.trait(g, c.owner);
     if (cap && tr === 'traders') s += 1;
     let gems = 0;
-    for (const t of g.map.tiles) {
+    // economy traits pay out in a player's first four cities only, so they don't snowball on big maps
+    const early = (tr === 'gemrich' || tr === 'sanctified') && g.cities.filter(o => o.owner === c.owner && o.id < c.id).length < 4;
+    if (early) for (const t of g.map.tiles) {
       if (t.terr !== c.id || !t.imp) continue;
       if (t.imp === 'mine' && tr === 'gemrich' && gems < 1) { s += 1; gems++; }
       if (t.imp === 'shrine' && tr === 'sanctified') s += 1;
@@ -612,7 +616,7 @@
     if (tr === 'industrious' && k !== 'shrine' && k !== 'market' && k !== 'customs') c -= 1;
     if (tr === 'traders' && (k === 'market' || k === 'customs')) c -= 3;
     if (tr === 'tidecaller' && k === 'port') c -= 3;
-    if (tr === 'sanctified' && k === 'shrine') c -= 2;
+    if (tr === 'sanctified' && k === 'shrine') c -= 1;
     return Math.max(1, c);
   };
   G.tileActions = function (g, pid, x, y) {
@@ -697,7 +701,7 @@
     if (t.ruin && !u.attacked && !u.frozen) out.push({ id: 'ruin', name: 'Examine Ruins', cost: 0, ok: true });
     if (s.ab.has('heal') && fresh) out.push({ id: 'heal', name: 'Heal Others', cost: 0, ok: true });
     if (s.ab.has('explode') && !u.attacked && !u.frozen) out.push({ id: 'explode', name: 'Explode', cost: 0, ok: true });
-    if (G.trait(g, u.owner) === 'nomads' && fresh && !u.boat && G.canFound(g, u)) out.push({ id: 'found', name: 'Found Settlement', cost: 5, ok: p.stars >= 5 });
+    if (G.trait(g, u.owner) === 'nomads' && fresh && !u.boat && G.canFound(g, u)) { const fc = G.foundCost(g, u.owner); out.push({ id: 'found', name: 'Found Settlement', cost: fc, ok: p.stars >= fc }); }
     if (G.has(g, u.owner, 'tactics') && fresh && u.promos.length < 3) out.push({ id: 'drill', name: 'Drill (+1 XP)', cost: 4, ok: p.stars >= 4 });
     if (u.boat && t.imp === 'port' && G.terrOwner(g, t) === u.owner) {
       const yard = U.neighbors(u.x, u.y, g.map.w, g.map.h).some(([a, b]) => { const c = G.cityAt(g, a, b); return c && c.owner === u.owner && c.upgrades.shipyard; });
@@ -712,11 +716,12 @@
     if (!SL.UNITS[u.type].super) out.push({ id: 'disband', name: 'Disband', cost: 0, ok: true });
     return out;
   };
+  G.foundCost = (g, pid) => 5 + 2 * (g.players[pid].founded || 0);
   G.canFound = function (g, u) {
     const t = G.T(g, u.x, u.y);
     if (!G.isLand(t) || t.t === 'mountain' || t.city >= 0 || t.village) return false;
     if (t.terr >= 0 && G.terrOwner(g, t) !== u.owner) return false;
-    return !g.cities.some(c => U.dist(c.x, c.y, u.x, u.y) < 2) && !g.map.tiles.some((o, i) => o.village && U.dist(i % g.map.w, Math.floor(i / g.map.w), u.x, u.y) < 2);
+    return !g.cities.some(c => U.dist(c.x, c.y, u.x, u.y) < 3) && !g.map.tiles.some((o, i) => o.village && U.dist(i % g.map.w, Math.floor(i / g.map.w), u.x, u.y) < 2);
   };
   G.doUnitAction = function (g, u, id, arg) {
     const a = G.unitActions(g, u).find(o => o.id === id);
@@ -734,7 +739,7 @@
       for (const o of g.units.slice()) if (G.enemy(g, o.owner, u.owner) && U.dist(o.x, o.y, u.x, u.y) === 1) { o.hp -= 4; res.hits.push({ x: o.x, y: o.y, dmg: 4 }); if (o.hp <= 0) G.kill(g, o, u); }
       G.kill(g, u, null);
     } else if (id === 'found') {
-      const c = G.makeCity(g, u.x, u.y, u.owner, false); u.moved = u.attacked = true; res.city = c; c.workshop = 1; G.addPop(g, c, 1);
+      const c = G.makeCity(g, u.x, u.y, u.owner, false); u.moved = u.attacked = true; res.city = c; p.founded = (p.founded || 0) + 1;
       G.msg(g, `${p.name} founded ${c.name}.`, u.owner);
     } else if (id === 'drill') { u.xp++; u.moved = u.attacked = true; }
     else if (id.startsWith('boat:')) { u.boat = id.slice(5); u.hp = Math.min(u.hp + SL.BOATS[u.boat].hpBonus, G.stats(g, u).maxHp); }
@@ -785,7 +790,7 @@
       else { u.moved = false; u.attacked = false; u._wasFrozen = false; }
     }
     if (tr === 'blight') {
-      for (const u of g.units) if (G.enemy(g, u.owner, pid) && G.terrOwner(g, G.T(g, u.x, u.y)) === pid && u.hp > 1) u.hp -= 1;
+      for (const u of g.units) if (G.enemy(g, u.owner, pid) && G.terrOwner(g, G.T(g, u.x, u.y)) === pid && u.hp > 1) u.hp = Math.max(1, u.hp - 2);
     }
     // frozen units: thaw flag so they can act next turn
     for (const u of g.units) if (u.owner === pid && u._wasFrozen) { u.frozen = 0; }

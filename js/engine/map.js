@@ -82,7 +82,7 @@
         const s = r();
         if (t.t === 'field') { if (s < 0.18) t.res = 'fruit'; else if (s < 0.3) t.res = 'crop'; }
         else if (t.t === 'forest') { if (s < 0.22) t.res = 'game'; }
-        else if (t.t === 'mountain') { if (s < (trait === 'gemrich' ? 0.28 : 0.22)) t.res = 'ore'; }
+        else if (t.t === 'mountain') { if (s < (trait === 'gemrich' ? 0.25 : 0.22)) t.res = 'ore'; }
       } else if (t.t === 'water') { if (r() < 0.22) t.res = 'fish'; }
       else if (r() < 0.05) t.res = 'leviathan';
     }
@@ -108,7 +108,7 @@
       if (f.tech === 'fishing' && !ring.some(t => t.t === 'water')) { const t = ring.find(t => !t.res); if (t) { t.t = 'water'; t.res = 'fish'; } }
     });
     // villages
-    const taken = (x, y, d) => starts.some(([a, b]) => U.dist(a, b, x, y) < d + 1) || villages.some(([a, b]) => U.dist(a, b, x, y) < d);
+    const taken = (x, y, d) => starts.some(([a, b]) => U.dist(a, b, x, y) < d) || villages.some(([a, b]) => U.dist(a, b, x, y) < d);
     const villages = [];
     const cands = [];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (tiles[y * w + x].t !== 'water' && tiles[y * w + x].t !== 'ocean') cands.push([x, y]);

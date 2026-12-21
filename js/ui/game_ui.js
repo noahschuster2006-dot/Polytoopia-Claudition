@@ -12,6 +12,7 @@
   const sleep = ms => new Promise(r => setTimeout(r, ms / (SL.settings.animSpeed || 1)));
 
   GUI.start = function (game, opts) {
+    for (const k in shown) delete shown[k];
     g = game; lastOpts = opts || null;
     SL.main.setMode('game');
     view = SL.main.view;
@@ -54,13 +55,31 @@
   function refresh() {
     if (!g || !hud) return;
     const me = cur().human ? cur() : g.players[humanView];
-    document.getElementById('h-score').textContent = G.score(g, me.id).toLocaleString();
-    document.getElementById('h-turn').textContent = g.turnLimit ? g.turn + '/' + g.turnLimit : g.turn;
-    document.getElementById('h-stars').innerHTML = me.stars + ' <span style="font-size:12px;color:#cfe">(+' + G.income(g, me.id) + ')</span>';
+    setStat('h-score', G.score(g, me.id), v => v.toLocaleString());
+    const lim = g.turnLimit, inc = G.income(g, me.id);
+    setStat('h-turn', g.turn, v => lim ? v + '/' + lim : v);
+    setStat('h-stars', me.stars, v => v + ' <span style="font-size:12px;color:#cfe">(+' + inc + ')</span>', true);
     const mine = isMyTurn();
     document.getElementById('h-end').classList.toggle('hidden', !mine);
     document.getElementById('h-next').classList.toggle('hidden', !mine);
+    // End Turn glows once nothing is left to do
+    const idle = mine && !g.units.some(u => u.owner === g.current && !u.frozen && (!u.moved || !u.attacked) && (G.moveTargets(g, u).size || G.attackTargets(g, u).length || G.canCapture(g, u)));
+    document.getElementById('h-end').classList.toggle('ready', idle);
     renderInfo();
+  }
+  // HUD numbers count up/down and bump when they change
+  const shown = {};
+  function setStat(id, val, fmt, html) {
+    const el = document.getElementById(id); if (!el) return;
+    const prev = shown[id];
+    shown[id] = val;
+    const put = v => { if (html) el.innerHTML = fmt(v); else el.textContent = fmt(v); };
+    if (prev == null || prev === val || typeof val !== 'number') return put(val);
+    const box = el.parentElement; box.classList.remove('bump', 'up', 'down'); void box.offsetWidth; box.classList.add('bump', val > prev ? 'up' : 'down');
+    const t0 = performance.now(), dur = Math.min(600, 120 + Math.abs(val - prev) * 25);
+    const game = g;
+    const tick = now => { if (shown[id] !== val || g !== game) return; const k = Math.min(1, (now - t0) / dur); put(Math.round(prev + (val - prev) * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
   }
   function setWait(text) { const w = document.getElementById('h-wait'); if (!w) return; if (text) { w.textContent = text; w.classList.remove('hidden'); } else w.classList.add('hidden'); }
   function banner(text, color) { const b = h('div', { class: 'turnbanner', style: color ? 'color:' + color : '' }, text); hud.append(b); setTimeout(() => b.remove(), 1700); }
@@ -96,6 +115,7 @@
     view.sel = { x, y }; view.moves = null; view.attacks = []; view.hl = [];
     if (kind === 'unit') {
       const u = G.unitAt(g, x, y); sel.uid = u.id;
+      view.uf(u.id).pick = view.t;
       if (u.owner === g.current && cur().human) { view.moves = G.moveTargets(g, u); view.attacks = G.attackTargets(g, u); }
       SL.sfx('select');
     } else if (kind === 'city') {
@@ -421,6 +441,10 @@
     const winnerHuman = winner && winner.human ? winner : null;
     const me = winnerHuman || g.players[humanView];
     const won = !!winnerHuman || (winner && humans.some(p => p.team === winner.team));
+    if (won) { // fireworks over the winner's cities
+      const mineC = g.cities.filter(c => c.owner === (winnerHuman || winner).id).slice(0, 6);
+      for (let k = 0; k < 10; k++) setTimeout(() => { const c = mineC[k % Math.max(1, mineC.length)]; if (c) { view.confetti(c.x, c.y); view.ring(c.x, c.y, '#ffe680', 3, true); } }, 250 + k * 380);
+    }
     const score = G.score(g, me.id);
     let unlocks = [];
     if (humans.length === 1 || winnerHuman) unlocks = SL.profile.recordGame(me.faction, won, g.difficulty, score, g.mode);

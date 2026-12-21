@@ -33,6 +33,21 @@ There is no build step and nothing to install: open `index.html` in a modern bro
   - Paint terrain, resources, villages, ruins, roads, cities, units and start slots.
   - Save, export or import maps as JSON, and play them directly.
 - Original generative music and sound effects (WebAudio).
+- **Animation everywhere**:
+  - **Units, idle:** units breathe, sway their weapons, fidget and hop. Mounts graze and swish their tails, wings flap, and boats bob and roll.
+  - **Moving:** units hop tile to tile with a stride cycle and kick up dust; boats leave a wake.
+  - **Combat:**
+    - Every attack has a windup, strike, hit-flash with knockback and screen shake, then the counterattack.
+    - Ranged units fire a projectile that matches their weapon: arrows, darts, javelins, musket shots, catapult rocks, mortar shells, magic bolts, lightning or dragon fire.
+    - Defeated units topple over and release a spirit wisp.
+  - **Units, other moments:** new units pop in, promotions burst with gold, healing gives off green sparkles, and health badges count down as hits land.
+  - **World:**
+    - Trees and crops sway as gusts of wind pass.
+    - Shorelines foam and water glints in the sun.
+    - Fish jump, birds fly over, cloud shadows drift, and cities smoke from their chimneys.
+    - Fog dissolves as you explore.
+    - New buildings spring up, founded cities rise out of the ground, and levelled-up cities throw confetti. Captured cities flash in the new owner's colours.
+  - **Interface:** screens slide in and buttons shine on hover. HUD numbers count up or down and flash green or red. End Turn pulses once every unit has acted. Winning ends with fireworks. Everything respects the system's reduced-motion setting.
 
 ## Controls
 
@@ -70,4 +85,12 @@ node tools/sim.js 480 4 30 16
 
 The arguments are: games, players per game, turns, map size.
 
-With the current tuning, 56 of the 60 factions score within ±15% of the average. The extremes are about 0.84 and 1.2, and at this sample size those are close to noise.
+Tuning is checked at 2, 4 and 6 players, because some traits only stand out in crowded games.
+
+A second tool audits unit prices. Every unit duels every base unit, and the tool compares each faction unique's combat value per star with the base unit it's built from:
+
+```bash
+node tools/duel.js
+```
+
+Duels are face-to-face, so units that are worth their price for mobility or support (scouts, flyers, mystics) will look weak in this audit.

@@ -123,10 +123,12 @@
   const STATV = { hp: 0.2, atk: 1.6, def: 1.0, mv: 1.5, rng: 2.0 };
   SL.priceUnit = function (base, def) {
     let delta = 0;
-    for (const k in STATV) delta += ((def[k] ?? base[k]) - base[k]) * STATV[k];
+    // trading mobility/range away for brawn is only partly refunded: the duel audit
+    // (tools/duel.js) showed such units out-fight their price otherwise
+    for (const k in STATV) { const d = ((def[k] ?? base[k]) - base[k]) * STATV[k]; delta += d < 0 && (k === 'mv' || k === 'rng') ? d * 0.5 : d; }
     const bAb = new Set(base.ab), dAb = new Set(def.ab);
     for (const a of dAb) if (!bAb.has(a)) delta += SL.ABILITIES[a].v;
-    for (const a of bAb) if (!dAb.has(a)) delta -= SL.ABILITIES[a].v;
+    for (const a of bAb) if (!dAb.has(a)) delta -= SL.ABILITIES[a].v * 0.6;
     return Math.max(1, Math.round(base.cost + delta));
   };
 })(globalThis.SL = globalThis.SL || {});

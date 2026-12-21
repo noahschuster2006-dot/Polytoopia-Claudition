@@ -151,6 +151,12 @@
     }
   }
 
+  // ---------------- animation pose (set per draw by A.drawUnit) ----------------
+  // walkPh: stride phase, walkAmp: 0..1, arm: weapon-arm rotation (rad), bob: upper-body bob,
+  // gaitPh/gaitAmp: quadruped legs, t: idle clock
+  const POSE = { walkPh: 0, walkAmp: 0, arm: 0, bob: 0, gaitPh: 0, gaitAmp: 0, t: 0 };
+  A.POSE = POSE;
+
   // ---------------- beasts ----------------
   // kind table: [len, height, legH, neckLen, headR, color, features...]
   const BEASTS = {
@@ -178,9 +184,11 @@
     const c = col || c0, dk = D(c, -0.25), lt = D(c, 0.15);
     const by = -leg - ht / 2; // body center y
     // tail
-    if (f.has('tail')) P(ctx, [-len / 2, by - 1, -len / 2 - 6, by - 4, -len / 2 - 5, by + 1], dk);
+    const tw = Math.sin(POSE.t * 3.1) * 1.6 + Math.sin(POSE.gaitPh) * 2 * POSE.gaitAmp;
+    if (f.has('tail')) P(ctx, [-len / 2, by - 1, -len / 2 - 6, by - 4 + tw, -len / 2 - 5, by + 1 + tw * 0.5], dk);
+    const legR = (x, i, c) => { const sw = Math.sin(POSE.gaitPh + i * Math.PI * 0.5 + (i > 1 ? Math.PI : 0)) * POSE.gaitAmp; R(ctx, x + sw * 2, -leg + Math.max(0, -sw) * 0.4, 2, leg - Math.max(0, sw) * 1.6, c); };
     // far legs
-    R(ctx, -len / 2 + 2, -leg, 2, leg, dk); R(ctx, len / 2 - 4, -leg, 2, leg, dk);
+    legR(-len / 2 + 2, 0, dk); legR(len / 2 - 4, 2, dk);
     // body
     P(ctx, [-len / 2, by, -len / 2 + 2, by - ht / 2, len / 2 - 2, by - ht / 2, len / 2, by, len / 2 - 2, by + ht / 2, -len / 2 + 2, by + ht / 2], c);
     P(ctx, [-len / 2, by, len / 2, by, len / 2 - 2, by + ht / 2, -len / 2 + 2, by + ht / 2], dk);
@@ -191,9 +199,10 @@
     if (f.has('crystal')) for (let i = -3; i <= 3; i += 3) P(ctx, [i - 1.5, by - ht / 2, i, by - ht / 2 - 5, i + 1.5, by - ht / 2], '#c8a0ff');
     if (f.has('spikes')) for (let i = -len / 2 + 2; i < len / 2 - 2; i += 3) P(ctx, [i, by - ht / 2, i + 1.5, by - ht / 2 - 3, i + 3, by - ht / 2], '#e0a040');
     // near legs
-    R(ctx, -len / 2 + 3.5, -leg, 2, leg, c); R(ctx, len / 2 - 2.5, -leg, 2, leg, c);
-    // neck + head
-    const nx = len / 2 - 1, ny = by - ht / 2 + 1, hx = nx + neck * 0.5 + hr * 0.6, hy = ny - neck;
+    legR(-len / 2 + 3.5, 1, c); legR(len / 2 - 2.5, 3, c);
+    // neck + head (idle grazing nod / gallop bob)
+    const nod = Math.sin(POSE.t * 1.7) * 0.6 + Math.sin(POSE.gaitPh * 2) * POSE.gaitAmp * 1.2;
+    const nx = len / 2 - 1, ny = by - ht / 2 + 1, hx = nx + neck * 0.5 + hr * 0.6, hy = ny - neck + nod;
     if (neck > 0) P(ctx, [nx - 2, ny + 2, nx + 1, ny + 2, hx + 1, hy + 1, hx - 2, hy], c);
     if (f.has('lionmane')) C(ctx, hx - 1, hy, hr + 2.6, '#8a4a1a', 9);
     if (f.has('mane')) P(ctx, [nx - 2, ny + 1, hx - 2, hy - 1, hx - 3, hy + 2, nx - 3, ny + 3], f.has('flame') ? '#ff6a1a' : dk);
@@ -209,7 +218,7 @@
     if (f.has('tusk') || f.has('tusks2')) P(ctx, [hx + hr, hy + 1, hx + hr + 3, hy - 2, hx + hr + 0.5, hy + 2], '#f5f0e0');
     if (f.has('trunk')) line(ctx, [hx + hr, hy + 1, hx + hr + 2, hy + 5, hx + hr + 1, hy + 8], c, 2.2);
     if (f.has('flame')) { ctx.save(); ctx.globalAlpha = 0.9; P(ctx, [hx - 2, hy - 2, hx - 1, hy - 7, hx + 1, hy - 3], '#ff8a1a'); P(ctx, [-len / 2, by - 1, -len / 2 - 4, by - 6, -len / 2 + 1, by - 3], '#ff6a1a'); ctx.restore(); }
-    if (f.has('wings')) { P(ctx, [-2, by - ht / 2, -10, by - ht / 2 - 10, 2, by - ht / 2 - 6, 4, by - ht / 2], '#f0f0f0'); P(ctx, [-2, by - ht / 2, -6, by - ht / 2 - 7, 4, by - ht / 2], '#d8d8e8'); }
+    if (f.has('wings')) { const fl = Math.sin(POSE.t * 5) * 3; P(ctx, [-2, by - ht / 2, -10, by - ht / 2 - 10 + fl, 2, by - ht / 2 - 6 + fl * 0.5, 4, by - ht / 2], '#f0f0f0'); P(ctx, [-2, by - ht / 2, -6, by - ht / 2 - 7, 4, by - ht / 2], '#d8d8e8'); }
     return { saddleY: by - ht / 2 - 1, saddleX: -1 };
   };
   function spider(ctx, c, L, big) {
@@ -252,7 +261,9 @@
     if (L.cape) P(ctx, [-5, -20, 5, -20, 8, mounted ? -9 : -1, -8, mounted ? -9 : -1], D(L.legendary ? L.secondary : p, -0.35));
     if (L.wings) { const wc = L.legendary ? (L.aura || '#fff') : '#f4f4f4'; P(ctx, [-3, -19, -17, -30, -16, -22, -14, -14], wc); P(ctx, [3, -19, 17, -30, 16, -22, 14, -14], D(wc, -0.1)); }
     if (L.tail) P(ctx, [-3, -8, -11, -6, -12, -2, -4, -5], L.head === 'ratears' ? '#c09090' : D(p, -0.2));
-    if (!mounted && !L.robe) { R(ctx, -4, -8, 3, 8, D(s, -0.45)); R(ctx, 1, -8, 3, 8, D(s, -0.55)); }
+    const st = Math.sin(POSE.walkPh) * POSE.walkAmp;
+    if (!mounted && !L.robe) { R(ctx, -4 + st * 2, -8 + Math.max(0, st) * 1.5, 3, 8 - Math.max(0, st) * 1.5, D(s, -0.45)); R(ctx, 1 - st * 2, -8 + Math.max(0, -st) * 1.5, 3, 8 - Math.max(0, -st) * 1.5, D(s, -0.55)); }
+    ctx.save(); ctx.translate(0, POSE.bob);
     if (L.robe) { P(ctx, [-6, -20, 6, -20, 8, mounted ? -8 : 0, -8, mounted ? -8 : 0], p); P(ctx, [0, -20, 6, -20, 8, mounted ? -8 : 0, 0, mounted ? -8 : 0], D(p, -0.15)); }
     else { P(ctx, [-6, -20, 6, -20, 5, -8, -5, -8], p); P(ctx, [0, -20, 6, -20, 5, -8, 0, -8], D(p, -0.15)); }
     if (L.pelt) for (const [x, y] of [[-3, -16], [2, -13], [-1, -11], [3, -18]]) C(ctx, x, y, 0.9, '#3a2a1a', 4);
@@ -266,8 +277,7 @@
     if (L.lava) { ctx.save(); ctx.shadowColor = '#ff6a00'; ctx.shadowBlur = 4; line(ctx, [-3, -18, -1, -14, -3, -10], '#ff7a1a', 0.8); ctx.restore(); }
     if (L.drum) { C(ctx, -6, -11, 3, '#a0602a', 8); R(ctx, -9, -12, 6, 1, '#f0e0c0'); }
     // arms
-    R(ctx, -8, -19, 2.5, 8, D(p, -0.25)); R(ctx, 5.5, -19, 2.5, 8, D(p, -0.3));
-    C(ctx, -6.8, -11, 1.4, sk, 5); C(ctx, 6.8, -11, 1.4, sk, 5);
+    { const sw = -st * 0.35; ctx.save(); ctx.translate(-6.8, -18); ctx.rotate(sw); R(ctx, -1.2, -1, 2.5, 8, D(p, -0.25)); C(ctx, 0, 7, 1.4, sk, 5); ctx.restore(); }
     // head
     const hx = 0, hy = -25;
     if (L.ghost) ctx.globalAlpha *= 0.85;
@@ -290,7 +300,12 @@
     if (L.rocket) { line(ctx, [9, -14, 12, -22], '#d03a2a', 1.8); }
     if (L.pet === 'hawk' || L.pet === 'raven') P(ctx, [-9, -22, -13, -24, -11, -20, -7, -20], L.pet === 'raven' ? '#1a1a1a' : '#8a5a3a');
     if (L.shield) { const sc = L.secondary; P(ctx, [-11, -18, -5, -18, -5, -10, -8, -7, -11, -10], sc); P(ctx, [-8, -18, -5, -18, -5, -10, -8, -7], D(sc, -0.2)); C(ctx, -8, -13, 1.2, L.gold ? '#f2c230' : p, 4); }
+    // weapon arm: rotates around the shoulder for idle sway, swings and draws
+    ctx.save(); ctx.translate(6.8, -18); ctx.rotate(POSE.arm + st * 0.3 + Math.sin(POSE.t * 1.9) * 0.05); ctx.translate(-6.8, 18);
+    R(ctx, 5.5, -19, 2.5, 8, D(p, -0.3)); C(ctx, 6.8, -11, 1.4, sk, 5);
     weapon(ctx, L.weapon, L, 7, -12);
+    ctx.restore();
+    ctx.restore();
   }
 
   // ---------------- special bodies ----------------
@@ -431,12 +446,46 @@
   }
 
   // ---------------- main entry ----------------
+  const NOPOSE = {};
+  const FILTER = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in CanvasRenderingContext2D.prototype;
+  // what a unit shoots, for projectile animations
+  A.projectileFor = function (type, fid, skin, boat) {
+    if (boat) return boat === 'mortar' ? 'shell' : boat === 'skiff' ? 'arrow' : 'ball';
+    const L = A.resolve(type, fid, skin);
+    if (L.body === 'machine') return L.kind === 'cannon' ? 'ball' : L.kind === 'mortar' ? 'shell' : 'rock';
+    if (L.body === 'dragon') return 'fire';
+    if (L.body === 'spirit' || L.body === 'golem') return 'magic';
+    const w = L.weapon;
+    if (w === 'bow' || w === 'crossbow') return 'arrow';
+    if (w === 'blowgun') return 'dart';
+    if (w === 'musket') return 'bullet';
+    if (w === 'sling') return 'stone';
+    if (w === 'spear' || w === 'javelin' || w === 'harpoon' || w === 'trident') return 'javelin';
+    if (w === 'bomb') return 'bombshell';
+    if (w === 'web') return 'web';
+    if (w === 'staff' || w === 'orb' || w === 'lantern' || w === 'bolt' || w === 'thorn') return w === 'bolt' ? 'zap' : w === 'thorn' ? 'thorn' : 'magic';
+    return 'arrow';
+  };
   A.drawUnit = function (ctx, gx, gy, s, o) {
     // o: {type, faction, skin, boat, t, flip, alpha, owner}
     const L = o.L || A.resolve(o.type, o.faction, o.skin);
-    const t = o.t || 0;
+    const t = o.t || 0, ps = o.pose || NOPOSE;
     ctx.save();
     ctx.translate(gx, gy);
+    // shadow stays on the ground and shrinks while hopping
+    if (!o.boat) { const sh = 1 - Math.min(0.5, (ps.hop || 0) / 16); A.ell(ctx, 0, 0, 9 * s * sh * (L.super ? 1.35 : 1), 3 * s * sh, 'rgba(0,0,0,' + (0.22 * (o.alpha == null ? 1 : o.alpha)).toFixed(3) + ')'); }
+    if (ps.spawn != null && ps.spawn < 1) { const k = ps.spawn, e = k < 0.6 ? (k / 0.6) * 1.18 : 1.18 - (k - 0.6) / 0.4 * 0.18; ctx.scale(e, e); }
+    ctx.translate(ps.dx || 0, -(ps.hop || 0) + (ps.dy || 0));
+    if (ps.rot) ctx.rotate(ps.rot);
+    { // breathing squash & stretch (+ explicit squash from impacts/landings)
+      const br = (L.body === 'machine' || o.boat ? 0.006 : 0.022) * Math.sin(t * 2.3) + (ps.squash || 0);
+      ctx.scale(1 - br * 0.6, 1 + br);
+    }
+    if (ps.lean) ctx.rotate(ps.lean * (o.flip ? -1 : 1));
+    if (ps.flash && FILTER) ctx.filter = 'brightness(' + (1 + ps.flash * 2.2).toFixed(2) + ') saturate(' + (1 - ps.flash * 0.6).toFixed(2) + ')';
+    POSE.t = t; POSE.walkPh = ps.walkPh || 0; POSE.walkAmp = ps.walkAmp || 0; POSE.arm = (ps.arm || 0) + (ps.walkAmp ? 0 : 0);
+    POSE.bob = Math.sin(t * 2.3) * 0.35 + (ps.walkAmp ? Math.abs(Math.sin(ps.walkPh)) * -0.8 : 0);
+    POSE.gaitPh = ps.walkPh != null ? ps.walkPh * 1.0 : 0; POSE.gaitAmp = ps.walkAmp || 0;
     let sc = s * (L.super ? 1.35 : 1) * (L.small ? 0.8 : 1) * (L.big && L.body === 'humanoid' ? 1.2 : 1);
     if (L.body === 'giant') sc *= 1.25;
     ctx.scale(sc, sc);
@@ -449,8 +498,7 @@
       const gr = ctx.createRadialGradient(0, -14, 2, 0, -14, 22); gr.addColorStop(0, L.aura); gr.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = gr; ctx.fillRect(-24, -40, 48, 44); ctx.restore();
     }
-    A.ell(ctx, 0, 0, o.boat ? 15 : 9, 3, 'rgba(0,0,0,0.22)');
-    if (o.boat) { boat(ctx, o.boat, L, t); ctx.restore(); return; }
+    if (o.boat) { A.ell(ctx, 0, 0, 15, 3, 'rgba(0,0,0,0.22)'); ctx.rotate(Math.sin(t * 1.6) * 0.05); boat(ctx, o.boat, L, t); ctx.restore(); return; }
     const b = L.body;
     if (b === 'golem') golem(ctx, L);
     else if (b === 'spirit') spirit(ctx, L, t);
@@ -470,8 +518,9 @@
         const mc = L.legendary ? U.mix(BEASTS[L.mount] ? BEASTS[L.mount][5] : '#8a5a3a', L.secondary, 0.3) : null;
         const seat = A.drawBeast(ctx, L.mount, mc, L) || { saddleY: -12, saddleX: 0 };
         if (BEASTS[L.mount]) P(ctx, [-4, seat.saddleY - 1, 4, seat.saddleY - 1, 3, seat.saddleY + 2, -3, seat.saddleY + 2], L.secondary);
-        ctx.save(); ctx.translate(seat.saddleX, seat.saddleY + 9); ctx.scale(0.85, 0.85);
-        humanoid(ctx, L, true); ctx.restore();
+        ctx.save(); ctx.translate(seat.saddleX, seat.saddleY + 9 + Math.sin(POSE.gaitPh * 2) * POSE.gaitAmp * 1.2); ctx.scale(0.85, 0.85);
+        const wa = POSE.walkAmp; POSE.walkAmp = 0;
+        humanoid(ctx, L, true); POSE.walkAmp = wa; ctx.restore();
       } else {
         if (L.body === 'giant') { /* giant uses humanoid scaled */ }
         humanoid(ctx, L, false);
