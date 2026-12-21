@@ -12,7 +12,7 @@
   };
   SL.MAP_SIZES = { tiny: 11, small: 14, normal: 16, large: 20, huge: 24, massive: 30 };
 
-  SL.newTile = (biome) => ({ t: 'field', res: null, imp: null, road: false, biome, city: -1, village: false, ruin: false, terr: -1 });
+  SL.newTile = (biome) => ({ t: 'field', res: null, imp: null, road: false, biome, city: -1, village: false, ruin: false, camp: false, terr: -1 });
 
   function placeStarts(n, w, h, r) {
     const margin = w >= 14 ? 2 : 1;

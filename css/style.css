@@ -103,8 +103,8 @@ textarea { width: 100%; height: 160px; font-family: monospace; font-size: 11px; 
 .corner.l { left: 8px; } .corner.r { right: 8px; }
 .iconbtn { width: 46px; height: 46px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); font-size: 20px; display: grid; place-items: center; }
 .iconbtn:hover { background: var(--panel2); }
-.endturn { position: absolute; right: 14px; bottom: 14px; font-size: 18px; padding: 14px 24px; }
-.nextunit { position: absolute; right: 14px; bottom: 76px; }
+.btn.endturn { position: absolute; right: 14px; bottom: 14px; font-size: 18px; padding: 14px 24px; }
+.btn.nextunit { position: absolute; right: 14px; bottom: 76px; }
 .infopanel { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: min(760px, 70vw); max-height: 44vh; padding: 10px 14px; display: flex; gap: 12px; }
 .infopanel .portrait { width: 92px; height: 92px; flex: none; }
 .infopanel .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -214,3 +214,50 @@ textarea { width: 100%; height: 160px; font-family: monospace; font-size: 11px; 
 .turnbanner { animation: banner 1.6s cubic-bezier(.2,1.2,.4,1) both; letter-spacing: 2px; }
 .toast { animation: toast 3.2s cubic-bezier(.2,1.2,.4,1) both; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+
+/* ---------- accessibility ---------- */
+:root { --ts: 1; }
+body.scaled #screen, body.scaled #hud, body.scaled #modal > *, body.scaled #toasts, body.scaled .replaybar { zoom: var(--ts); }
+body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+
+/* ---------- diplomacy ---------- */
+.iconbtn.alert { box-shadow: 0 0 0 2px #ffd23f, 0 0 14px #ffd23f; animation: pulseAlert 1.2s infinite; }
+@keyframes pulseAlert { 50% { transform: scale(1.08); } }
+.diprow { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+.diprow .portrait { width: 56px; height: 56px; border-radius: 12px; display: grid; place-items: center; font-size: 26px; background: rgba(0,0,0,.25); }
+.chip.rel-war { background: #7a1f1f; color: #fff; }
+.chip.rel-cease { background: #6a5a20; color: #fff; }
+.chip.rel-peace { background: #1f5a7a; color: #fff; }
+.chip.rel-ally { background: #1f7a3a; color: #fff; }
+.chip.bad { background: #5a1a1a; color: #ffb0a0; }
+.chip.good { background: #1a4a2a; color: #a0ffb8; }
+.chip.wildchip { background: #4a3520; color: #f0d8a8; }
+.relmini { opacity: .85; font-weight: 400; }
+.act.danger { border-color: #a03030; color: #ffb0a0; }
+.act.wonderbtn { border-color: #d0a030; color: #ffe680; }
+
+/* ---------- season HUD ---------- */
+.stat.season .v { font-size: 15px; white-space: nowrap; }
+.stat.season[data-season=winter] .v { color: #d8f0ff; text-shadow: 0 0 8px #9fd8ff; }
+.stat.season[data-season=autumn] .v { color: #ffb060; }
+.stat.season[data-season=spring] .v { color: #ffc0e0; }
+.stat.season[data-season=summer] .v { color: #ffe070; }
+
+/* ---------- menu extras ---------- */
+.btn .mini { font-size: 11px; opacity: .8; }
+.btn .mini.new { color: #ffd23f; }
+.btn.glow { box-shadow: 0 0 0 2px #7ee06a, 0 0 16px rgba(126,224,106,.6); }
+.btn.daily { background: linear-gradient(180deg, #3a2f6a, #241c48); }
+.featrow { display: flex; gap: 12px; align-items: center; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.03); opacity: .6; }
+.featrow.got { opacity: 1; background: rgba(255,214,90,.07); border-color: rgba(255,214,90,.35); }
+.featrow .ficon { font-size: 28px; width: 40px; text-align: center; }
+.chip.feat { background: linear-gradient(180deg, #5a4a14, #3a300c); color: #ffe680; }
+
+/* ---------- replay bar ---------- */
+.replaybar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 8px 12px; z-index: 15; flex-wrap: wrap; justify-content: center; max-width: 96vw; }
+.replaybar b { min-width: 170px; }
+
+/* ---------- tutorial coach ---------- */
+.coach { position: fixed; left: 16px; bottom: 120px; width: min(360px, 90vw); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; border: 1px solid #7ee06a; box-shadow: 0 0 18px rgba(126,224,106,.35); }
+.coach.pop { animation: coachIn .35s cubic-bezier(.3,1.5,.5,1) both; }
+@keyframes coachIn { from { transform: translateY(20px) scale(.95); opacity: 0; } }

@@ -31,7 +31,26 @@
     }
     return d;
   }
-  const unitValue = (g, u) => { const d = SL.UNITS[u.type]; return d.super ? 20 : d.cost + 2; };
+  const unitValue = (g, u) => { const d = SL.UNITS[u.type]; return d.super ? 20 : d.wild ? 4 : d.cost + 2; };
+
+  // Difficulty is skill, not bonus stars: better AIs focus fire, guard their wounded,
+  // weigh danger, save up for big purchases and only commit to sieges in force.
+  AI.SKILL = {
+    easy:   { smart: 0.35, focus: 0, retreat: 0.25, danger: 0.3, plan: false, coord: false, finish: 0 },
+    normal: { smart: 0.65, focus: 1.5, retreat: 0.4, danger: 0.7, plan: false, coord: false, finish: 1 },
+    hard:   { smart: 0.88, focus: 3, retreat: 0.5, danger: 1.1, plan: true, coord: false, finish: 3 },
+    crazy:  { smart: 1, focus: 4, retreat: 0.5, danger: 1.3, plan: true, coord: true, finish: 4 },
+  };
+  // personalities shape what an AI wants; any faction can roll any of them
+  AI.PERSONA = {
+    rusher:   { army: 1.5, agg: 0.3, eco: 0.9, def: 0.8, wonder: 0.6, peace: -0.45, war: 0.6, mil: 3 },
+    turtle:   { army: 1.1, agg: -0.25, eco: 1.0, def: 2.5, wonder: 1.0, peace: 0.35, war: -0.5, mil: 0 },
+    builder:  { army: 0.85, agg: -0.15, eco: 1.25, def: 1.2, wonder: 1.8, peace: 0.5, war: -0.3, mil: -1 },
+    balanced: { army: 1, agg: 0, eco: 1, def: 1, wonder: 1, peace: 0, war: 0, mil: 0 },
+  };
+  const skillOf = (g, pid) => AI.SKILL[g.players[pid].skill || g.difficulty] || AI.SKILL.normal;
+  const persOf = (g, pid) => AI.PERSONA[g.players[pid].persona] || AI.PERSONA.balanced;
+  const aggOf = (g, pid) => U.clamp(G.F(g, pid).ai.agg + persOf(g, pid).agg, 0, 1);
 
   function pickReward(g, c, pid) {
     const lvl = c.pending[0], opts = SL.LEVEL_REWARDS[lvl], f = G.F(g, pid);
@@ -39,9 +58,9 @@
     const r = G.rand(g);
     switch (lvl) {
       case 2: return r < 0.75 ? 'workshop' : (r < 0.9 ? 'granary' : 'explorer');
-      case 3: return threat ? 'walls' : (r < 0.5 ? 'treasury' : 'watchtower');
+      case 3: return threat || (g.players[pid].persona === 'turtle' && r < 0.6) ? 'walls' : (r < 0.5 ? 'treasury' : 'watchtower');
       case 4: return r < 0.45 ? 'borders' : (r < 0.8 ? 'growth' : 'academy');
-      default: return f.ai.agg > 0.55 || threat ? 'super' : (r < 0.5 ? 'park' : 'citadel');
+      default: return aggOf(g, pid) > 0.55 || threat ? 'super' : (r < 0.5 ? 'park' : 'citadel');
     }
   }
   function pickPromo(g, u) {
@@ -60,7 +79,9 @@
       if (s.ab.has('convert')) sc = unitValue(g, t) * 2 + 3;
       else {
         const pv = G.preview(g, u, t);
-        sc = pv.dmg * 1.2 - pv.ret * 0.9 + (pv.kills ? 6 + unitValue(g, t) : 0) - (pv.dies ? 8 + unitValue(g, u) : 0);
+        const sk = skillOf(g, u.owner), ts = G.stats(g, t);
+        sc = pv.dmg * 1.2 - pv.ret * 0.9 + (pv.kills ? 6 + unitValue(g, t) + sk.finish : 0) - (pv.dies ? 8 + unitValue(g, u) + sk.finish : 0);
+        sc += sk.focus * (1 - t.hp / ts.maxHp); // pile onto the wounded
         if (G.T(g, t.x, t.y).city >= 0) sc += 3; // pressure units in cities
         if (s.ab.has('splash')) sc += g.units.filter(o => G.enemy(g, o.owner, u.owner) && U.dist(o.x, o.y, t.x, t.y) === 1).length * 2;
       }
@@ -70,24 +91,32 @@
   }
 
   function goals(g, u, pid) {
-    const f = G.F(g, pid), out = [], s = G.stats(g, u);
+    const f = G.F(g, pid), out = [], s = G.stats(g, u), agg = aggOf(g, pid), sk = skillOf(g, pid), pers = persOf(g, pid);
     const w = g.map.w;
     const myCities = g.cities.filter(c => c.owner === pid);
-    const hurt = u.hp < s.maxHp * 0.4;
+    const hurt = u.hp < s.maxHp * sk.retreat;
     if (hurt && myCities.length) { for (const c of myCities) if (!G.unitAt(g, c.x, c.y) || (c.x === u.x && c.y === u.y)) out.push([c.x, c.y, 30]); }
     g.map.tiles.forEach((t, i) => {
       const x = i % w, y = (i / w) | 0;
       if (!G.explored(g, pid, x, y)) return;
       if (t.village) out.push([x, y, 34 + f.ai.exp * 12]);
       else if (t.ruin) out.push([x, y, 18]);
+      else if (t.camp && s.atk > 0) out.push([x, y, 16 + agg * 6]);
       else if (t.city >= 0) {
         const c = G.city(g, t.city);
-        if (c.owner >= 0 && G.enemy(g, c.owner, pid)) out.push([x, y, 26 + f.ai.agg * 26 - (c.walls ? 6 : 0)]);
+        if (c.owner >= 0 && G.enemy(g, c.owner, pid)) {
+          let v = 26 + agg * 26 - (c.walls ? 6 : 0);
+          // the best AIs mass up before a siege instead of trickling in one by one
+          if (sk.coord) { const near = g.units.filter(o => o.owner === pid && U.dist(o.x, o.y, x, y) <= 3).length; v += Math.min(3, near) * 4 - 6; }
+          if (pers.def > 2 && U.dist(u.x, u.y, x, y) > 4) v *= 0.6;
+          out.push([x, y, v]);
+        }
       }
     });
     if (s.atk > 0) for (const o of g.units) if (G.enemy(g, o.owner, pid) && !G.hidden(g, pid, o)) {
       const near = myCities.some(c => U.dist(c.x, c.y, o.x, o.y) <= 3);
-      out.push([o.x, o.y, (near ? 30 : 10 + f.ai.agg * 14) - o.hp * 0.3]);
+      if (o.owner < 0) { out.push([o.x, o.y, (near ? 24 : 8) - o.hp * 0.3]); continue; }
+      out.push([o.x, o.y, (near ? 30 : 10 + agg * 14) - o.hp * 0.3]);
     }
     // exploration frontier
     let frontier = 0;
@@ -98,7 +127,7 @@
     // defend threatened cities
     for (const c of myCities) {
       const threat = g.units.filter(o => G.enemy(g, o.owner, pid) && U.dist(o.x, o.y, c.x, c.y) <= 2).length;
-      if (threat && !G.unitAt(g, c.x, c.y)) out.push([c.x, c.y, 28 + threat * 6]);
+      if (threat && !G.unitAt(g, c.x, c.y)) out.push([c.x, c.y, 28 + threat * 6 * (pers.def > 2 ? 1.5 : 1)]);
     }
     return out;
   }
@@ -134,7 +163,7 @@
       if (t.t === 'forest' || t.t === 'mountain') sc -= 0.3;
       // avoid ending next to many enemies when fragile
       const danger = g.units.filter(o => G.enemy(g, o.owner, pid) && U.dist(o.x, o.y, tg.x, tg.y) <= G.stats(g, o).rng + 1).length;
-      sc += danger * (s.def < 1.5 ? 0.8 : 0.3);
+      sc += danger * (s.def < 1.5 ? 0.8 : 0.3) * skillOf(g, pid).danger;
       if (sc < bs) { bs = sc; best = tg; }
     }
     return best;
@@ -170,6 +199,8 @@
       case 'harbors': v += cnt(t => t.imp === 'port') * 1.5; break;
       default: v += 1.5;
     }
+    const mil = persOf(g, pid).mil;
+    if (mil && ['riding', 'archery', 'smithing', 'chivalry', 'masonry'].includes(tech)) v += mil;
     if (f.uniqueB.tech === tech) v += 5;
     if (f.uniqueA.tech === tech) v += 3;
     // hazard: islands need boats
@@ -182,7 +213,8 @@
     const myCities = g.cities.filter(c => c.owner === pid);
     const myUnits = g.units.filter(u => u.owner === pid);
     const enemyNear = g.units.filter(o => G.enemy(g, o.owner, pid) && myCities.some(c => U.dist(c.x, c.y, o.x, o.y) <= 4)).length;
-    const armyTarget = myCities.length * (1.2 + f.ai.agg) + enemyNear * 1.5 + 1;
+    const pers = persOf(g, pid), sk = skillOf(g, pid);
+    const armyTarget = (myCities.length * (1.2 + aggOf(g, pid)) + enemyNear * 1.5 + 1) * pers.army;
     const cands = [];
     // tile actions
     g.map.tiles.forEach((t, i) => {
@@ -204,7 +236,7 @@
           else if (a.id === 'clear') v = 0.5;
           else continue;
           if (c && c.pop + 1 >= G.cityNeed(g, c)) v += 1.5;
-          cands.push({ kind: 'tile', x, y, id: a.id, cost: a.cost, v });
+          cands.push({ kind: 'tile', x, y, id: a.id, cost: a.cost, v: v * pers.eco });
         }
       }
     });
@@ -224,19 +256,33 @@
         if (d.ab.includes('heal') && !d.ab.includes('convert') && d.atk === 0) pw = 2;
         let v = (deficit * 1.6 + (enemyNear ? 4 : 1)) * pw / 6;
         if (o.type === 'scout' && myUnits.some(u => u.type === 'scout')) v *= 0.3;
+        if (pers.def > 2 && (d.def >= 3 || d.rng >= 2)) v *= 1.3;
         cands.push({ kind: 'train', city: c.id, id: o.type, cost: o.cost, v });
       }
     }
     // city upgrades
     for (const c of myCities) for (const up of G.cityUpgrades(g, c)) if (up.ok) {
-      let v = up.id === 'bastion' ? (enemyNear ? 6 : 0.5) : up.id === 'barracks' ? 1.5 : up.id === 'sanctum' ? 1 : (f.ai.naval > 0.6 ? 2 : 0.3);
+      let v = up.id === 'bastion' ? (enemyNear ? 6 : 0.5) * pers.def : up.id === 'barracks' ? 1.5 * pers.army : up.id === 'sanctum' ? 1 : (f.ai.naval > 0.6 ? 2 : 0.3);
       cands.push({ kind: 'upgrade', city: c.id, id: up.id, cost: up.cost, v });
     }
     // boat upgrades
     for (const u of myUnits) if (u.boat) for (const a of G.unitActions(g, u)) if (a.id.startsWith('boat:') && a.ok) cands.push({ kind: 'unit', uid: u.id, id: a.id, cost: a.cost, v: 3 + f.ai.naval * 4 });
+    // the faction wonder
+    let saveFor = null;
+    if (!p.wonderBuilt) for (const c of myCities) {
+      const st = G.wonderStatus(g, c);
+      if (!st || st.built || c.level < SL.WONDER_LEVEL) continue;
+      const cand = { kind: 'wonder', city: c.id, id: 'wonder', cost: SL.WONDER_COST, v: 13 * pers.wonder * (enemyNear ? 0.5 : 1) };
+      cands.push(cand);
+      // planners save up for it instead of frittering stars away
+      if (sk.plan && !st.ok && !enemyNear && p.stars + G.income(g, pid) * 2 >= SL.WONDER_COST && pers.wonder >= 1) saveFor = cand;
+      break;
+    }
     cands.sort((a, b) => b.v / Math.max(1, b.cost) - a.v / Math.max(1, a.cost));
+    const saveRatio = saveFor ? saveFor.v / saveFor.cost : 0;
     for (const c of cands) {
       if (c.cost > p.stars || c.v <= 0.3) continue;
+      if (saveFor && c !== saveFor && c.v / Math.max(1, c.cost) < saveRatio * 1.15) continue;
       if (G.rand(g) > smart + 0.25) continue;
       let ok = false;
       if (c.kind === 'tile') ok = G.doTileAction(g, pid, c.x, c.y, c.id);
@@ -244,13 +290,15 @@
       else if (c.kind === 'train') ok = !!G.train(g, c.city, c.id);
       else if (c.kind === 'upgrade') ok = G.buyUpgrade(g, c.city, c.id);
       else if (c.kind === 'unit') { const u = G.unit(g, c.uid); ok = u && !!G.doUnitAction(g, u, c.id); }
+      else if (c.kind === 'wonder') ok = G.buildWonder(g, c.city);
       if (ok) return c;
     }
     return null;
   }
 
   AI.turn = function* (g, pid) {
-    const smart = G.DIFFICULTY[g.difficulty].smart;
+    const smart = skillOf(g, pid).smart;
+    for (const ev of diplomacy(g, pid)) yield ev;
     // city rewards
     for (const c of g.cities) if (c.owner === pid) while (c.pending.length) { const k = pickReward(g, c, pid); G.chooseReward(g, c.id, k); yield { type: 'reward', city: c.id, key: k }; }
     // units: capturers first, then ranged, then others
@@ -262,6 +310,7 @@
       if (G.canPromote(u)) G.promote(g, u, pickPromo(g, u));
       if (G.canCapture(g, u)) { const c = G.capture(g, u); yield { type: 'capture', uid: u.id, x: u.x, y: u.y, city: c && c.id }; continue; }
       if (G.T(g, u.x, u.y).ruin) { const r = G.doUnitAction(g, u, 'ruin'); yield { type: 'ruin', uid: u.id, x: u.x, y: u.y, text: r && r.reward }; continue; }
+      if (G.T(g, u.x, u.y).camp && G.doUnitAction(g, u, 'raze')) { yield { type: 'raze', uid: u.id, x: u.x, y: u.y }; continue; }
       const s = G.stats(g, u);
       if (s.ab.has('heal') && !u.moved && !u.attacked) {
         const need = g.units.filter(o => o.owner === pid && U.dist(o.x, o.y, u.x, u.y) === 1).reduce((a, o) => a + Math.min(4, G.stats(g, o).maxHp - o.hp), 0);
@@ -305,5 +354,61 @@
     // newly levelled cities
     for (const c of g.cities) if (c.owner === pid) while (c.pending.length) { const k = pickReward(g, c, pid); G.chooseReward(g, c.id, k); yield { type: 'reward', city: c.id, key: k }; }
   };
+  // ---------------- diplomacy ----------------
+  const nearest = (g, a, b) => { let d = 99; for (const c of g.cities) if (c.owner === a) for (const o of g.cities) if (o.owner === b) d = Math.min(d, U.dist(c.x, c.y, o.x, o.y)); return d; };
+  const ratio = (g, a, b) => (G.power(g, a) + 4) / (G.power(g, b) + 4);
+  const sharedEnemy = (g, a, b) => g.players.some(q => q.alive && q.id !== a && q.id !== b && G.relState(g, a, q.id) === 'war' && G.relState(g, b, q.id) === 'war' && G.met(g, a, q.id) && G.met(g, b, q.id));
+  // would this AI sign the offer it was sent?
+  AI.judgeOffer = function (g, pid, o) {
+    if (G.treacherous(g, o.from)) return false;
+    const pers = persOf(g, pid), rt = ratio(g, pid, o.from), att = G.attitude(g, pid, o.from), near = nearest(g, pid, o.from) <= 5;
+    let want = att * 0.06 + pers.peace * 0.6 + o.give * 0.07 - o.ask * 0.09 + (G.rand(g) - 0.5) * 0.3;
+    if (o.kind === 'peace') {
+      want += (rt < 0.8 ? 0.55 : 0) - (rt > 1.6 ? 0.6 : 0) + (near ? -0.1 : 0.25) + (G.relState(g, pid, o.from) === 'cease' ? 0.15 : 0);
+      if (g.players[pid].persona === 'rusher' && rt > 1.1 && near) return false;
+      return want > 0.2;
+    }
+    if (o.kind === 'ally') {
+      if (G.wouldEndGame(g, pid, o.from)) return false;
+      want += (sharedEnemy(g, pid, o.from) ? 0.5 : 0) + (rt < 1 ? 0.15 : 0) + (att >= 3 ? 0.2 : -0.3);
+      return want > 0.45;
+    }
+    return false;
+  };
+  function* diplomacy(g, pid) {
+    if (!g.flags || g.flags.diplomacy === false) return;
+    const me = g.players[pid], pers = persOf(g, pid);
+    me.aimem = me.aimem || {}; const asked = me.aimem;
+    for (const q of g.players) {
+      if (q.id === pid || !q.alive || q.team === me.team || !G.met(g, pid, q.id)) continue;
+      const st = G.relState(g, pid, q.id), rt = ratio(g, pid, q.id), near = nearest(g, pid, q.id);
+      const since = g.turn - (asked[q.id] || -99);
+      if (st === 'war' && since >= 3 && !G.treacherous(g, pid)) {
+        // sue for peace when losing, or when there is nothing to fight over
+        let pr = 0.12 + pers.peace * 0.3 + (rt < 0.7 ? 0.4 : 0) - (rt > 1.5 ? 0.25 : 0) + (near > 6 ? 0.15 : 0);
+        if (G.rand(g) < pr) {
+          asked[q.id] = g.turn;
+          const give = rt < 0.6 ? Math.min(SL.DIPLO.TRIBUTE[0], Math.floor(me.stars / 3)) : 0, ask = rt > 1.6 ? SL.DIPLO.TRIBUTE[0] : 0;
+          const r = G.propose(g, pid, q.id, 'peace', give, ask);
+          if (r) yield { type: 'diplo', kind: 'peace', from: pid, to: q.id, ok: r.accepted };
+        }
+      } else if (st === 'peace') {
+        // betrayal: strong, aggressive neighbours may tear up a treaty
+        const age = g.turn - G.rel(g, pid, q.id).t;
+        if (age > 6 && near <= 5 && rt > 1.4 && G.rand(g) < 0.04 + Math.max(0, pers.war) * 0.12) {
+          if (G.declareWar(g, pid, q.id)) { yield { type: 'diplo', kind: 'war', from: pid, to: q.id }; continue; }
+        }
+        if (since >= 4 && G.canPropose(g, pid, q.id, 'ally').ok && !G.wouldEndGame(g, pid, q.id) && (sharedEnemy(g, pid, q.id) || pers.peace > 0.3) && G.attitude(g, pid, q.id) >= 2 && G.rand(g) < 0.35) {
+          asked[q.id] = g.turn;
+          const r = G.propose(g, pid, q.id, 'ally', 0, 0);
+          if (r) yield { type: 'diplo', kind: 'ally', from: pid, to: q.id, ok: r.accepted };
+        }
+      } else if (st === 'war' && pers.peace > 0.3 && rt < 0.5 && me.stars >= 20 && since >= 3 && G.rand(g) < 0.3) {
+        asked[q.id] = g.turn;
+        if (G.tribute(g, pid, q.id, SL.DIPLO.TRIBUTE[0])) yield { type: 'diplo', kind: 'tribute', from: pid, to: q.id };
+      }
+    }
+  }
+
   AI.runTurn = function (g, pid) { const it = AI.turn(g, pid); let n = 0; while (!it.next().done && n++ < 2000); };
 })(globalThis.SL = globalThis.SL || {});

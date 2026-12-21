@@ -1,0 +1,512 @@
+/* World systems layered on the core rules:
+   live vision + last-seen markers, diplomacy, wonders, seasons and storms,
+   the Wilds (monsters and marauder camps), AI personalities and the replay recorder.
+   Pure logic, no DOM: loads in Node for simulations. */
+(function (SL) {
+  'use strict';
+  const U = SL.U, G = SL.G;
+
+  // ================= AI personalities =================
+  SL.PERSONAS = {
+    rusher:   { name: 'Rusher', icon: '⚔', desc: 'Builds an army early and strikes first.' },
+    turtle:   { name: 'Turtle', icon: '🛡', desc: 'Fortifies its cities and punishes attackers.' },
+    builder:  { name: 'Builder', icon: '🏛', desc: 'Grows a rich empire and seeks treaties.' },
+    balanced: { name: 'Balanced', icon: '⚖', desc: 'Adapts to the situation.' },
+  };
+  SL.pickPersona = function (f, h) {
+    const r = ((h >>> 0) % 1000) / 1000, a = f.ai.agg;
+    // aggressive factions lean rusher, peaceful ones lean builder, but any faction can be anything
+    const pr = 0.12 + a * 0.38, pt = 0.18, pb = 0.12 + (1 - a) * 0.3;
+    if (r < pr) return 'rusher';
+    if (r < pr + pt) return 'turtle';
+    if (r < pr + pt + pb) return 'builder';
+    return 'balanced';
+  };
+
+  // ================= wonders =================
+  G.wonderBonus = function (g, pid, key) {
+    if (pid < 0) return false;
+    for (const c of g.cities) if (c.wonder && c.owner === pid && SL.WONDERS[c.wonder].bonus === key) return true;
+    return false;
+  };
+  G.wonderFor = (g, pid) => SL.WONDERS[g.players[pid].faction];
+  G.wonderStatus = function (g, c) {
+    if (!c || c.owner < 0) return null;
+    const p = g.players[c.owner], w = G.wonderFor(g, c.owner);
+    if (!w) return null;
+    if (p.wonderBuilt) return { w, built: true, ok: false, why: 'Already built' };
+    if (c.wonder) return { w, ok: false, why: 'This city already has a wonder' };
+    if (c.level < SL.WONDER_LEVEL) return { w, ok: false, why: 'Needs a level ' + SL.WONDER_LEVEL + ' city' };
+    if (p.stars < SL.WONDER_COST) return { w, ok: false, why: 'Needs ★' + SL.WONDER_COST, cost: SL.WONDER_COST };
+    return { w, ok: true, cost: SL.WONDER_COST };
+  };
+  G.buildWonder = function (g, cid) {
+    const c = G.city(g, cid), st = G.wonderStatus(g, c);
+    if (!st || !st.ok) return false;
+    const p = g.players[c.owner];
+    p.stars -= SL.WONDER_COST; p.wonderBuilt = true; c.wonder = p.faction;
+    if (st.w.bonus === 'feast') { G.addPop(g, c, 2); for (const o of g.cities) if (o !== c && o.owner === c.owner) G.addPop(g, o, 1); }
+    G.msg(g, `${p.name} completed the ${st.w.name}!`, c.owner);
+    G.event(g, { type: 'wonder', city: c.id, owner: c.owner });
+    return true;
+  };
+
+  // ================= seasons and storms =================
+  G.season = g => (g.flags && g.flags.weather === false) ? null : SL.SEASONS[Math.floor((g.turn - 1) / SL.SEASON_LEN) % 4];
+  G.isWinter = g => { const s = G.season(g); return !!s && s.id === 'winter'; };
+  G.snowy = function (g, t) {
+    if (!t || !G.isWinter(g) || !G.isLand(t) || t.city >= 0 || t.village) return false;
+    if (t.t === 'mountain') return true;
+    const cl = SL.climateOf(t.biome);
+    return cl === 'cold' || (cl === 'temperate' && t.t === 'forest');
+  };
+  G.frostHardy = (g, pid) => pid >= 0 && (SL.climateOf(g.players[pid].faction) === 'cold' || G.trait(g, pid) === 'mountaineer');
+  G.inStorm = function (g, x, y) {
+    if (!g.storms || !g.storms.length) return false;
+    const t = G.T(g, x, y);
+    if (!G.isWater(t)) return false;
+    for (const s of g.storms) if (U.dist(s.x, s.y, x, y) <= 1) return true;
+    return false;
+  };
+  function weatherRound(g) {
+    if (!g.flags.weather) return;
+    const w = g.map.w, h = g.map.h;
+    // drift storms; they blow out after a few rounds
+    for (const s of g.storms) { s.x += s.dx; s.y += s.dy; s.life--; if (G.rand(g) < 0.3) s.dx = Math.sign(G.rand(g) - 0.5); }
+    g.storms = g.storms.filter(s => s.life > 0 && s.x >= 0 && s.y >= 0 && s.x < w && s.y < h && G.isWater(G.T(g, s.x, s.y)));
+    const se = G.season(g), maxStorms = Math.max(1, Math.round(w * h / 160));
+    if (g.storms.length < maxStorms && G.rand(g) < se.storm) {
+      for (let k = 0; k < 12; k++) {
+        const x = (G.rand(g) * w) | 0, y = (G.rand(g) * h) | 0, t = G.T(g, x, y);
+        if (t.t !== 'ocean' || g.cities.some(c => U.dist(c.x, c.y, x, y) <= 2)) continue;
+        g.storms.push({ x, y, dx: G.rand(g) < 0.5 ? -1 : 1, dy: G.rand(g) < 0.5 ? 0 : (G.rand(g) < 0.5 ? -1 : 1), life: 3 + ((G.rand(g) * 3) | 0), id: g.nextId++ });
+        G.event(g, { type: 'storm', x, y });
+        break;
+      }
+    }
+    if ((g.turn - 1) % SL.SEASON_LEN === 0) G.event(g, { type: 'season', season: se.id });
+  }
+
+  // ================= live vision and fog memory =================
+  const visCache = new WeakMap();
+  function visKey(g) {
+    let k = g.units.length * 7 + g.cities.length * 131 + g.turn * 17 + (g.dipV || 0) * 7919;
+    for (const u of g.units) k = (Math.imul(k, 31) + u.x * 131 + u.y * 17 + (u.owner + 2) * 7 + u.id * 3 + (u.boat ? 5 : 0)) | 0;
+    for (const c of g.cities) k = (Math.imul(k, 31) + (c.owner + 2) * 13 + c.id + (c.watch ? 5 : 0) + c.border * 3) | 0;
+    return k;
+  }
+  G.visible = function (g, pid) {
+    let ent = visCache.get(g);
+    const key = visKey(g);
+    if (!ent || ent.key !== key) { ent = { key, v: {} }; visCache.set(g, ent); }
+    if (ent.v[pid]) return ent.v[pid];
+    const w = g.map.w, h = g.map.h, vis = new Uint8Array(w * h);
+    const mark = (x, y, r) => { for (const [a, b] of U.area(x, y, r, w, h)) vis[b * w + a] = 1; };
+    const vig = G.wonderBonus(g, pid, 'vigil') ? 1 : 0;
+    for (const u of g.units) if (u.owner >= 0 && G.allied(g, pid, u.owner)) mark(u.x, u.y, G.stats(g, u).vision);
+    for (const c of g.cities) if (c.owner >= 0 && G.allied(g, pid, c.owner)) mark(c.x, c.y, c.border + 1 + (c.watch ? 1 : 0) + vig);
+    ent.v[pid] = vis;
+    return vis;
+  };
+  G.allied = function (g, a, b) {
+    if (a === b) return true;
+    if (a < 0 || b < 0) return false;
+    if (g.players[a].team === g.players[b].team) return true;
+    const r = g.dip && g.dip[dkey(a, b)];
+    return !!r && r.s === 'ally';
+  };
+  // a unit is hidden from a viewer when it is outside that viewer's current sight
+  G.hidden = function (g, viewer, u) {
+    if (viewer == null || viewer < 0 || u.owner === viewer) return false;
+    if (u.owner >= 0 && G.allied(g, viewer, u.owner)) return false;
+    if (g.flags && g.flags.fog === false) return G.hiddenExplored(g, viewer, u);
+    if (!G.explored(g, viewer, u.x, u.y)) return true;
+    if (!G.visible(g, viewer)[u.y * g.map.w + u.x]) return true;
+    if (!G.stats(g, u).ab.has('stealth') || !G.enemy(g, viewer, u.owner)) return false;
+    if (g.units.some(o => o.owner === viewer && U.dist(o.x, o.y, u.x, u.y) <= 1)) return false;
+    if (g.cities.some(c => c.owner === viewer && U.dist(c.x, c.y, u.x, u.y) <= 1)) return false;
+    return true;
+  };
+  G.tileVisible = (g, pid, x, y) => pid == null || pid < 0 || (g.flags && g.flags.fog === false ? G.explored(g, pid, x, y) : !!G.visible(g, pid)[y * g.map.w + x]);
+  // remember where enemies were last seen (humans only: the AI does not need markers)
+  G.SEEN_TURNS = 6;
+  G.updateSeen = function (g, pid) {
+    if (pid == null || pid < 0) return;
+    const p = g.players[pid];
+    if (!p || !p.human || (g.flags && g.flags.fog === false)) return;
+    const seen = p.seen || (p.seen = {}), w = g.map.w, vis = G.visible(g, pid);
+    for (const u of g.units) {
+      if (u.owner === pid || (u.owner >= 0 && G.allied(g, pid, u.owner))) continue;
+      if (!G.hidden(g, pid, u)) seen[u.id] = [u.x, u.y, u.type, u.owner, g.turn, u.boat || 0];
+    }
+    for (const id in seen) {
+      const e = seen[id], u = G.unit(g, +id);
+      const stillThere = u && u.x === e[0] && u.y === e[1];
+      if ((vis[e[1] * w + e[0]] && !stillThere) || g.turn - e[4] > G.SEEN_TURNS || (u && !G.hidden(g, pid, u) && !stillThere)) delete seen[id];
+    }
+  };
+  // markers worth drawing: last-seen enemies that are not currently in sight
+  G.seenMarkers = function (g, pid) {
+    const p = pid >= 0 && g.players[pid];
+    if (!p || !p.seen) return [];
+    const out = [];
+    for (const id in p.seen) {
+      const e = p.seen[id], u = G.unit(g, +id);
+      if (u && !G.hidden(g, pid, u)) continue;
+      out.push({ id: +id, x: e[0], y: e[1], type: e[2], owner: e[3], age: g.turn - e[4], boat: e[5] || null });
+    }
+    return out;
+  };
+  function shareAllyMaps(g, pid) {
+    for (const q of g.players) {
+      if (q.id === pid || !q.alive || !G.allied(g, pid, q.id) || g.players[pid].team === q.team) continue;
+      const a = g.players[pid].explored, b = q.explored;
+      for (let i = 0; i < a.length; i++) if (b[i]) a[i] = 1;
+    }
+  }
+
+  // ================= diplomacy =================
+  // states: war (default) · cease (first-contact truce) · peace · ally.  Same-team players are always allied.
+  SL.DIPLO = { CEASE: 3, ALLY_AFTER: 3, TREACHERY: 10, TRIBUTE: [5, 10] };
+  const dkey = (a, b) => a < b ? a + ',' + b : b + ',' + a;
+  G.rel = function (g, a, b) {
+    g.dip = g.dip || {};
+    const k = dkey(a, b);
+    return g.dip[k] || (g.dip[k] = { s: 'war', met: false, t: 0, until: 0 });
+  };
+  G.relState = function (g, a, b) {
+    if (a === b) return 'self';
+    if (a < 0 || b < 0) return 'war';
+    if (g.players[a].team === g.players[b].team) return 'team';
+    const r = g.dip && g.dip[dkey(a, b)];
+    return r ? r.s : 'war';
+  };
+  G.met = (g, a, b) => a === b || (a >= 0 && b >= 0 && (g.players[a].team === g.players[b].team || !!(g.dip && g.dip[dkey(a, b)] && g.dip[dkey(a, b)].met)));
+  G.enemy = function (g, a, b) {
+    if (a === b) return false;
+    if (a < 0 || b < 0) return true; // the Wilds fight everyone
+    if (g.players[a].team === g.players[b].team) return false;
+    if (g.flags && g.flags.diplomacy === false) return true;
+    const r = g.dip && g.dip[dkey(a, b)];
+    return !r || r.s === 'war';
+  };
+  function setState(g, a, b, s, extra) {
+    const r = G.rel(g, a, b);
+    r.s = s; r.t = g.turn; r.met = true;
+    Object.assign(r, extra || {});
+    g.dipV = (g.dipV || 0) + 1;
+    g.offers = (g.offers || []).filter(o => !((o.from === a && o.to === b) || (o.from === b && o.to === a)));
+    G.event(g, { type: 'diplo', a, b, s });
+  }
+  G.checkContact = function (g, pid) {
+    if (pid == null || pid < 0 || !g.flags || g.flags.diplomacy === false) return;
+    const vis = G.visible(g, pid), w = g.map.w;
+    for (const q of g.players) {
+      if (q.id === pid || !q.alive || q.team === g.players[pid].team) continue;
+      const r = G.rel(g, pid, q.id);
+      if (r.met) continue;
+      const seen = g.units.some(u => u.owner === q.id && vis[u.y * w + u.x]) || g.cities.some(c => c.owner === q.id && vis[c.y * w + c.x]);
+      if (!seen) continue;
+      setState(g, pid, q.id, 'cease', { until: g.turn + SL.DIPLO.CEASE });
+      G.msg(g, `${g.players[pid].name} met ${q.name}: a ${SL.DIPLO.CEASE}-turn truce begins.`, pid);
+      G.event(g, { type: 'contact', a: pid, b: q.id });
+    }
+  };
+  G.treacherous = (g, pid) => (g.players[pid].treachery || 0) > g.turn;
+  G.attitude = function (g, of, toward) { const a = g.players[of].att || {}; return a[toward] || 0; };
+  const bump = (g, of, toward, v) => { const p = g.players[of]; p.att = p.att || {}; p.att[toward] = Math.max(-30, Math.min(30, (p.att[toward] || 0) + v)); };
+  // what a proposal would need before it can be made
+  G.canPropose = function (g, from, to, kind) {
+    if (!g.flags || g.flags.diplomacy === false) return { ok: false, why: 'Diplomacy is off' };
+    if (from === to || !g.players[to] || !g.players[to].alive) return { ok: false, why: 'Unavailable' };
+    if (g.players[from].team === g.players[to].team) return { ok: false, why: 'Teammates' };
+    const r = G.rel(g, from, to);
+    if (!r.met) return { ok: false, why: 'Not met yet' };
+    if ((g.offers || []).some(o => o.from === from && o.to === to)) return { ok: false, why: 'Offer pending' };
+    if (kind === 'peace') return (r.s === 'war' || r.s === 'cease') ? { ok: true } : { ok: false, why: 'Already at peace' };
+    if (kind === 'ally') {
+      if (r.s === 'ally') return { ok: false, why: 'Already allied' };
+      if (r.s !== 'peace') return { ok: false, why: 'Make peace first' };
+      if (g.turn - r.t < SL.DIPLO.ALLY_AFTER) return { ok: false, why: 'Peace must hold ' + (SL.DIPLO.ALLY_AFTER - (g.turn - r.t)) + ' more turn(s)' };
+      return { ok: true };
+    }
+    return { ok: false, why: 'Unknown' };
+  };
+  // forming this alliance would leave every survivor allied: the match would end on the spot
+  G.wouldEndGame = function (g, a, b) {
+    const alive = g.players.filter(p => p.alive);
+    const r = G.rel(g, a, b), was = r.s; r.s = 'ally';
+    const all = alive.every(p => alive.every(q => G.allied(g, p.id, q.id)));
+    r.s = was;
+    return all;
+  };
+  G.propose = function (g, from, to, kind, give, ask) {
+    give = Math.max(0, give | 0); ask = Math.max(0, ask | 0);
+    const ok = G.canPropose(g, from, to, kind);
+    if (!ok.ok || g.players[from].stars < give) return null;
+    const offer = { id: g.nextId++, from, to, kind, give, ask, turn: g.turn };
+    if (!g.players[to].human) {
+      const yes = SL.AI && SL.AI.judgeOffer ? SL.AI.judgeOffer(g, to, offer) : false;
+      if (yes) applyOffer(g, offer); else bump(g, from, to, -1);
+      return { accepted: !!yes, offer };
+    }
+    g.offers.push(offer);
+    G.event(g, { type: 'offer', offer });
+    return { pending: true, offer };
+  };
+  function applyOffer(g, o) {
+    const pf = g.players[o.from], pt = g.players[o.to];
+    const give = Math.min(o.give, pf.stars), ask = Math.min(o.ask, pt.stars);
+    pf.stars -= give; pt.stars += give; pt.stars -= ask; pf.stars += ask;
+    setState(g, o.from, o.to, o.kind === 'ally' ? 'ally' : 'peace');
+    bump(g, o.to, o.from, 3 + give); bump(g, o.from, o.to, 3);
+    if (o.kind === 'ally') shareAllyMaps(g, o.from), shareAllyMaps(g, o.to);
+    G.msg(g, o.kind === 'ally' ? `${pf.name} and ${pt.name} formed an alliance.` : `${pf.name} and ${pt.name} made peace.`, o.from);
+  }
+  G.respond = function (g, offerId, accept) {
+    const o = (g.offers || []).find(x => x.id === offerId);
+    if (!o) return null;
+    g.offers = g.offers.filter(x => x !== o);
+    if (accept && G.canPropose(g, o.from, o.to, o.kind).ok && g.players[o.from].stars >= o.give) { applyOffer(g, o); return { accepted: true, offer: o }; }
+    if (!accept) bump(g, o.from, o.to, -2);
+    return { accepted: false, offer: o };
+  };
+  G.declareWar = function (g, a, b) {
+    if (!g.flags || g.flags.diplomacy === false || a === b || g.players[a].team === g.players[b].team) return false;
+    const r = G.rel(g, a, b), was = r.s;
+    if (was === 'war') return false;
+    setState(g, a, b, 'war');
+    // breaking a truce or treaty marks you as treacherous: nobody will sign with you for a while
+    const brk = was === 'cease' ? 5 : SL.DIPLO.TREACHERY;
+    g.players[a].treachery = Math.max(g.players[a].treachery || 0, g.turn + brk);
+    for (const q of g.players) if (q.alive && q.id !== a) bump(g, q.id, a, q.id === b ? -20 : -6);
+    // allies honour their pact
+    for (const q of g.players) {
+      if (!q.alive || q.id === a || q.id === b || q.team === g.players[a].team) continue;
+      if (G.relState(g, q.id, b) === 'ally' && G.relState(g, q.id, a) !== 'ally' && G.relState(g, q.id, a) !== 'war') { setState(g, q.id, a, 'war'); G.msg(g, `${q.name} joins the war to defend ${g.players[b].name}.`, q.id); }
+    }
+    G.msg(g, `${g.players[a].name} declared war on ${g.players[b].name}${was === 'peace' || was === 'ally' ? ', breaking their treaty' : ''}!`, a);
+    G.event(g, { type: 'war', a, b, was });
+    return true;
+  };
+  G.tribute = function (g, from, to, amt) {
+    amt = amt | 0;
+    if (amt <= 0 || from === to || !g.players[to] || !g.players[to].alive || g.players[from].stars < amt || !G.met(g, from, to)) return false;
+    g.players[from].stars -= amt; g.players[to].stars += amt;
+    bump(g, to, from, Math.round(amt * 1.5));
+    G.msg(g, `${g.players[from].name} sent ${amt} stars to ${g.players[to].name}.`, from);
+    G.event(g, { type: 'tribute', from, to, amt });
+    return true;
+  };
+  G.power = function (g, pid) {
+    let s = 0;
+    for (const u of g.units) if (u.owner === pid) { const d = SL.UNITS[u.type]; s += (d.super ? 20 : d.cost + 2) * (0.5 + 0.5 * u.hp / G.stats(g, u).maxHp); }
+    for (const c of g.cities) if (c.owner === pid) s += 4 + c.level;
+    return s;
+  };
+
+  // ================= the Wilds =================
+  G.initWilds = function (g) {
+    const w = g.map.w, h = g.map.h;
+    const starts = g.cities.filter(c => c.capital).map(c => [c.x, c.y]);
+    const far = (x, y, d) => starts.every(([a, b]) => U.dist(a, b, x, y) >= d);
+    // marauder camps sit beside ruins, guarding their treasure
+    const camps = g.map.tiles.map((t, i) => t.camp ? i : -1).filter(i => i >= 0);
+    if (!camps.length && !g.map.custom) {
+      const want = Math.max(2, Math.round(w * h / 85));
+      const free = (a, b, d) => { const t = G.T(g, a, b); return (t.t === 'field' || t.t === 'forest') && !t.res && !t.village && !t.ruin && t.city < 0 && far(a, b, d) && !camps.some(ci => U.dist(ci % w, (ci / w) | 0, a, b) < 4); };
+      const ruins = g.map.tiles.map((t, i) => t.ruin ? i : -1).filter(i => i >= 0);
+      // first beside existing ruins (far from capitals, then a little closer)
+      for (const d of [4, 3]) for (const ri of ruins) {
+        if (camps.length >= want) break;
+        const rx = ri % w, ry = (ri / w) | 0;
+        if (!far(rx, ry, d)) continue;
+        const spot = U.neighbors(rx, ry, w, h).find(([a, b]) => free(a, b, d));
+        if (!spot) continue;
+        G.T(g, spot[0], spot[1]).camp = true; camps.push(spot[1] * w + spot[0]);
+      }
+      // still short: raise a camp in the wilderness with a ruin of its own beside it
+      const land = g.map.tiles.map((t, i) => i).filter(i => free(i % w, (i / w) | 0, 4));
+      for (let tries = 0; camps.length < want && land.length && tries < 40; tries++) {
+        const i = land.splice((G.rand(g) * land.length) | 0, 1)[0], x = i % w, y = (i / w) | 0;
+        if (!free(x, y, 4)) continue;
+        const rs = U.neighbors(x, y, w, h).find(([a, b]) => { const t = G.T(g, a, b); return G.isLand(t) && !t.res && !t.village && !t.ruin && t.city < 0 && t.t !== 'mountain'; });
+        if (!rs) continue;
+        G.T(g, rs[0], rs[1]).ruin = true;
+        G.T(g, x, y).camp = true; camps.push(i);
+      }
+    }
+    for (const ci of camps) { const x = ci % w, y = (ci / w) | 0; if (!G.unitAt(g, x, y)) { const u = G.spawn(g, G.rand(g) < 0.5 ? 'marauder' : 'wolf', -1, x, y, null); u.lair = ci; } }
+    // a few sea serpents patrol the deep
+    const oceans = g.map.tiles.map((t, i) => t.t === 'ocean' ? i : -1).filter(i => i >= 0 && far(i % w, (i / w) | 0, 4));
+    const nSea = Math.min(3, Math.floor(oceans.length / 70));
+    for (let k = 0; k < nSea; k++) {
+      const i = oceans[(G.rand(g) * oceans.length) | 0];
+      if (G.unitAt(g, i % w, (i / w) | 0)) continue;
+      const u = G.spawn(g, 'serpent', -1, i % w, (i / w) | 0, null); u.lair = i;
+    }
+  };
+  function wildTargets(g, u, s) {
+    return g.units.filter(o => o.owner >= 0 && U.dist(o.x, o.y, u.x, u.y) <= s.rng && !G.hidden(g, -1, o));
+  }
+  // Monsters act once per round. A generator so the UI can animate each step.
+  G.wildsTurn = function* (g) {
+    const REC = G.REC;
+    g.wildsDue = false;
+    const w = g.map.w;
+    // camps call raiders every few rounds while they have room
+    if (g.turn > 2 && g.turn % 4 === 0) {
+      for (let i = 0; i < g.map.tiles.length; i++) {
+        if (!g.map.tiles[i].camp) continue;
+        const x = i % w, y = (i / w) | 0;
+        if (g.units.filter(u => u.owner < 0 && u.lair === i).length >= 2) continue;
+        const pos = G.unitAt(g, x, y) ? G.freeNear(g, x, y) : [x, y];
+        if (!pos) continue;
+        const type = g.turn >= 16 && G.rand(g) < 0.25 ? 'drake' : g.turn >= 8 && G.rand(g) < 0.4 ? 'troll' : G.rand(g) < 0.5 ? 'wolf' : 'marauder';
+        REC.mute++; const nu = G.spawn(g, type, -1, pos[0], pos[1], null); REC.mute--;
+        nu.lair = i; nu.raider = true;
+        yield { type: 'spawn', uid: nu.id, x: pos[0], y: pos[1] };
+      }
+    }
+    const list = g.units.filter(u => u.owner < 0).map(u => u.id);
+    for (const id of list) {
+      const u = G.unit(g, id);
+      if (!u || g.over) continue;
+      const s0 = G.stats(g, u);
+      if (u.idle) u.hp = Math.min(s0.maxHp, u.hp + 2);
+      if (s0.ab.has('regen')) u.hp = Math.min(s0.maxHp, u.hp + 2);
+      u.moved = u.attacked = false; u.frozen = 0;
+      const lx = u.lair != null ? u.lair % w : u.x, ly = u.lair != null ? (u.lair / w) | 0 : u.y;
+      const leash = u.raider ? 6 : 3;
+      let acted = false;
+      // 1. strike anything in reach
+      let tg = wildTargets(g, u, s0).sort((a, b) => a.hp - b.hp)[0];
+      if (tg) {
+        REC.mute++; const res = G.attack(g, u, tg); REC.mute--;
+        if (res) { acted = true; yield { type: 'attack', res }; }
+      }
+      // 2. otherwise hunt prey near the lair (raiders roam further, towards cities)
+      const uu = G.unit(g, id);
+      if (!uu || acted) continue;
+      const prey = g.units.filter(o => o.owner >= 0 && U.dist(o.x, o.y, lx, ly) <= leash && U.dist(o.x, o.y, uu.x, uu.y) <= 4 && !G.hidden(g, -1, o));
+      let goal = null;
+      if (prey.length) { const p = prey.sort((a, b) => U.dist(a.x, a.y, uu.x, uu.y) - U.dist(b.x, b.y, uu.x, uu.y) || a.hp - b.hp)[0]; goal = [p.x, p.y]; }
+      else if (uu.raider) {
+        const c = g.cities.filter(c => c.owner >= 0 && U.dist(c.x, c.y, lx, ly) <= leash).sort((a, b) => U.dist(a.x, a.y, uu.x, uu.y) - U.dist(b.x, b.y, uu.x, uu.y))[0];
+        if (c) goal = [c.x, c.y];
+      }
+      if (!goal && U.dist(uu.x, uu.y, lx, ly) > 1) goal = [lx, ly];
+      if (!goal && G.rand(g) < 0.35) goal = [lx + ((G.rand(g) * 5) | 0) - 2, ly + ((G.rand(g) * 5) | 0) - 2];
+      if (!goal) { uu.idle = true; continue; }
+      const opts = [...G.moveTargets(g, uu).values()].filter(o => U.dist(o.x, o.y, lx, ly) <= leash);
+      if (!opts.length) { uu.idle = true; continue; }
+      opts.sort((a, b) => U.dist(a.x, a.y, goal[0], goal[1]) - U.dist(b.x, b.y, goal[0], goal[1]));
+      const best = opts[0];
+      if (U.dist(best.x, best.y, goal[0], goal[1]) >= U.dist(uu.x, uu.y, goal[0], goal[1])) { uu.idle = true; continue; }
+      REC.mute++; const mv = G.move(g, uu, best.x, best.y); REC.mute--;
+      uu.idle = false;
+      if (mv) yield { type: 'move', uid: uu.id, path: mv.path, trample: mv.trample };
+      const u3 = G.unit(g, id);
+      if (!u3) continue;
+      tg = G.canAttack(g, u3) ? wildTargets(g, u3, G.stats(g, u3)).sort((a, b) => a.hp - b.hp)[0] : null;
+      if (tg) { REC.mute++; const res = G.attack(g, u3, tg); REC.mute--; if (res) yield { type: 'attack', res }; }
+      // marauders standing in a city pillage it
+      const ct = G.cityAt(g, u3.x, u3.y);
+      if (ct && ct.owner >= 0 && G.unit(g, id)) {
+        const p = g.players[ct.owner], loot = Math.min(2, p.stars);
+        p.stars -= loot; if (ct.pop > 0) ct.pop--;
+        G.msg(g, `Marauders pillage ${ct.name}!`, ct.owner);
+        yield { type: 'pillage', x: u3.x, y: u3.y, city: ct.id, loot };
+      }
+    }
+  };
+  G.runWilds = function (g) { const it = G.wildsTurn(g); let n = 0; while (!it.next().done && n++ < 500); g.wildsDue = false; };
+
+  // saves from before these systems existed play on with them switched off
+  G.migrate = function (g) {
+    if (!g.flags) g.flags = { wilds: false, weather: false, diplomacy: false, fog: false };
+    g.dip = g.dip || {}; g.offers = g.offers || []; g.storms = g.storms || [];
+    for (const p of g.players) { p.seen = p.seen || {}; p.att = p.att || {}; }
+    return g;
+  };
+
+  // ================= turn hooks =================
+  G.newRound = function (g) {
+    // first-contact truces run out
+    if (g.dip) for (const k in g.dip) {
+      const r = g.dip[k];
+      if (r.s === 'cease' && g.turn >= r.until) {
+        const [a, b] = k.split(',').map(Number);
+        setState(g, a, b, 'war');
+        G.msg(g, `The truce between ${g.players[a].name} and ${g.players[b].name} has ended.`, a);
+        G.event(g, { type: 'truceEnd', a, b });
+      }
+    }
+    weatherRound(g);
+  };
+  G.beginTurnWorld = function (g, pid) {
+    // a player's unanswered offers lapse when their next turn comes round
+    if (g.offers && g.offers.length) g.offers = g.offers.filter(o => o.from !== pid);
+    shareAllyMaps(g, pid);
+    G.checkContact(g, pid);
+    G.updateSeen(g, pid);
+  };
+
+  // movement and combat feed vision, contact and fog memory
+  const after = (name, fn) => { const f = G[name]; G[name] = function () { const r = f.apply(this, arguments); if (r) fn.apply(this, [r].concat([].slice.call(arguments))); return r; }; };
+  const touch = g => { for (const p of g.players) if (p.human && p.alive) G.updateSeen(g, p.id); };
+  after('move', (r, g, u) => { if (u.owner >= 0) G.checkContact(g, u.owner); touch(g); });
+  after('attack', (r, g) => touch(g));
+  after('spawn', (r, g, type, owner) => { if (owner >= 0 && g.players[owner] && g.flags) G.checkContact(g, owner); });
+
+  // ================= replay recorder =================
+  // Every top-level action is logged with the RNG state it started from, so a
+  // match can be rebuilt exactly from its starting options.
+  const REC = G.REC = { depth: 0, mute: 0 };
+  const ENC = {
+    move: (u, x, y) => [u.id, x, y], attack: (a, d) => [a.id, d.id], train: (cid, ty) => [cid, ty], research: (pid, t) => [pid, t],
+    doTileAction: (pid, x, y, id) => [pid, x, y, id], buyUpgrade: (cid, k) => [cid, k], chooseReward: (cid, k) => [cid, k], promote: (u, p) => [u.id, p],
+    doUnitAction: (u, id, arg) => [u.id, id, arg == null ? null : arg], capture: u => [u.id], endTurn: () => [], buildWonder: cid => [cid],
+    propose: (a, b, k, gv, ak) => [a, b, k, gv || 0, ak || 0], respond: (id, yes) => [id, !!yes], declareWar: (a, b) => [a, b], tribute: (a, b, n) => [a, b, n],
+  };
+  for (const name in ENC) {
+    const f = G[name];
+    G[name] = function (g) {
+      const top = REC.depth === 0 && REC.mute === 0 && g && g.replay && !g.replay.off && !(name === 'endTurn' && g.over);
+      const rs = g && g.rs;
+      REC.depth++;
+      let r;
+      try { r = f.apply(this, arguments); } finally { REC.depth--; }
+      // every top-level action can end the match, whoever takes it
+      if (REC.depth === 0 && REC.mute === 0 && name !== 'endTurn' && g && !g.over) G.checkGameOver(g);
+      if (top && (name === 'endTurn' || (r !== null && r !== false && r !== undefined))) g.replay.log.push([name, rs].concat(ENC[name].apply(null, [].slice.call(arguments, 1))));
+      return r;
+    };
+  }
+  // re-apply one logged action to a game rebuilt from the same options
+  G.applyAction = function (g, e, opt) {
+    const [name, rs, ...a] = e;
+    g.rs = rs;
+    const U_ = id => G.unit(g, id);
+    REC.mute++;
+    let r = null;
+    try {
+      switch (name) {
+        case 'move': r = U_(a[0]) && G.move(g, U_(a[0]), a[1], a[2]); break;
+        case 'attack': r = U_(a[0]) && U_(a[1]) && G.attack(g, U_(a[0]), U_(a[1])); break;
+        case 'promote': r = U_(a[0]) && G.promote(g, U_(a[0]), a[1]); break;
+        case 'doUnitAction': r = U_(a[0]) && G.doUnitAction(g, U_(a[0]), a[1], a[2] == null ? undefined : a[2]); break;
+        case 'capture': r = U_(a[0]) && G.capture(g, U_(a[0])); break;
+        case 'endTurn': G.endTurn(g, opt); r = true; break;
+        default: r = G[name].apply(null, [g].concat(a));
+      }
+    } finally { REC.mute--; }
+    if (name !== 'endTurn' && !g.over) G.checkGameOver(g);
+    return r;
+  };
+  G.replayFrom = function (rep) {
+    const g = G.newGame(U.deepCopy(rep.opts));
+    g.replay.off = true;
+    return g;
+  };
+})(globalThis.SL = globalThis.SL || {});

@@ -35,24 +35,29 @@
   M.main = function () {
     SL.main.setMode('menu');
     const hasAuto = !!SL.store.get('sl_autosave', null);
-    const legend = SL.FACTION_LIST.reduce((a, f) => a + (P.isUnlocked(f.id, 5) ? 1 : 0), 0);
+    const legend = SL.FACTION_LIST.reduce((a, f) => a + SL.LEGENDARY_IDX.filter(i => P.isUnlocked(f.id, i)).length, 0);
+    const today = SL.Daily ? SL.Daily.today() : null, dailyBest = today && P.daily[today.date] ? P.daily[today.date].best : null;
     const skins = SL.FACTION_LIST.reduce((a, f) => a + P.unlockCount(f.id), 0);
     W.show(h('div', { class: 'screen menu' },
       h('div', { class: 'logo' }, 'SHARDLANDS'), h('div', { class: 'tagline' }, '60 factions · land & sea · conquer the shards'),
-      h('div', { class: 'profile-strip' }, h('span', { class: 'chip' }, '🏆 ', P.totalWins, ' wins'), h('span', { class: 'chip' }, '🎨 ', skins, '/', SL.FACTION_LIST.length * 6, ' skins'), h('span', { class: 'chip r-Legendary' }, '✦ ', legend, ' legendary')),
+      h('div', { class: 'profile-strip' }, h('span', { class: 'chip' }, '🏆 ', P.totalWins, ' wins'), h('span', { class: 'chip' }, '🎨 ', skins, '/', SL.FACTION_LIST.length * SL.SKIN_COUNT, ' skins'), h('span', { class: 'chip r-Legendary' }, '✦ ', legend, ' legendary'), SL.Feats ? h('span', { class: 'chip' }, '🏅 ', SL.Feats.count(), ' feats') : null),
       h('div', { class: 'menu-grid' },
         h('button', { class: 'btn primary wide', onclick: () => M.newGame(false) }, '▶  New Game'),
         hasAuto ? h('button', { class: 'btn gold wide', onclick: () => SL.GameUI.load(SL.store.get('sl_autosave')) }, '⟲  Continue') : null,
         h('button', { class: 'btn', onclick: () => M.newGame(true) }, '👥 Hotseat'),
+        SL.Daily ? h('button', { class: 'btn daily', onclick: () => SL.Daily.screen() }, '📅 Daily Challenge', dailyBest != null ? h('span', { class: 'mini' }, ' ★' + dailyBest.toLocaleString()) : h('span', { class: 'mini new' }, ' new')) : null,
+        SL.Tutorial ? h('button', { class: 'btn' + (P.tutorial ? '' : ' glow'), onclick: () => SL.Tutorial.start() }, '🎓 Tutorial') : null,
         h('button', { class: 'btn', onclick: () => M.loadGame() }, '💾 Load Game'),
         h('button', { class: 'btn', onclick: () => SL.Editor.open() }, '🗺 World Editor'),
         h('button', { class: 'btn', onclick: () => M.codex() }, '📜 Factions'),
         h('button', { class: 'btn', onclick: () => M.collection() }, '🎨 Skin Collection'),
         h('button', { class: 'btn', onclick: () => M.records() }, '🏛 Hall of Records'),
+        SL.Feats ? h('button', { class: 'btn', onclick: () => SL.Feats.screen() }, '🏅 Achievements') : null,
+        SL.Replays ? h('button', { class: 'btn', onclick: () => SL.Replays.screen() }, '🎬 Replays') : null,
         h('button', { class: 'btn', onclick: () => M.settings() }, '⚙ Settings'),
         h('button', { class: 'btn', onclick: () => M.help() }, '❓ How to Play'),
       ),
-      h('div', { class: 'version' }, 'Shardlands v1.0 · an original strategy game')));
+      h('div', { class: 'version' }, 'Shardlands v1.1 · an original strategy game')));
   };
 
   function page(title, back, ...body) {
@@ -77,7 +82,7 @@
         grid.append(h('div', { class: 'fcard' + (selected === f.id ? ' on' : ''), onclick: () => onPick(f.id) },
           h('span', { class: 'badge tag ' + f.cat }, SL.CATEGORIES[f.cat].slice(0, 5)),
           W.unitPreview(f.uniqueA.id, f.id, skin, 140, 96),
-          h('div', { class: 'nm' }, f.name), h('div', { class: 'tr' }, SL.TRAITS[f.trait].name, ' · ', P.unlockCount(f.id), '/6 skins')));
+          h('div', { class: 'nm' }, f.name), h('div', { class: 'tr' }, SL.TRAITS[f.trait].name, ' · ', P.unlockCount(f.id), '/' + SL.SKIN_COUNT + ' skins')));
       }
     };
     render();
@@ -86,7 +91,7 @@
 
   // ---------- new game ----------
   M.newGame = function (hotseat) {
-    const cfg = { mode: 'perfection', difficulty: 'normal', size: 'normal', mapType: 'continents', opponents: 3, faction: null, skin: 0, turnLimit: 30, winRule: 'domination', oppFactions: [], hotseat, humans: 2 };
+    const cfg = { mode: 'perfection', difficulty: 'normal', size: 'normal', mapType: 'continents', opponents: 3, faction: null, skin: 0, turnLimit: 30, winRule: 'domination', oppFactions: [], hotseat, humans: 2, wilds: true, weather: true, diplomacy: true, fog: true };
     const step1 = () => {
       const fg = factionGrid(cfg.faction, fid => { cfg.faction = fid; cfg.skin = 0; step2(); }, { skinOf: () => 0 });
       W.show(page(hotseat ? 'Hotseat — choose Player 1\'s faction' : 'Choose your faction', M.main, fg.el));
@@ -96,9 +101,9 @@
       const skinsBox = h('div', { class: 'skins' });
       const renderSkins = () => {
         skinsBox.innerHTML = '';
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < SL.SKIN_COUNT; i++) {
           const sk = SL.getSkin(f.id, i), un = P.isUnlocked(f.id, i);
-          skinsBox.append(h('div', { class: 'skin' + (cfg.skin === i ? ' on' : '') + (un ? '' : ' locked') + (i === 5 ? ' legendary' : ''), title: un ? '' : P.skinRule(i), onclick: () => { if (un) { cfg.skin = i; renderSkins(); } else W.toast('🔒 ' + P.skinRule(i)); } },
+          skinsBox.append(h('div', { class: 'skin' + (cfg.skin === i ? ' on' : '') + (un ? '' : ' locked') + (SL.LEGENDARY_IDX.includes(i) ? ' legendary' : ''), title: un ? '' : P.skinRule(i), onclick: () => { if (un) { cfg.skin = i; renderSkins(); } else W.toast('🔒 ' + P.skinRule(i)); } },
             W.skinScene(f.id, i, 150, 110), un ? null : h('div', { class: 'lock' }, '🔒'), h('div', { class: 'nm r-' + sk.rarity }, sk.name), h('div', { class: 'tag r-' + sk.rarity }, sk.rarity)));
         }
       };
@@ -132,14 +137,20 @@
         h('b', null, 'Game mode'), W.seg(Object.entries(SL.G.MODES).map(([k, m]) => [k, m.name]), cfg.mode, v => { cfg.mode = v; renderCreative(); modeDesc.textContent = SL.G.MODES[v].desc; }),
         h('span'), creativeRow,
         h('span'), null,
-        h('b', null, 'Difficulty'), W.seg(Object.entries(SL.G.DIFFICULTY).map(([k, d]) => [k, d.name]), cfg.difficulty, v => cfg.difficulty = v),
+        h('b', null, 'Difficulty'), h('div', { class: 'col', style: 'gap:4px' }, W.seg(Object.entries(SL.G.DIFFICULTY).map(([k, d]) => [k, d.name]), cfg.difficulty, v => { cfg.difficulty = v; diffDesc.textContent = SL.G.DIFFICULTY[v].desc + ' No AI gets bonus stars.'; }), diffDesc),
         h('b', null, 'Map size'), W.seg(Object.entries(SL.MAP_SIZES).map(([k, n]) => [k, k[0].toUpperCase() + k.slice(1) + ' ' + n + '²']), cfg.size, v => { cfg.size = v; renderOppSel(); }),
         h('b', null, 'Map type'), W.seg(Object.entries(SL.MAP_TYPES).map(([k, m]) => [k, m.name]), cfg.mapType, v => cfg.mapType = v),
         hotseat ? h('b', null, 'Human players') : null, hotseat ? W.seg([[2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6']], cfg.humans, v => { cfg.humans = v; renderOpp(); }) : null,
         h('b', null, hotseat ? 'AI opponents' : 'Opponents'), oppSel,
         h('b', null, 'Factions'), opp,
+        h('b', null, 'World'), h('div', { class: 'col', style: 'gap:6px' },
+          h('div', { class: 'row' }, h('span', { class: 'dim', style: 'width:150px' }, '☠ Monsters & camps'), W.seg([[true, 'On'], [false, 'Off']], cfg.wilds, v => cfg.wilds = v)),
+          h('div', { class: 'row' }, h('span', { class: 'dim', style: 'width:150px' }, '❄ Seasons & storms'), W.seg([[true, 'On'], [false, 'Off']], cfg.weather, v => cfg.weather = v)),
+          h('div', { class: 'row' }, h('span', { class: 'dim', style: 'width:150px' }, '🤝 Diplomacy'), W.seg([[true, 'On'], [false, 'Off (all at war)']], cfg.diplomacy, v => cfg.diplomacy = v)),
+          h('div', { class: 'row' }, h('span', { class: 'dim', style: 'width:150px' }, '🌫 Live fog of war'), W.seg([[true, 'On'], [false, 'Off (explored = seen)']], cfg.fog, v => cfg.fog = v))),
       );
       const modeDesc = h('div', { class: 'dim', style: 'text-align:center' }, SL.G.MODES[cfg.mode].desc);
+      var diffDesc = h('div', { class: 'dim', style: 'font-size:12px' }, SL.G.DIFFICULTY[cfg.difficulty].desc + ' No AI gets bonus stars.');
       renderOppSel(); renderCreative();
       W.show(page('Game settings', step2, h('div', { class: 'scroll grow' }, form), modeDesc,
         h('div', { class: 'row', style: 'justify-content:flex-end' }, h('button', { class: 'btn gold', style: 'font-size:18px;padding:12px 30px', onclick: start }, 'Start Game ▶'))));
@@ -160,7 +171,8 @@
       }
       for (const p of players) if (!p.name) delete p.name; else p.name = p.name + ' (' + SL.FACTIONS[p.faction].name + ')';
       const g = SL.G.newGame({ mode: cfg.mode, size: SL.MAP_SIZES[cfg.size], mapType: cfg.mapType, difficulty: cfg.difficulty, players,
-        turnLimit: cfg.mode === 'creative' ? cfg.turnLimit : undefined, winRule: cfg.mode === 'creative' ? cfg.winRule : null });
+        turnLimit: cfg.mode === 'creative' ? cfg.turnLimit : undefined, winRule: cfg.mode === 'creative' ? cfg.winRule : null,
+        wilds: cfg.wilds, weather: cfg.weather, diplomacy: cfg.diplomacy, fog: cfg.fog });
       SL.GameUI.start(g);
     };
     step1();
@@ -198,12 +210,14 @@
         h('div', { class: 'row' }, SL.rosterFor(fid).map(t => h('div', { class: 'col', style: 'align-items:center;gap:0;width:76px', title: SL.UNITS[t].name }, W.unitPreview(t, fid, skin, 70, 64), h('span', { style: 'font-size:11px;text-align:center' }, SL.UNITS[t].name)))),
         h('h3', null, 'Skin packs'));
       const sk = h('div', { class: 'skins' });
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < SL.SKIN_COUNT; i++) {
         const s = SL.getSkin(fid, i), un = P.isUnlocked(fid, i);
-        sk.append(h('div', { class: 'skin' + (skin === i ? ' on' : '') + (un ? '' : ' locked') + (i === 5 ? ' legendary' : ''), onclick: () => { skin = i; render(); } },
+        sk.append(h('div', { class: 'skin' + (skin === i ? ' on' : '') + (un ? '' : ' locked') + (SL.LEGENDARY_IDX.includes(i) ? ' legendary' : ''), title: un ? '' : P.skinRule(i), onclick: () => { skin = i; render(); } },
           W.skinScene(fid, i, 150, 110), un ? null : h('div', { class: 'lock' }, '🔒'), h('div', { class: 'nm r-' + s.rarity }, s.name), h('div', { class: 'tag r-' + s.rarity }, s.rarity + (un ? '' : ' · locked'))));
       }
-      right.append(sk, h('div', { class: 'dim', style: 'font-size:12px' }, 'Unlock: win matches with ' + f.name + ' to unlock skins in order. Legendary: ' + P.legendaryRule + ' Previewing locked skins is always free.'));
+      const wd = SL.WONDERS[fid];
+      right.append(sk, h('div', { class: 'dim', style: 'font-size:12px' }, 'Skins 1–4: win matches with ' + f.name + '. Skins 6–9: earn achievements while playing ' + f.name + '. Legendary I: ' + P.legendaryRule + ' Legendary II: ' + P.legendary2Rule + ' Previewing locked skins is always free.'),
+        h('h3', null, 'Wonder'), h('div', { class: 'row' }, W.canvas(90, 90, (ctx, w2, h2) => { SL.Art.drawWonder(ctx, w2 / 2, h2 * 0.85, 1.7, wd.shape, f.primary, f.secondary, performance.now() / 1000); }, true), h('div', { class: 'col', style: 'gap:2px' }, h('b', { class: 'gold' }, '✦ ' + wd.name), h('span', null, SL.WONDER_BONUS[wd.bonus].name + ': ' + SL.WONDER_BONUS[wd.bonus].desc), h('span', { class: 'dim', style: 'font-size:12px' }, 'Build once in a level ' + SL.WONDER_LEVEL + '+ city for ★' + SL.WONDER_COST + '. Worth +' + SL.WONDER_SCORE + ' score. Whoever holds the city enjoys the bonus.'))));
     };
     render();
     W.show(page(f.name, back || (() => M.codex()), h('div', { class: 'detail' }, left, right)));
@@ -211,17 +225,17 @@
 
   // ---------- collection ----------
   M.collection = function () {
-    const total = SL.FACTION_LIST.length * 6;
+    const total = SL.FACTION_LIST.length * SL.SKIN_COUNT;
     const have = SL.FACTION_LIST.reduce((a, f) => a + P.unlockCount(f.id), 0);
     const grid = h('div', { class: 'fgrid scroll grow' });
     for (const f of SL.FACTION_LIST) {
-      const n = P.unlockCount(f.id), leg = P.isUnlocked(f.id, 5);
+      const n = P.unlockCount(f.id), leg = SL.LEGENDARY_IDX.filter(i => P.isUnlocked(f.id, i)).length;
       grid.append(h('div', { class: 'fcard', onclick: () => M.faction(f.id, M.collection) },
-        leg ? h('span', { class: 'badge r-Legendary' }, '✦') : null,
+        leg ? h('span', { class: 'badge r-Legendary' }, '✦'.repeat(leg)) : null,
         W.unitPreview(f.uniqueA.id, f.id, bestSkin(f.id), 140, 96),
-        h('div', { class: 'nm' }, f.name), h('div', { class: 'bar' }, h('i', { style: `width:${n / 6 * 100}%` })), h('div', { class: 'tr' }, n, '/6 · ', h('span', { class: 'r-Legendary' }, f.legendary.name))));
+        h('div', { class: 'nm' }, f.name), h('div', { class: 'bar' }, h('i', { style: `width:${n / SL.SKIN_COUNT * 100}%` })), h('div', { class: 'tr' }, n, '/' + SL.SKIN_COUNT + ' · ', h('span', { class: 'r-Legendary' }, f.legendary.name))));
     }
-    W.show(page('Skin Collection — ' + have + ' / ' + total, M.main, h('div', { class: 'dim' }, 'Win matches to earn skin packs for the faction you played. Hard and Crazy wins also drop a bonus pack for a random faction. Every faction has 4 themed skins plus 1 Legendary skin with extra detail, glowing auras and particle effects.'), grid));
+    W.show(page('Skin Collection — ' + have + ' / ' + total, M.main, h('div', { class: 'dim' }, 'Every faction has 11 looks: the default, 8 themed skins and 2 Legendary skins with extra detail, glowing auras and particle effects. Win matches to earn skins for the faction you played; earn achievements to unlock the second set. Hard and Crazy wins also drop a bonus pack for a random faction.'), grid));
   };
 
   // ---------- records ----------
@@ -264,6 +278,9 @@
       h('b', null, 'Confirm end turn'), tog('confirmEnd'),
       h('b', null, 'Tile grid'), tog('grid'),
       h('b', null, 'Skin particle effects'), tog('fx'),
+      h('b', null, 'Colour-blind palette'), h('div', { class: 'col', style: 'gap:4px' }, W.seg([['off', 'Off'], ['rg', 'Red–green safe'], ['by', 'Blue–yellow safe'], ['mono', 'Symbols only']], S.cb, v => { S.cb = v; save(); SL.applyA11y(); }), h('span', { class: 'dim', style: 'font-size:12px' }, 'Recolours every player with a distinct safe palette and adds a symbol (● ▲ ■ ◆ …) to cities, units and names.')),
+      h('b', null, 'Text size'), W.seg([[0.9, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Larger'], [1.5, 'Huge']], S.textScale, v => { S.textScale = v; save(); SL.applyA11y(); }),
+      h('b', null, 'Reduce motion'), W.seg([[false, 'Off'], [true, 'On']], S.reduceMotion, v => { S.reduceMotion = v; save(); SL.applyA11y(); }),
       h('b', null, 'Progress'), h('div', null, h('button', { class: 'btn danger small', onclick: () => W.confirm('Reset all unlocked skins and records?', () => { P.reset(); W.toast('Progress reset'); }) }, 'Reset progress')));
   };
   M.settings = function (back) { W.show(page('Settings', back || M.main, h('div', { class: 'scroll grow' }, M.settingsBody()))); };
@@ -280,8 +297,13 @@
       sec('Promotions', 'Units earn experience from kills. At 3, 6 and 10 experience they can be promoted with a choice of Veteran, Brutal, Bulwark, Swift, Keen or Field Medic. The Tactics tech lets you drill units for experience.'),
       sec('The sea', 'Build a Port on a shallow water tile. Land units that step onto it embark as Skiffs. Upgrade boats at ports into Corsairs, Ironclads or Mortar Barges. Deep ocean needs Sailing. Some factions can wade, swim or fly over water.'),
       sec('Factions', 'Sixty factions in four families — 30 Tribes, 10 Mythological, 10 Evil, 10 Fantasy. Each has a trait that changes the rules, a starting tech, a home biome, a unique unit that replaces a standard one, a signature unit, and its own super unit.'),
-      sec('Skins & rewards', 'Win matches to unlock cosmetic skin packs. Every faction has 5 packs (4 themed + 1 Legendary with extra detail, auras and particle effects). Skins are purely cosmetic and never change balance.'),
-      sec('Controls', 'Drag to pan, scroll or pinch to zoom. Tap a tile repeatedly to cycle between unit, city and terrain. Keyboard: Space/Enter end turn, N next unit, T tech tree, Esc menu, +/- zoom.'));
+      sec('Diplomacy', 'Meeting a faction starts a 3-turn truce. Open 🤝 (or press D) to propose peace (with an optional gift), propose an alliance after 3 turns of peace, send tribute or declare war. Allies share vision and win together. Breaking a treaty makes you treacherous: nobody signs with you for 10 turns, and your victim\'s allies join the war.'),
+      sec('Wonders', 'Every faction has one unique wonder. Build it once, in any level 3+ city, for 18 stars: it adds 400 score and a small lasting bonus. Whoever holds the city keeps the bonus, so wonders are worth capturing.'),
+      sec('The Wilds', 'Marauder camps guard ruins and send raiders every few turns; sea serpents prowl the deep. Monsters attack anything nearby and pay a bounty when slain. Move a unit onto a camp to raze it for 6 stars.'),
+      sec('Seasons & weather', 'Seasons change every 4 turns. In winter, snow covers cold lands, forests and mountains: units entering snowy tiles stop (cold-climate factions are used to it, and roads stay clear). Storms roam the sea, mostly in autumn and winter: boats entering a storm stop, and boats inside move 1 less.'),
+      sec('Fog of war', 'You see only what your units and cities can see right now. Explored land outside your sight is dimmed, and faded markers show where enemies were last spotted (with how many turns ago).'),
+      sec('Skins & rewards', 'Every faction has 11 looks: default, 8 themed skins and 2 Legendary skins. Win matches to unlock the first set; earn achievements to unlock the second. Skins are purely cosmetic and never change balance.'),
+      sec('Controls', 'Drag to pan, scroll or pinch to zoom. Tap a tile repeatedly to cycle between unit, city and terrain. Keyboard: Space/Enter end turn, N next unit, T tech tree, D diplomacy, Esc menu, +/- zoom.'));
   };
   M.help = function (back) { W.show(page('How to Play', back || M.main, h('div', { class: 'scroll grow' }, M.helpBody()))); };
 })(globalThis.SL = globalThis.SL || {});

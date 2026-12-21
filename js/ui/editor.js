@@ -27,7 +27,7 @@
     m.starts.forEach(([x, y], i) => mk(x, y, i, true));
     for (const c of m.extraCities) mk(c.x, c.y, c.owner, false, c.level);
     for (const u of m.extraUnits) { if (!SL.UNITS[u.type]) continue; const o = { id: eg.nextId++, type: u.type, owner: u.owner, x: u.x, y: u.y, hp: 1, promos: [], boat: null, xp: 0, frozen: 0, poison: 0 }; if (G.isWater(m.tiles[u.y * m.w + u.x])) o.boat = 'skiff'; o.hp = G.stats(eg, o).maxHp; eg.units.push(o); }
-    SL.main.view.setGame(eg, null);
+    SL.main.view.setGame(eg, null); SL.main.view.sound = false;
     SL.main.view._bl = null;
   }
 
@@ -44,7 +44,7 @@
   const TOOLS = [
     ['pan', '✋ Pan'], ['field', 'Field'], ['forest', 'Forest'], ['mountain', 'Mountain'], ['water', 'Shallow'], ['ocean', 'Ocean'],
     ['fruit', 'Fruit'], ['crop', 'Crop'], ['game', 'Game'], ['ore', 'Ore'], ['fish', 'Fish'], ['leviathan', 'Leviathan'],
-    ['village', 'Village'], ['ruin', 'Ruin'], ['road', 'Road'], ['start', '♛ Start'], ['city', 'City'], ['unit', 'Unit'], ['biome', 'Biome'], ['erase', 'Erase'],
+    ['village', 'Village'], ['ruin', 'Ruin'], ['camp', '⛺ Camp'], ['road', 'Road'], ['start', '♛ Start'], ['city', 'City'], ['unit', 'Unit'], ['biome', 'Biome'], ['erase', 'Erase'],
   ];
   function buildUI() {
     const hud = document.getElementById('hud'); hud.classList.remove('hidden'); hud.innerHTML = '';
@@ -57,6 +57,8 @@
       h('button', { class: 'btn small', onclick: loadDialog }, 'Load'),
       h('button', { class: 'btn small', onclick: exportDialog }, 'Export'),
       h('button', { class: 'btn small', onclick: importDialog }, 'Import'),
+      SL.MapCode ? h('button', { class: 'btn small gold', onclick: shareDialog }, '🔗 Share code') : null,
+      SL.MapCode ? h('button', { class: 'btn small', onclick: codeDialog }, 'Enter code') : null,
       h('span', { class: 'grow' }),
       h('span', { class: 'chip' }, m.w + '×' + m.h + ' · ' + m.starts.length + ' starts'),
       h('button', { class: 'btn gold small', onclick: playDialog }, '▶ Play Map')));
@@ -105,15 +107,16 @@
       case 'fruit': case 'crop': case 'game': case 'ore': case 'fish': case 'leviathan':
         if (isStart) return false;
         t.t = { fruit: 'field', crop: 'field', game: 'forest', ore: 'mountain', fish: 'water', leviathan: 'ocean' }[tool]; t.res = tool; t.village = false; t.imp = null; return true;
-      case 'village': if (isStart) return false; t.t = 'field'; t.res = null; t.imp = null; t.village = true; t.ruin = false; return true;
+      case 'village': if (isStart) return false; t.t = 'field'; t.res = null; t.imp = null; t.village = true; t.ruin = false; t.camp = false; return true;
       case 'ruin': if (isStart || t.village) return false; t.ruin = !t.ruin; return true;
+      case 'camp': if (isStart || t.village || !(t.t === 'field' || t.t === 'forest')) return false; t.camp = !t.camp; t.res = null; return true;
       case 'road': if (!G.isLand(t)) return false; t.road = !t.road; return true;
       case 'biome': t.biome = biomeF || t.biome; return true;
       case 'erase':
         m.starts = m.starts.filter(([a, b]) => !(a === x && b === y));
         m.extraCities = m.extraCities.filter(c => !(c.x === x && c.y === y));
         m.extraUnits = m.extraUnits.filter(u => !(u.x === x && u.y === y));
-        t.res = null; t.imp = null; t.village = false; t.ruin = false; t.road = false; return true;
+        t.res = null; t.imp = null; t.village = false; t.ruin = false; t.road = false; t.camp = false; return true;
       case 'start': {
         if (slot > m.starts.length) { W.toast('Place start ' + (m.starts.length + 1) + ' first'); return false; }
         m.extraCities = m.extraCities.filter(c => !(c.x === x && c.y === y));
@@ -140,7 +143,7 @@
   }
   let painting = false;
   E.pointerDown = (sx, sy, btn) => { if (tool === 'pan' || btn !== 0) return false; painting = true; const [x, y] = SL.main.view.toTile(sx, sy); paintAt(x, y); return true; };
-  E.pointerMove = (sx, sy) => { if (!painting) return false; if (['start', 'city', 'unit', 'ruin', 'road'].includes(tool)) return true; const [x, y] = SL.main.view.toTile(sx, sy); paintAt(x, y); return true; };
+  E.pointerMove = (sx, sy) => { if (!painting) return false; if (['start', 'city', 'unit', 'ruin', 'road', 'camp'].includes(tool)) return true; const [x, y] = SL.main.view.toTile(sx, sy); paintAt(x, y); return true; };
   E.pointerUp = () => { painting = false; };
 
   function newDialog() {
@@ -157,7 +160,7 @@
       h('button', { class: 'btn', onclick: W.closeModal }, 'Close')));
   }
   function serial() {
-    const tiles = m.tiles.map(t => [t.t[0] + (t.t === 'ocean' ? 'c' : ''), t.res || '', t.imp || '', t.road ? 1 : 0, t.village ? 1 : 0, t.ruin ? 1 : 0, t.biome]);
+    const tiles = m.tiles.map(t => [t.t[0] + (t.t === 'ocean' ? 'c' : ''), t.res || '', t.imp || '', t.road ? 1 : 0, t.village ? 1 : 0, t.ruin ? 1 : 0, t.biome, t.camp ? 1 : 0]);
     return JSON.stringify({ shardlandsMap: 1, name: m.name, w: m.w, h: m.h, tiles, starts: m.starts, extraCities: m.extraCities, extraUnits: m.extraUnits, slots });
   }
   function deserial(txt) {
@@ -165,7 +168,7 @@
     if (!o.shardlandsMap) throw new Error('Not a Shardlands map');
     const T = { f: 'field', o: 'forest', m: 'mountain', w: 'water', oc: 'ocean' };
     const code = c => c === 'oc' ? 'ocean' : c === 'f' ? 'field' : c === 'm' ? 'mountain' : c === 'w' ? 'water' : 'forest';
-    const tiles = o.tiles.map(a => Object.assign(SL.newTile(SL.FACTIONS[a[6]] ? a[6] : SL.FACTION_LIST[0].id), { t: code(a[0]), res: a[1] || null, imp: a[2] || null, road: !!a[3], village: !!a[4], ruin: !!a[5] }));
+    const tiles = o.tiles.map(a => Object.assign(SL.newTile(SL.FACTIONS[a[6]] ? a[6] : SL.FACTION_LIST[0].id), { t: code(a[0]), res: a[1] || null, imp: a[2] || null, road: !!a[3], village: !!a[4], ruin: !!a[5], camp: !!a[7] }));
     return { name: o.name, w: o.w, h: o.h, tiles, starts: o.starts, extraCities: o.extraCities || [], extraUnits: o.extraUnits || [], slots: o.slots };
   }
   function exportDialog() {
@@ -174,6 +177,22 @@
       h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn', onclick: () => { ta.select(); try { navigator.clipboard.writeText(ta.value); W.toast('Copied'); } catch (e) { document.execCommand('copy'); } } }, 'Copy'),
         h('button', { class: 'btn', onclick: () => { const a = h('a', { href: URL.createObjectURL(new Blob([ta.value], { type: 'application/json' })), download: (m.name || 'map') + '.shardmap.json' }); a.click(); } }, 'Download'), h('button', { class: 'btn primary', onclick: W.closeModal }, 'Done'))));
   }
+  function shareDialog() {
+    const ta = h('textarea', { readonly: true, style: 'height:110px;font-family:monospace;font-size:12px;word-break:break-all' }); ta.value = 'Packing…';
+    const info = h('div', { class: 'dim' }, '');
+    W.modal(h('div', { class: 'mbox panel' }, h('h2', null, '🔗 Map share code'), h('div', { class: 'dim' }, 'Send this code to a friend. They paste it in World Editor → Enter code.'), ta, info,
+      h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn', onclick: () => { ta.select(); try { navigator.clipboard.writeText(ta.value); W.toast('Code copied'); } catch (e) { document.execCommand('copy'); } } }, 'Copy'), h('button', { class: 'btn primary', onclick: W.closeModal }, 'Done'))));
+    m.slots = slots;
+    SL.MapCode.encode(m, slots).then(code => { ta.value = code; info.textContent = code.length + ' characters · ' + m.w + '×' + m.h + ' · ' + m.starts.length + ' starts'; }).catch(e => { ta.value = 'Could not pack the map: ' + e.message; });
+  }
+  function codeDialog() {
+    const ta = h('textarea', { placeholder: 'Paste a map code (SL1…)', style: 'height:110px;font-family:monospace;font-size:12px' });
+    W.modal(h('div', { class: 'mbox panel' }, h('h2', null, 'Enter map code'), ta,
+      h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn', onclick: W.closeModal }, 'Cancel'), h('button', { class: 'btn primary', onclick: () => {
+        SL.MapCode.decode(ta.value).then(mm => { W.closeModal(); E.open(mm); W.toast('Loaded ' + mm.name); }).catch(e => W.toast('Code failed: ' + e.message));
+      } }, 'Open'))));
+  }
+  E.share = shareDialog;
   function importDialog() {
     const ta = h('textarea', { placeholder: 'Paste map text here…' });
     const file = h('input', { type: 'file', accept: '.json,application/json' });

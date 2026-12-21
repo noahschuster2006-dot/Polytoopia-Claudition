@@ -13,11 +13,11 @@
 
   GUI.start = function (game, opts) {
     for (const k in shown) delete shown[k];
-    g = game; lastOpts = opts || null;
+    g = G.migrate(game); lastOpts = opts || null;
     SL.main.setMode('game');
     view = SL.main.view;
     humanView = (g.players.find(p => p.human) || g.players[0]).id;
-    view.setGame(g, cur().human ? g.current : humanView);
+    view.setGame(g, cur().human ? g.current : humanView); view.sound = true;
     view.grid = SL.settings.grid; view.fxOn = SL.settings.fx;
     W.show(null);
     buildHUD();
@@ -26,6 +26,9 @@
     sel = null; busy = false;
     g.events = [];
     SL.sfx('turn');
+    const myF = SL.FACTIONS[g.players[humanView].faction];
+    if (SL.music.setTheme) SL.music.setTheme(myF.cat, true);
+    if (GUI.onStart) GUI.onStart(g);
     if (!cur().human) processTurns(); else beginHumanTurn(true);
   };
   GUI.load = function (data) {
@@ -33,7 +36,9 @@
     catch (e) { console.error(e); W.toast('Could not load that save'); }
   };
   GUI.active = () => !!g;
-  GUI.quit = function () { g = null; document.getElementById('hud').classList.add('hidden'); SL.Menus.main(); };
+  GUI.quit = function () { g = null; document.getElementById('hud').classList.add('hidden'); if (SL.music.setTheme) SL.music.setTheme(null); if (GUI.onQuit) GUI.onQuit(); SL.Menus.main(); };
+  GUI.selection = () => sel;
+  GUI.viewer = () => humanView;
 
   // ---------------- HUD ----------------
   function buildHUD() {
@@ -43,8 +48,9 @@
       h('div', { class: 'corner l' }, h('button', { class: 'iconbtn', title: 'Menu (Esc)', onclick: openMenu }, '☰'), h('button', { class: 'iconbtn', title: 'Statistics', onclick: openStats }, '📊')),
       h('div', { class: 'topbar' }, h('div', { class: 'stat' }, h('div', { class: 'k' }, 'Score'), h('div', { class: 'v', id: 'h-score' }, '0')),
         h('div', { class: 'stat' }, h('div', { class: 'k' }, 'Turn'), h('div', { class: 'v', id: 'h-turn' }, '1')),
-        h('div', { class: 'stat stars' }, h('div', { class: 'k' }, 'Stars'), h('div', { class: 'v', id: 'h-stars' }, '5'))),
-      h('div', { class: 'corner r' }, h('button', { class: 'iconbtn', title: 'Tech tree (T)', onclick: openTech }, '🔬'), h('button', { class: 'iconbtn', title: 'Zoom in', onclick: () => view.zoomAt(1.2, view.W / 2, view.H / 2) }, '+'), h('button', { class: 'iconbtn', title: 'Zoom out', onclick: () => view.zoomAt(1 / 1.2, view.W / 2, view.H / 2) }, '−')),
+        h('div', { class: 'stat stars' }, h('div', { class: 'k' }, 'Stars'), h('div', { class: 'v', id: 'h-stars' }, '5')),
+        g.flags.weather ? h('div', { class: 'stat season', id: 'h-season', title: '' }, h('div', { class: 'k' }, 'Season'), h('div', { class: 'v' }, '')) : null),
+      h('div', { class: 'corner r' }, g.flags.diplomacy ? h('button', { class: 'iconbtn', id: 'h-diplo', title: 'Diplomacy (D)', onclick: openDiplomacy }, '🤝') : null, h('button', { class: 'iconbtn', title: 'Tech tree (T)', onclick: openTech }, '🔬'), h('button', { class: 'iconbtn', title: 'Zoom in', onclick: () => view.zoomAt(1.2, view.W / 2, view.H / 2) }, '+'), h('button', { class: 'iconbtn', title: 'Zoom out', onclick: () => view.zoomAt(1 / 1.2, view.W / 2, view.H / 2) }, '−')),
       h('div', { id: 'h-info', class: 'infopanel panel hidden' }),
       h('button', { class: 'btn nextunit small', id: 'h-next', onclick: nextUnit }, 'Next unit ⟳'),
       h('button', { class: 'btn primary endturn', id: 'h-end', onclick: endTurnClick }, 'End Turn'),
@@ -59,6 +65,15 @@
     const lim = g.turnLimit, inc = G.income(g, me.id);
     setStat('h-turn', g.turn, v => lim ? v + '/' + lim : v);
     setStat('h-stars', me.stars, v => v + ' <span style="font-size:12px;color:#cfe">(+' + inc + ')</span>', true);
+    const se = G.season(g), seEl = document.getElementById('h-season');
+    if (se && seEl) {
+      const left = SL.SEASON_LEN - (g.turn - 1) % SL.SEASON_LEN;
+      seEl.querySelector('.v').textContent = se.icon + ' ' + se.name;
+      seEl.title = se.desc + ' ' + left + ' turn' + (left > 1 ? 's' : '') + ' left.' + (g.storms.length ? ' ' + g.storms.length + ' storm(s) at sea.' : '');
+      seEl.dataset.season = se.id;
+    }
+    const dip = document.getElementById('h-diplo');
+    if (dip) dip.classList.toggle('alert', (g.offers || []).some(o => o.to === me.id));
     const mine = isMyTurn();
     document.getElementById('h-end').classList.toggle('hidden', !mine);
     document.getElementById('h-next').classList.toggle('hidden', !mine);
@@ -139,10 +154,12 @@
     else if (sel.kind === 'city') cityInfo(box, G.city(g, sel.cid), mine);
     else tileInfo(box, sel.x, sel.y, mine);
   }
-  const ownerTag = pid => { if (pid < 0) return h('span', { class: 'chip' }, 'Neutral'); const p = g.players[pid]; const sk = SL.getSkin(p.faction, p.skin); return h('span', { class: 'chip', style: `background:${sk.primary};color:${U.hex2rgb(sk.primary).reduce((a, b) => a + b) > 420 ? '#111' : '#fff'}` }, p.name); };
+  const ownerTag = pid => { if (pid < 0) return h('span', { class: 'chip wildchip' }, '☠ The Wilds'); const p = g.players[pid]; const col = (SL.cbColor && SL.cbColor(pid)) || SL.getSkin(p.faction, p.skin).primary; const gl = SL.cbGlyph ? SL.cbGlyph(pid) : ''; return h('span', { class: 'chip', style: `background:${col};color:${U.hex2rgb(col).reduce((a, b) => a + b) > 420 ? '#111' : '#fff'}` }, (gl ? gl + ' ' : '') + p.name, viewerRel(pid)); };
+  const REL_LABEL = { war: '⚔ War', cease: '🕊 Truce', peace: '☮ Peace', ally: '🤝 Ally', team: 'Team' };
+  const viewerRel = pid => { if (!g.flags.diplomacy || pid === humanView || pid < 0 || !G.met(g, humanView, pid)) return null; const st = G.relState(g, humanView, pid); return st === 'war' ? null : h('span', { class: 'relmini' }, ' · ' + REL_LABEL[st]); };
   function unitInfo(box, u, mine) {
     if (!u) return deselect();
-    const s = G.stats(g, u), p = g.players[u.owner], def = SL.UNITS[u.type];
+    const s = G.stats(g, u), p = u.owner >= 0 ? g.players[u.owner] : { faction: 'wilds', skin: 0 }, def = SL.UNITS[u.type];
     const own = u.owner === g.current && mine;
     box.append(W.unitPreview(u.type, p.faction, p.skin, 92, 92, { boat: u.boat, live: true }));
     const body = h('div', { class: 'body' });
@@ -158,6 +175,8 @@
       }
       const hint = !u.moved || !u.attacked ? (view.attacks.length ? 'Tap a red ring to attack.' : (view.moves && view.moves.size ? 'Tap a white dot to move.' : '')) : 'This unit has finished its turn.';
       body.append(acts, h('div', { class: 'dim', style: 'font-size:12px' }, hint));
+    } else if (u.owner < 0) {
+      body.append(h('div', { class: 'dim', style: 'font-size:12px' }, def.water ? 'A sea monster. ' : '', 'Monsters guard their lair and attack anything nearby. Slay it for ★' + (def.bounty || 2) + '.'));
     } else if (sel && cur().human && g.units.some(o => o.owner === g.current)) {
       body.append(h('div', { class: 'dim', style: 'font-size:12px' }, SL.FACTIONS[p.faction].name + ' · ' + SL.TRAITS[SL.FACTIONS[p.faction].trait].name));
     }
@@ -169,6 +188,7 @@
     box.append(p ? W.cityPreview(p.faction, p.skin, 92, 92, c.level) : h('div', { class: 'portrait' }));
     const body = h('div', { class: 'body' });
     body.append(h('div', { class: 'title' }, (c.capital && c.owner === c.founder ? '♛ ' : '') + c.name, h('span', { class: 'chip' }, 'Level ' + c.level), c.owner >= 0 ? ownerTag(c.owner) : null, c.walls ? h('span', { class: 'chip' }, '🧱 Walls') : null));
+    if (c.wonder) { const wd = SL.WONDERS[c.wonder]; body.append(h('div', { class: 'gold', style: 'font-size:12px' }, '✦ ' + wd.name + ' — ' + SL.WONDER_BONUS[wd.bonus].name + ': ' + SL.WONDER_BONUS[wd.bonus].desc)); }
     const need = G.cityNeed(g, c);
     body.append(h('div', { class: 'row' }, h('div', { class: 'bar grow' }, h('i', { style: `width:${c.pop / need * 100}%` })), h('span', { class: 'dim', style: 'font-size:12px' }, 'Pop ' + c.pop + '/' + need)));
     if (c.owner >= 0) body.append(h('div', { class: 'stats' }, 'Income ', h('b', { class: 'gold' }, '+' + G.cityIncome(g, c) + '★'), ' · Units ', h('b', null, G.supported(g, c) + '/' + G.unitCap(g, c)),
@@ -183,6 +203,8 @@
           W.unitPreview(o.type, p.faction, p.skin, 54, 50, { bg: false }), h('span', { class: 'nm' }, d.name), h('span', { class: 'c' }, '★' + o.cost)));
       }
       body.append(h('div', { class: 'dim', style: 'font-size:12px' }, canT ? 'Train a unit:' : (G.unitAt(g, c.x, c.y) ? 'Move the unit out of the city to train.' : 'Unit limit reached — level up the city.')), train);
+      const ws = G.wonderStatus(g, c);
+      if (ws && !ws.built) body.append(h('div', { class: 'actions' }, h('button', { class: 'act wonderbtn', disabled: !ws.ok, title: SL.WONDER_BONUS[ws.w.bonus].desc + ' +' + SL.WONDER_SCORE + ' score.' + (ws.ok ? '' : ' ' + ws.why), onclick: () => { if (G.buildWonder(g, c.id)) { SL.sfx('wonder'); W.toast('✦ The ' + ws.w.name + ' rises over ' + c.name + '!'); view.confetti(c.x, c.y); view.ring(c.x, c.y, '#ffe680', 4, true); afterAction(); reselect(); } } }, '✦ Build ' + ws.w.name, h('span', { class: 'c' }, '★' + SL.WONDER_COST)), h('span', { class: 'dim', style: 'font-size:11px' }, SL.WONDER_BONUS[ws.w.bonus].name + ': ' + SL.WONDER_BONUS[ws.w.bonus].desc)));
       const ups = G.cityUpgrades(g, c);
       if (ups.length) {
         const row = h('div', { class: 'actions' });
@@ -199,7 +221,10 @@
     const f = SL.FACTIONS[t.biome];
     const body = h('div', { class: 'body' });
     const owner = G.terrOwner(g, t);
-    body.append(h('div', { class: 'title' }, TERR[t.t], t.res ? h('span', { class: 'chip' }, RES[t.res]) : null, t.imp ? h('span', { class: 'chip' }, SL.BUILDINGS[t.imp].name) : null, t.village ? h('span', { class: 'chip' }, 'Village') : null, t.ruin ? h('span', { class: 'chip' }, 'Ruins') : null, t.road ? h('span', { class: 'chip' }, 'Road') : null, owner >= 0 ? ownerTag(owner) : null));
+    body.append(h('div', { class: 'title' }, TERR[t.t], t.res ? h('span', { class: 'chip' }, RES[t.res]) : null, t.imp ? h('span', { class: 'chip' }, SL.BUILDINGS[t.imp].name) : null, t.village ? h('span', { class: 'chip' }, 'Village') : null, t.ruin ? h('span', { class: 'chip' }, 'Ruins') : null, t.camp ? h('span', { class: 'chip wildchip' }, '⛺ Marauder camp') : null, t.road ? h('span', { class: 'chip' }, 'Road') : null, G.snowy(g, t) ? h('span', { class: 'chip' }, '❄ Snow') : null, G.inStorm(g, x, y) ? h('span', { class: 'chip' }, '⛈ Storm') : null, owner >= 0 ? ownerTag(owner) : null));
+    if (t.camp) body.append(h('div', { class: 'dim', style: 'font-size:12px' }, 'Marauders spawn raiders here every 4 turns. Move a unit onto the camp and raze it for ★' + SL.CAMP_BOUNTY + '.'));
+    if (G.snowy(g, t)) body.append(h('div', { class: 'dim', style: 'font-size:12px' }, 'Deep snow: units entering this tile stop (cold-climate factions are used to it).'));
+    if (G.inStorm(g, x, y)) body.append(h('div', { class: 'dim', style: 'font-size:12px' }, 'A storm: boats entering stop, and boats inside move 1 less.'));
     body.append(h('div', { class: 'dim', style: 'font-size:12px' }, f.name + ' lands'));
     if (mine) {
       const acts = h('div', { class: 'actions' });
@@ -226,11 +251,10 @@
     busy = true;
     const res = G.attack(g, u, t);
     view.moves = null; view.attacks = [];
-    SL.sfx('attack');
+    SL.sfx('windup');
     if (res.killed) view.addGhost(res.dSnap, 0.7);
     if (res.died) view.addGhost(res.aSnap, 0.7);
     await view.play({ type: 'attack', res });
-    if (res.killed || res.died) SL.sfx('death');
     busy = false;
     afterAction();
     const uu = G.unit(g, u.id);
@@ -244,6 +268,7 @@
     if (!res) return;
     if (a.id === 'capture') { SL.sfx('capture'); W.toast((res.city ? res.city.name : 'City') + ' is now yours!'); view.burst(x, y, '#ffe04a', '★'); }
     else if (a.id === 'ruin') { SL.sfx('coin'); W.toast('🏛 ' + res.reward); }
+    else if (a.id === 'raze') { SL.sfx('capture'); W.toast('🔥 Camp razed: +' + SL.CAMP_BOUNTY + '★'); view.burst(x, y, '#ff8a2a', 'Razed!'); view.explosion && view.explosion(x, y); }
     else if (a.id === 'heal') { SL.sfx('levelup'); for (const hh of res.healed) if (hh.amt) view.burst(hh.x, hh.y, '#7ee06a', '+' + hh.amt); }
     else if (a.id === 'explode') { SL.sfx('death'); view.burst(x, y, '#ff8a1a', 'BOOM'); for (const hh of res.hits) view.burst(hh.x, hh.y, '#ff5040', '-' + hh.dmg); }
     else if (a.id === 'found') { SL.sfx('capture'); W.toast('Founded ' + res.city.name); }
@@ -270,6 +295,16 @@
       if (e.type === 'levelup' && e.owner === g.current && cur().human) { SL.sfx('levelup'); const c = G.city(g, e.city); W.toast('🎉 ' + c.name + ' reached level ' + c.level + '!'); setTimeout(() => { if (!document.querySelector('#modal:not(.hidden)')) rewardModal(c); }, 250); }
       else if (e.type === 'eliminated') { W.toast('☠ ' + g.players[e.pid].name + ' has been destroyed!'); }
       else if (e.type === 'capture' && e.prev === humanView && !human) { W.toast('⚠ ' + G.city(g, e.city).name + ' was captured by ' + g.players[e.owner].name + '!'); }
+      else if (e.type === 'contact' && (e.a === humanView || e.b === humanView)) { const o = g.players[e.a === humanView ? e.b : e.a]; SL.sfx('diplo'); W.toast('🕊 You met ' + o.name + ' — a ' + SL.DIPLO.CEASE + '-turn truce begins. Open 🤝 to negotiate.'); }
+      else if (e.type === 'war' && e.b === humanView) { SL.sfx('war'); W.toast('⚔ ' + g.players[e.a].name + ' declared war on you' + (e.was === 'peace' || e.was === 'ally' ? ', breaking your treaty!' : '!')); }
+      else if (e.type === 'war' && e.a !== humanView && G.relState(g, humanView, e.b) === 'ally') W.toast('⚔ ' + g.players[e.a].name + ' attacked your ally ' + g.players[e.b].name + '.');
+      else if (e.type === 'truceEnd' && (e.a === humanView || e.b === humanView)) W.toast('⏳ Your truce with ' + g.players[e.a === humanView ? e.b : e.a].name + ' has ended.');
+      else if (e.type === 'diplo' && (e.s === 'peace' || e.s === 'ally') && (e.a === humanView || e.b === humanView) && !human) W.toast((e.s === 'ally' ? '🤝 Alliance with ' : '☮ Peace with ') + g.players[e.a === humanView ? e.b : e.a].name + '!');
+      else if (e.type === 'tribute' && e.to === humanView) { SL.sfx('coin'); W.toast('💰 ' + g.players[e.from].name + ' sent you ' + e.amt + ' stars.'); }
+      else if (e.type === 'offer' && e.offer.to === humanView && cur().human && g.current === humanView) setTimeout(showOffers, 300);
+      else if (e.type === 'wonder' && e.owner !== humanView) { const c = G.city(g, e.city); if (G.explored(g, humanView, c.x, c.y)) W.toast('✦ ' + g.players[e.owner].name + ' completed the ' + SL.WONDERS[c.wonder].name + '.'); }
+      else if (e.type === 'season' && g.players[humanView]) { const se = SL.SEASONS.find(x => x.id === e.season); banner(se.icon + ' ' + se.name, '#fff'); SL.sfx('season'); if (se.id === 'winter') W.toast('❄ Winter: snow slows movement on cold lands, forests and mountains.'); }
+      if (GUI.onEvent) GUI.onEvent(e, g);
     }
   }
 
@@ -330,8 +365,9 @@
     W.modal(menu);
   }
   function restart() {
+    if (g.tag && SL.Modes && SL.Modes.restart(g)) return;
     const players = g.players.map(p => ({ faction: p.faction, skin: p.skin, human: p.human, name: p.human && g.players.filter(q => q.human).length > 1 ? p.name : undefined }));
-    const ng = G.newGame({ mode: g.mode, size: g.size, mapType: g.mapType || 'continents', difficulty: g.difficulty, players, turnLimit: g.turnLimit, winRule: g.winRule });
+    const ng = G.newGame({ mode: g.mode, size: g.size, mapType: g.mapType || 'continents', difficulty: g.difficulty, players, turnLimit: g.turnLimit, winRule: g.winRule, wilds: g.flags.wilds, weather: g.flags.weather, diplomacy: g.flags.diplomacy, fog: g.flags.fog });
     GUI.start(ng);
   }
 
@@ -345,7 +381,7 @@
   }
   function endTurnClick() {
     if (!isMyTurn()) return;
-    const go = () => { W.closeModal(); deselect(); G.endTurn(g); SL.store.set('sl_autosave', g); processTurns(); };
+    const go = () => { W.closeModal(); deselect(); G.endTurn(g, { deferWilds: true }); SL.store.set('sl_autosave', g); processTurns(); };
     if (SL.settings.confirmEnd) W.confirm('End your turn?', go); else go();
   }
   GUI.key = function (e) {
@@ -356,13 +392,33 @@
     else if (k === ' ' || k === 'Enter') { e.preventDefault(); endTurnClick(); }
     else if (k === 'n' || k === 'N') nextUnit();
     else if (k === 't' || k === 'T') openTech();
+    else if ((k === 'd' || k === 'D') && g.flags.diplomacy) openDiplomacy();
     else if (k === '+' || k === '=') view.zoomAt(1.2, view.W / 2, view.H / 2);
     else if (k === '-') view.zoomAt(1 / 1.2, view.W / 2, view.H / 2);
   };
-  function visible(x, y) { return G.explored(g, humanView, x, y); }
+  function visible(x, y) { return G.explored(g, humanView, x, y) && G.tileVisible(g, humanView, x, y); }
+  async function runWilds() {
+    if (!g.wildsDue) return;
+    setWait('☠ The Wilds stir…');
+    const it = G.wildsTurn(g);
+    let n = 0;
+    for (let r = it.next(); !r.done; r = it.next()) {
+      const ev = r.value; n++;
+      if (ev.type === 'spawn') { if (visible(ev.x, ev.y)) await sleep(120); }
+      else if (ev.type === 'pillage') { if (visible(ev.x, ev.y)) { view.burst(ev.x, ev.y, '#ff6a3a', 'Pillaged!'); SL.sfx('war'); await sleep(300); } if (G.city(g, ev.city).owner === humanView) W.toast('🔥 Marauders pillage ' + G.city(g, ev.city).name + '!'); }
+      else if (!SL.settings.fastAI) await animateAI(ev);
+      else if (n % 12 === 0) await nextFrame();
+      drainEvents(false);
+      if (g.over) break;
+    }
+    g.wildsDue = false;
+    setWait(null);
+  }
   async function processTurns() {
     busy = true; refresh();
     while (!g.over) {
+      await runWilds();
+      if (g.over) break;
       const p = cur();
       if (p.human) {
         const humans = g.players.filter(q => q.human && q.alive).length;
@@ -388,7 +444,7 @@
       }
       setWait(null);
       if (g.over) break;
-      G.endTurn(g);
+      G.endTurn(g, { deferWilds: true });
       refresh();
       await nextFrame();
     }
@@ -406,13 +462,16 @@
     } else if (ev.type === 'attack' && ev.res) {
       const r = ev.res;
       if (!visible(r.ax, r.ay) && !visible(r.dx, r.dy)) return;
-      SL.sfx('attack');
+      SL.sfx('windup');
       if (r.killed) view.addGhost(r.dSnap, 0.7);
       if (r.died) view.addGhost(r.aSnap, 0.7);
       await view.play({ type: 'attack', res: r });
-      if (r.killed || r.died) SL.sfx('death');
     } else if (ev.type === 'capture' && visible(ev.x, ev.y)) {
       view.burst(ev.x, ev.y, '#ffe04a', 'Captured!'); await sleep(250);
+    } else if (ev.type === 'raze' && visible(ev.x, ev.y)) {
+      view.burst(ev.x, ev.y, '#ff8a2a', 'Razed!'); await sleep(200);
+    } else if (ev.type === 'diplo' && (ev.to === humanView || ev.from === humanView)) {
+      // offers to the human are shown at the start of their turn
     } else if (ev.type === 'found' && visible(ev.x, ev.y)) {
       view.burst(ev.x, ev.y, '#ffe04a', 'Founded!'); await sleep(200);
     } else if (ev.type === 'spend' && ev.act.kind === 'train' && visible(G.city(g, ev.act.city).x, G.city(g, ev.act.city).y)) {
@@ -430,7 +489,65 @@
     // pending city rewards first
     const pend = g.cities.find(c => c.owner === p.id && c.pending.length);
     if (pend) setTimeout(() => rewardModal(pend), 400);
+    else if ((g.offers || []).some(o => o.to === p.id)) setTimeout(showOffers, 500);
+    if (GUI.onHumanTurn) GUI.onHumanTurn(g, p);
     if (g.turnLimit && g.turn === g.turnLimit) setTimeout(() => W.toast('⏳ Final turn!'), 900);
+  }
+
+  // ---------------- diplomacy ----------------
+  function relChip(st, pid) {
+    const r = pid != null ? G.rel(g, humanView, pid) : null;
+    const extra = st === 'cease' && r ? ' (' + Math.max(0, r.until - g.turn) + 't)' : '';
+    return h('span', { class: 'chip rel-' + st }, REL_LABEL[st] + extra);
+  }
+  function openDiplomacy() {
+    if (!g || !g.flags.diplomacy) return;
+    const me = g.players[humanView], mine = isMyTurn() && g.current === humanView;
+    const list = h('div', { class: 'col scroll', style: 'max-height:62vh' });
+    const myPow = G.power(g, humanView);
+    for (const q of g.players) {
+      if (q.id === humanView || q.team === me.team) continue;
+      if (!G.met(g, humanView, q.id)) { list.append(h('div', { class: 'diprow dim' }, h('div', { class: 'portrait' }, '?'), h('div', { class: 'grow' }, h('b', null, 'Unknown faction'), h('div', { style: 'font-size:12px' }, 'Explore to make contact.')))); continue; }
+      const st = G.relState(g, humanView, q.id), rt = (G.power(g, q.id) + 4) / (myPow + 4);
+      const att = G.attitude(g, q.id, humanView), mood = att >= 6 ? '😊 Friendly' : att <= -6 ? '😠 Hostile' : '😐 Wary';
+      const strength = rt > 1.5 ? 'Much stronger' : rt > 1.15 ? 'Stronger' : rt < 0.67 ? 'Much weaker' : rt < 0.87 ? 'Weaker' : 'Evenly matched';
+      const persona = q.persona ? SL.PERSONAS[q.persona] : null;
+      const acts = h('div', { class: 'actions' });
+      const can = k => G.canPropose(g, humanView, q.id, k);
+      let give = 0;
+      const giveSel = h('span', { class: 'row', style: 'gap:4px' }, h('span', { class: 'dim', style: 'font-size:12px' }, 'sweeten with'), W.seg([[0, 'nothing'], [5, '★5'], [10, '★10']], 0, v => give = v));
+      const after = res => { refresh(); if (!res) return W.toast('Not possible right now'); if (res.pending) W.toast('Offer sent — ' + q.name + ' will answer on their turn.'); else if (res.accepted) { SL.sfx('diplo'); W.toast('✅ ' + q.name + ' accepted!'); } else { SL.sfx('click'); W.toast('❌ ' + q.name + ' refused.'); } openDiplomacy(); };
+      if (q.alive && mine) {
+        if (st === 'war' || st === 'cease') { const c = can('peace'); acts.append(h('button', { class: 'act', disabled: !c.ok || me.stars < give, title: c.why || '', onclick: () => after(G.propose(g, humanView, q.id, 'peace', give, 0)) }, '☮ Propose peace'), giveSel); }
+        if (st === 'peace') { const c = can('ally'); acts.append(h('button', { class: 'act', disabled: !c.ok, title: c.why || '', onclick: () => after(G.propose(g, humanView, q.id, 'ally', 0, 0)) }, '🤝 Propose alliance', c.ok ? null : h('span', { class: 'dim', style: 'font-size:11px' }, ' ' + c.why))); }
+        for (const amt of SL.DIPLO.TRIBUTE) acts.append(h('button', { class: 'act', disabled: me.stars < amt, onclick: () => { if (G.tribute(g, humanView, q.id, amt)) { SL.sfx('coin'); W.toast('Sent ★' + amt + ' to ' + q.name); refresh(); openDiplomacy(); } } }, '💰 Gift ★' + amt));
+        if (st !== 'war') acts.append(h('button', { class: 'act danger', onclick: () => W.confirm((st === 'peace' || st === 'ally' ? 'Break your treaty and declare war on ' : 'End the truce and declare war on ') + q.name + '? Other factions will distrust you for a while.', () => { G.declareWar(g, humanView, q.id); SL.sfx('war'); afterAction(); openDiplomacy(); }) }, '⚔ Declare war'));
+      }
+      list.append(h('div', { class: 'diprow' + (q.alive ? '' : ' dim') }, W.unitPreview(SL.FACTIONS[q.faction].uniqueA.id, q.faction, q.skin, 56, 56, { bg: false }),
+        h('div', { class: 'col grow', style: 'gap:3px' },
+          h('div', { class: 'row', style: 'gap:6px' }, h('b', null, q.name), q.alive ? relChip(st, q.id) : h('span', { class: 'chip' }, '☠ Destroyed'), persona ? h('span', { class: 'chip', title: persona.desc }, persona.icon + ' ' + persona.name) : null, G.treacherous(g, q.id) ? h('span', { class: 'chip bad' }, 'Treacherous') : null),
+          q.alive ? h('div', { class: 'dim', style: 'font-size:12px' }, mood, ' · ', strength, ' · score ', G.score(g, q.id).toLocaleString()) : null,
+          acts)));
+    }
+    const offers = (g.offers || []).filter(o => o.to === humanView);
+    W.modal(h('div', { class: 'mbox panel wide' }, h('h2', null, '🤝 Diplomacy'),
+      h('div', { class: 'dim', style: 'text-align:center;font-size:12px' }, 'First contact brings a ' + SL.DIPLO.CEASE + '-turn truce. Peace stops all fighting; after ' + SL.DIPLO.ALLY_AFTER + ' turns of peace you may ally, sharing vision and winning together. Breaking a treaty makes you treacherous for ' + SL.DIPLO.TREACHERY + ' turns.'),
+      G.treacherous(g, humanView) ? h('div', { class: 'bad', style: 'text-align:center' }, 'You are treacherous: nobody will sign with you until turn ' + me.treachery + '.') : null,
+      offers.length ? h('button', { class: 'btn gold', onclick: showOffers }, '📜 ' + offers.length + ' offer(s) waiting') : null,
+      list, h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn', onclick: W.closeModal }, 'Close'))));
+  }
+  GUI.openDiplomacy = openDiplomacy;
+  function showOffers() {
+    if (!g) return;
+    const offers = (g.offers || []).filter(o => o.to === humanView);
+    if (!offers.length || !isMyTurn()) return;
+    const o = offers[0], from = g.players[o.from];
+    const what = o.kind === 'ally' ? 'an alliance' : 'peace';
+    const terms = [o.give ? 'They add ★' + o.give + '.' : null, o.ask ? 'They ask for ★' + o.ask + '.' : null].filter(Boolean).join(' ');
+    const answer = yes => { const r = G.respond(g, o.id, yes); W.closeModal(); if (yes && r && r.accepted) { SL.sfx('diplo'); W.toast(o.kind === 'ally' ? '🤝 Allied with ' + from.name : '☮ Peace with ' + from.name); } else if (yes) W.toast('The offer fell through: its terms can no longer be met.'); afterAction(); if ((g.offers || []).some(x => x.to === humanView)) setTimeout(showOffers, 250); };
+    W.modal(h('div', { class: 'mbox panel', style: 'text-align:center' }, h('div', { style: 'display:flex;justify-content:center' }, W.unitPreview(SL.FACTIONS[from.faction].uniqueA.id, from.faction, from.skin, 140, 110, { live: true })),
+      h('h2', null, from.name + ' proposes ' + what), h('div', { class: 'dim' }, terms || 'No conditions.', o.ask && g.players[humanView].stars < o.ask ? ' (You cannot afford it.)' : ''),
+      h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn danger', onclick: () => answer(false) }, 'Refuse'), h('button', { class: 'btn primary', disabled: o.ask > g.players[humanView].stars, onclick: () => answer(true) }, 'Accept'))), false);
   }
 
   // ---------------- game over ----------------
@@ -447,18 +564,23 @@
     }
     const score = G.score(g, me.id);
     let unlocks = [];
-    if (humans.length === 1 || winnerHuman) unlocks = SL.profile.recordGame(me.faction, won, g.difficulty, score, g.mode);
+    if ((humans.length === 1 || winnerHuman) && g.tag !== 'tutorial') unlocks = SL.profile.recordGame(me.faction, won, g.difficulty, score, g.mode);
     SL.store.del('sl_autosave');
     SL.sfx(won ? 'victory' : 'defeat');
     if (unlocks.length) setTimeout(() => SL.sfx('unlock'), 1400);
-    const reason = { domination: 'by conquest', score: 'on score', glory: 'by renown', eliminated: 'after your fall' }[g.endReason] || '';
+    const reason = { domination: 'by conquest', score: 'on score', glory: 'by renown', eliminated: 'after your fall', alliance: 'with their allies' }[g.endReason] || '';
+    const feats = (humans.length === 1 && SL.Feats) ? SL.Feats.evaluate(g, me.id, won) : [];
+    for (const f of feats) if (f.unlock) unlocks.push(f.unlock);
+    if (SL.Replays) SL.Replays.save(g, me.id, won);
+    if (GUI.onGameOver) GUI.onGameOver(g, me.id, won, score);
     const rows = g.players.map(p => ({ p, s: G.score(g, p.id) })).sort((a, b) => b.s - a.s);
     W.modal(h('div', { class: 'mbox panel wide', style: 'text-align:center' },
       h('div', { class: 'logo', style: 'font-size:56px' }, won ? 'VICTORY' : 'DEFEAT'),
       h('div', { class: 'dim' }, winner ? winner.name + ' wins ' + reason + ' on turn ' + g.turn : 'The Shardlands fall silent.'),
       h('table', { class: 'scoretable' }, rows.map(({ p, s }) => h('tr', { class: p === winner ? 'gold' : (p.alive ? '' : 'dim') }, h('td', null, W.unitPreview(SL.FACTIONS[p.faction].uniqueA.id, p.faction, p.skin, 40, 40, { bg: false })), h('td', null, p.name, p.human ? ' 👤' : ''), h('td', null, p.alive ? 'Alive' : 'Destroyed'), h('td', null, s.toLocaleString())))),
+      feats.length ? h('div', { class: 'col featlist' }, h('h3', null, '🏅 Achievements earned'), h('div', { class: 'row', style: 'justify-content:center' }, feats.map(f => h('span', { class: 'chip feat', title: f.desc }, f.icon + ' ' + f.name + (f.first ? ' · new!' : ''))))) : null,
       unlocks.length ? h('div', { class: 'col' }, h('h2', { class: 'r-Legendary' }, '🎁 Skin Pack' + (unlocks.length > 1 ? 's' : '') + ' Unlocked!'),
-        h('div', { class: 'row', style: 'justify-content:center' }, unlocks.map(u => { const sk = SL.getSkin(u.fid, u.idx); return h('div', { class: 'skin' + (u.idx === 5 ? ' legendary' : ''), style: 'width:220px' }, W.skinScene(u.fid, u.idx, 210, 150), h('div', { class: 'nm r-' + sk.rarity }, sk.name), h('div', { class: 'tag r-' + sk.rarity }, sk.rarity + (u.bonus ? ' · bonus pack' : ''))); }))) : (won ? h('div', { class: 'dim' }, 'You own every skin pack for this faction!') : h('div', { class: 'dim' }, 'Win a match to earn skin packs.')),
-      h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn', onclick: () => { W.closeModal(); busy = false; } }, 'View map'), h('button', { class: 'btn primary', onclick: () => { W.closeModal(); restart(); } }, 'Play again'), h('button', { class: 'btn gold', onclick: () => { W.closeModal(); GUI.quit(); } }, 'Main menu'))), false);
+        h('div', { class: 'row', style: 'justify-content:center' }, unlocks.map(u => { const sk = SL.getSkin(u.fid, u.idx); return h('div', { class: 'skin' + (SL.LEGENDARY_IDX.includes(u.idx) ? ' legendary' : ''), style: 'width:220px' }, W.skinScene(u.fid, u.idx, 210, 150), h('div', { class: 'nm r-' + sk.rarity }, sk.name), h('div', { class: 'tag r-' + sk.rarity }, sk.rarity + (u.bonus ? ' · bonus pack' : ''))); }))) : (won ? h('div', { class: 'dim' }, 'You own every skin pack for this faction!') : h('div', { class: 'dim' }, 'Win a match to earn skin packs.')),
+      h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn', onclick: () => { W.closeModal(); busy = false; } }, 'View map'), SL.Replays ? h('button', { class: 'btn', onclick: () => { W.closeModal(); const rep = SL.Replays.fromGame(g, me.id, won); GUI.quit(); SL.Replays.play(rep); } }, '🎬 Watch replay') : null, h('button', { class: 'btn primary', onclick: () => { W.closeModal(); restart(); } }, 'Play again'), h('button', { class: 'btn gold', onclick: () => { W.closeModal(); GUI.quit(); } }, 'Main menu'))), false);
   }
 })(globalThis.SL = globalThis.SL || {});

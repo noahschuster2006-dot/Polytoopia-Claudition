@@ -18,7 +18,7 @@
     const facs = U.shuffle(r, SL.FACTION_LIST.map(f => f.id)).slice(0, 5);
     demo = G.newGame({ mode: 'domination', size: 14, mapType: U.pick(r, ['continents', 'pangea', 'lakes', 'archipelago']), difficulty: 'hard', players: facs.map((f, i) => ({ faction: f, skin: i < 2 ? 5 : U.randInt(r, 0, 4) })) });
     for (let k = 0; k < 6 * 5; k++) { SL.AI.runTurn(demo, demo.current); G.endTurn(demo); }
-    view.setGame(demo, null); view.fit(); view.cam.z *= 1.35;
+    view.setGame(demo, null); view.sound = false; view.fit(); view.cam.z *= 1.35;
     demoIt = null;
   }
   function demoStep(dt) {

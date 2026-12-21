@@ -7,16 +7,33 @@
     del(k) { try { localStorage.removeItem(k); } catch (e) { } },
   };
   SL.store = store;
-  SL.settings = Object.assign({ animSpeed: 1, sound: true, music: true, confirmEnd: false, grid: false, fx: true, fastAI: false, volume: 0.6 }, store.get('sl_settings', {}));
+  SL.settings = Object.assign({ animSpeed: 1, sound: true, music: true, confirmEnd: false, grid: false, fx: true, fastAI: false, volume: 0.6, cb: 'off', textScale: 1, reduceMotion: false }, store.get('sl_settings', {}));
   SL.saveSettings = () => store.set('sl_settings', SL.settings);
 
-  const P = SL.profile = Object.assign({ unlocked: {}, wins: {}, plays: {}, games: 0, totalWins: 0, best: {}, history: [] }, store.get('sl_profile', {}));
+  const P = SL.profile = Object.assign({ unlocked: {}, wins: {}, plays: {}, games: 0, totalWins: 0, best: {}, history: [], feats: {}, daily: {}, tutorial: false }, store.get('sl_profile', {}));
   P.save = () => { const { save, ...rest } = P; store.set('sl_profile', rest); };
   P.isUnlocked = (fid, idx) => idx === 0 || (P.unlocked[fid] || []).includes(idx);
   P.unlockCount = fid => 1 + (P.unlocked[fid] || []).length;
   P.unlock = (fid, idx) => { const a = P.unlocked[fid] = P.unlocked[fid] || []; if (!a.includes(idx)) { a.push(idx); return true; } return false; };
   P.legendaryRule = 'Win a Hard or Crazy match with this faction after unlocking 2 of its skins, or any win once all 4 regular skins are unlocked.';
-  P.skinRule = idx => idx === 0 ? 'Always available.' : idx === 5 ? P.legendaryRule : `Win a match with this faction (unlocks skins in order).`;
+  P.legendary2Rule = 'Earn all four achievement skins of this faction, or win a Crazy match with it.';
+  P.skinRule = idx => idx === 0 ? 'Always available.' : idx === 5 ? P.legendaryRule : idx === 10 ? P.legendary2Rule
+    : idx >= 6 ? 'Earn an achievement while playing this faction (each achievement counts once per faction).' : 'Win a match with this faction (unlocks skins in order).';
+  // the second Legendary follows from the achievement set, or a Crazy win
+  P.checkLegendary2 = function (fid, crazyWin) {
+    const owned = P.unlocked[fid] || [];
+    if (owned.includes(10)) return null;
+    if (crazyWin || SL.ACHIEVE_SKINS.every(i => owned.includes(i))) { P.unlock(fid, 10); return { fid, idx: 10 }; }
+    return null;
+  };
+  // an achievement unlocks the next achievement skin of the faction played (or a win skin once those run out)
+  P.featReward = function (fid) {
+    const owned = P.unlocked[fid] || [];
+    const next = SL.ACHIEVE_SKINS.find(i => !owned.includes(i)) || SL.WIN_SKINS.find(i => !owned.includes(i));
+    if (!next) return null;
+    P.unlock(fid, next);
+    return { fid, idx: next, feat: true };
+  };
 
   // Grant cosmetic rewards for a finished match. Returns [{fid, idx}]
   P.recordGame = function (fid, won, difficulty, score, mode) {
@@ -30,21 +47,23 @@
       P.totalWins++; P.wins[fid] = (P.wins[fid] || 0) + 1;
       const owned = P.unlocked[fid] || [];
       const hard = difficulty === 'hard' || difficulty === 'crazy';
-      const regs = [1, 2, 3, 4].filter(i => owned.includes(i)).length;
-      const next = [1, 2, 3, 4].find(i => !owned.includes(i));
+      const regs = SL.WIN_SKINS.filter(i => owned.includes(i)).length;
+      const next = SL.WIN_SKINS.find(i => !owned.includes(i)) || SL.ACHIEVE_SKINS.find(i => !owned.includes(i));
       if (!owned.includes(5) && ((hard && regs >= 2) || regs === 4)) { P.unlock(fid, 5); out.push({ fid, idx: 5 }); }
       else if (next) { P.unlock(fid, next); out.push({ fid, idx: next }); }
+      const l2 = P.checkLegendary2(fid, difficulty === 'crazy');
+      if (l2) out.push(l2);
       // bonus crate on hard+ or when nothing left to unlock
       if (hard || !out.length) {
         const pool = [];
-        for (const f of SL.FACTION_LIST) for (const i of [1, 2, 3, 4]) if (!P.isUnlocked(f.id, i)) pool.push([f.id, i]);
+        for (const f of SL.FACTION_LIST) for (const i of SL.WIN_SKINS.concat(SL.ACHIEVE_SKINS)) if (!P.isUnlocked(f.id, i)) pool.push([f.id, i]);
         if (pool.length) { const [bf, bi] = pool[Math.floor(Math.random() * pool.length)]; P.unlock(bf, bi); out.push({ fid: bf, idx: bi, bonus: true }); }
       }
     }
     P.save();
     return out;
   };
-  P.reset = () => { for (const k of ['unlocked', 'wins', 'plays', 'best']) P[k] = {}; P.games = 0; P.totalWins = 0; P.history = []; P.save(); };
+  P.reset = () => { for (const k of ['unlocked', 'wins', 'plays', 'best', 'feats', 'daily']) P[k] = {}; P.games = 0; P.totalWins = 0; P.history = []; P.tutorial = false; P.save(); };
 
   // ---- saves ----
   SL.saves = {

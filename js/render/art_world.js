@@ -281,6 +281,74 @@
     }
   };
 
+  // ---- marauder camp: palisade, tents, a skull banner and a campfire ----
+  A.drawCamp = function (ctx, cx, cy, s, t) {
+    P(ctx, A.diamond(cx, cy + 2 * s, A.TW * 0.36 * s, A.TH * 0.36 * s), 'rgba(70,50,30,0.35)');
+    for (const [dx, dy, c] of [[-8, -2, '#7a5a3a'], [7, -3, '#6a4a2a'], [-1, 5, '#8a6a42']]) {
+      const x = cx + dx * s, y = cy + dy * s;
+      P(ctx, [x - 6 * s, y, x, y - 9 * s, x + 6 * s, y], c); P(ctx, [x, y - 9 * s, x + 6 * s, y, x + 1 * s, y], D(c, -0.25));
+      P(ctx, [x - 1.5 * s, y, x, y - 4 * s, x + 1.5 * s, y], '#2a1a10');
+    }
+    // palisade stakes along the front edges
+    for (let i = -4; i <= 4; i++) { const x = cx + i * 3.2 * s, y = cy + (8 - Math.abs(i) * 1.6) * s; P(ctx, [x - 1.1 * s, y, x - 1.1 * s, y - 6 * s, x, y - 8 * s, x + 1.1 * s, y - 6 * s, x + 1.1 * s, y], i % 2 ? '#6a4a2a' : '#7a5a34'); }
+    // banner
+    A.line(ctx, [cx + 12 * s, cy + 2 * s, cx + 12 * s, cy - 22 * s], '#3a2a1a', 1.3 * s);
+    const wv = Math.sin(t * 3) * 1.2 * s;
+    P(ctx, [cx + 12 * s, cy - 22 * s, cx + 21 * s, cy - 20 * s + wv, cx + 20 * s, cy - 14 * s + wv, cx + 12 * s, cy - 15 * s], '#8a1a1a');
+    C(ctx, cx + 16 * s, cy - 18 * s + wv * 0.6, 1.8 * s, '#efe6cf', 6); R(ctx, cx + 15 * s, cy - 17 * s + wv * 0.6, 2 * s, 1 * s, '#efe6cf');
+    // campfire
+    const fy = cy + 1 * s, fl = 0.8 + Math.sin(t * 11) * 0.15 + Math.sin(t * 7.3) * 0.1;
+    A.line(ctx, [cx - 3 * s, fy + 1 * s, cx + 3 * s, fy - 1 * s], '#4a2a10', 1.4 * s); A.line(ctx, [cx - 3 * s, fy - 1 * s, cx + 3 * s, fy + 1 * s], '#4a2a10', 1.4 * s);
+    P(ctx, [cx - 2.6 * s, fy, cx, fy - 7 * s * fl, cx + 2.6 * s, fy], '#ff7a1a'); P(ctx, [cx - 1.3 * s, fy, cx, fy - 4 * s * fl, cx + 1.3 * s, fy], '#ffe04a');
+  };
+
+  // ---- faction wonders: one monument per faction, drawn behind its city ----
+  A.drawWonder = function (ctx, x, y, s, shape, p, sc, t) {
+    const gold = '#f2c230', st = '#d8d0c0', dk = D(p, -0.3);
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+    A.ell(ctx, 0, 1, 11, 4, 'rgba(0,0,0,0.2)');
+    let top = -30;
+    switch (shape) {
+      case 'obelisk': P(ctx, [-4, 0, -2.5, -28, 0, -32, 2.5, -28, 4, 0], st); P(ctx, [0, -32, 2.5, -28, 4, 0, 0, 0], D(st, -0.18)); R(ctx, -6, -3, 12, 3, dk); top = -34; break;
+      case 'ziggurat': for (let i = 0; i < 4; i++) { const w = 12 - i * 2.6, yy = -i * 6; P(ctx, [-w, yy, -w, yy - 6, w, yy - 6, w, yy], i % 2 ? st : D(st, -0.1)); P(ctx, [0, yy, w, yy - 3, w, yy - 6, 0, yy - 3], D(st, -0.22)); } R(ctx, -1.5, -30, 3, 6, p); top = -32; break;
+      case 'pagoda': for (let i = 0; i < 4; i++) { const w = 10 - i * 1.8, yy = -i * 7; R(ctx, -w * 0.6, yy - 6, w * 1.2, 6, i % 2 ? sc : D(p, 0.1)); P(ctx, [-w - 3, yy - 5, 0, yy - 9, w + 3, yy - 5, w, yy - 7, -w, yy - 7], dk); } A.line(ctx, [0, -28, 0, -36], gold, 1.4); top = -37; break;
+      case 'gate': R(ctx, -10, -22, 3, 22, p); R(ctx, 7, -22, 3, 22, p); P(ctx, [-14, -22, 14, -22, 12, -26, -12, -26], dk); R(ctx, -11, -18, 22, 2.5, p); top = -28; break;
+      case 'columns': P(ctx, [-13, 0, 13, 0, 13, -3, -13, -3], st); for (const cx of [-10, -5, 0, 5, 10]) R(ctx, cx - 1.3, -21, 2.6, 18, '#f0ece2'); P(ctx, [-14, -21, 14, -21, 0, -29], st); P(ctx, [-12, -22, 12, -22, 0, -27], p); top = -31; break;
+      case 'tree': R(ctx, -2.5, -14, 5, 14, '#6a4a2a'); for (const [dx, dy, r] of [[-7, -18, 7], [6, -19, 7], [0, -26, 8], [0, -17, 7]]) C(ctx, dx, dy + Math.sin(t * 1.4 + dx) * 0.6, r, dx ? D(p, 0.05) : D(p, -0.05), 9); top = -34; break;
+      case 'tower': P(ctx, [-5, 0, -4, -30, 4, -30, 5, 0], st); P(ctx, [0, 0, 0, -30, 4, -30, 5, 0], D(st, -0.18)); P(ctx, [-6, -30, 0, -38, 6, -30], p); R(ctx, -1.2, -22, 2.4, 4, '#2a2a3a'); top = -40; break;
+      case 'spire': P(ctx, [-7, 0, -5, -14, 0, -40, 5, -14, 7, 0], dk); P(ctx, [0, -40, 5, -14, 7, 0, 0, 0], D(dk, -0.25)); for (const dx of [-9, 9]) P(ctx, [dx - 2, 0, dx, -18, dx + 2, 0], dk); top = -42; break;
+      case 'dome': R(ctx, -11, -10, 22, 10, st); ctx.beginPath(); ctx.ellipse(0, -10, 10, 12, 0, Math.PI, 0); ctx.fillStyle = p; ctx.fill(); R(ctx, -0.8, -26, 1.6, 4, gold); top = -28; break;
+      case 'lighthouse': P(ctx, [-5, 0, -3, -26, 3, -26, 5, 0], '#f0f0f0'); for (const yy of [-6, -16]) P(ctx, [-4.6, yy, -4, yy - 4, 4, yy - 4, 4.6, yy], p); R(ctx, -3.5, -31, 7, 5, '#3a3a44'); { ctx.save(); ctx.globalAlpha = 0.25 + Math.max(0, Math.sin(t * 2)) * 0.35; P(ctx, [0, -29, 30 * Math.cos(t), -33, 30 * Math.cos(t), -25], '#fff6b0'); ctx.restore(); } top = -33; break;
+      case 'totem': for (let i = 0; i < 4; i++) { R(ctx, -4, -8 * (i + 1), 8, 8, i % 2 ? p : sc); R(ctx, -2.5, -8 * i - 5, 1.6, 1.6, '#111'); R(ctx, 0.9, -8 * i - 5, 1.6, 1.6, '#111'); } P(ctx, [-11, -26, -4, -28, -4, -24], p); P(ctx, [11, -26, 4, -28, 4, -24], p); top = -34; break;
+      case 'anvil': R(ctx, -4, -8, 8, 8, '#4a4a54'); P(ctx, [-12, -8, 12, -8, 9, -14, -8, -14, -14, -12], '#6a6a74'); { const k = (t * 1.3) % 1; C(ctx, 9, -16 - k * 12, 1.2, '#ffb030', 5); } R(ctx, -6, -14, 3, 4, '#ff7a1a'); top = -18; break;
+      case 'crystal': for (const [dx, h, c] of [[-6, 18, D(p, 0.2)], [6, 15, D(sc, 0.1)], [0, 30, p]]) { P(ctx, [dx - 4, 0, dx, -h, dx + 4, 0], c); P(ctx, [dx, -h, dx + 4, 0, dx, 0], D(c, -0.2)); } top = -32; break;
+      case 'stones': for (const [dx, dy, h] of [[-11, 2, 14], [-5, -3, 17], [3, -3, 16], [10, 2, 14]]) { R(ctx, dx - 2, dy - h, 4, h, '#a8a8a0'); R(ctx, dx, dy - h, 2, h, '#8a8a82'); } R(ctx, -7, -21, 12, 3, '#9a9a92'); top = -24; break;
+      case 'shell': ctx.beginPath(); ctx.moveTo(-12, 0); ctx.quadraticCurveTo(-12, -24, 0, -26); ctx.quadraticCurveTo(12, -24, 12, 0); ctx.closePath(); ctx.fillStyle = '#f8e0d0'; ctx.fill(); for (let i = -2; i <= 2; i++) A.line(ctx, [0, -2, i * 5, -22 + Math.abs(i) * 3], '#e0b8a8', 1); top = -28; break;
+      case 'ship': P(ctx, [-14, -4, 14, -4, 10, 2, -10, 2], '#6a4a2a'); A.line(ctx, [0, -4, 0, -28], '#4a3020', 1.4); P(ctx, [0, -27, 9, -18, 0, -12], sc); P(ctx, [14, -4, 18, -12, 16, -4], dk); { const k = (t * 1.6) % 1; ctx.save(); ctx.globalAlpha = 0.8 * (1 - k); C(ctx, -6, -6 - k * 14, 2 + k * 2, '#ff8a2a', 6); ctx.restore(); } top = -30; break;
+      case 'skull': C(ctx, 0, -14, 11, '#ece6d2', 10); R(ctx, -6, -6, 12, 6, '#ece6d2'); C(ctx, -4, -15, 3, '#1a1a1a', 6); C(ctx, 4, -15, 3, '#1a1a1a', 6); { ctx.save(); ctx.globalAlpha = 0.6 + Math.sin(t * 3) * 0.3; C(ctx, -4, -15, 1.3, p, 5); C(ctx, 4, -15, 1.3, p, 5); ctx.restore(); } top = -27; break;
+      default: P(ctx, [-4, 0, 0, -28, 4, 0], st);
+    }
+    // every wonder wears a glowing keystone
+    const pulse = 0.6 + Math.sin(t * 2.4) * 0.25;
+    ctx.save(); ctx.globalAlpha = pulse; const gr = ctx.createRadialGradient(0, top, 0, 0, top, 7); gr.addColorStop(0, '#fffbe0'); gr.addColorStop(1, 'rgba(255,230,120,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, top, 7, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    P(ctx, [0, top - 3, 2, top, 0, top + 3, -2, top], gold);
+    ctx.restore();
+  };
+
+  // ---- weather ----
+  A.drawStorm = function (ctx, cx, cy, s, t, seed) {
+    // dark rolling cloud over the storm's eye with slanted rain beneath
+    ctx.save();
+    ctx.globalAlpha = 0.5;
+    for (let i = 0; i < 10; i++) { const x = cx + ((seed * (i + 3)) % 40 - 20) * s, y = cy - 36 * s + ((i * 7) % 12), len = 8 * s; A.line(ctx, [x + ((t * 60 + i * 13) % 20) * 0.3, y + ((t * 60 + i * 13) % 20) * 2, x + ((t * 60 + i * 13) % 20) * 0.3 - 2 * s, y + ((t * 60 + i * 13) % 20) * 2 + len], '#b8d0e8', 0.9 * s); }
+    ctx.globalAlpha = 0.82;
+    for (const [dx, dy, r] of [[-14, -40, 11], [0, -46, 14], [14, -40, 11], [-6, -36, 10], [8, -36, 10]]) C(ctx, cx + (dx + Math.sin(t * 0.7 + dx) * 1.5) * s, cy + dy * s, r * s, dx ? '#3a4250' : '#2a303c', 9);
+    ctx.restore();
+  };
+  A.snowCap = function (ctx, cx, cy, s) { // a cap of snow on a mountain drawn at cx,cy
+    P(ctx, [cx - 6 * s, cy - 16 * s, cx, cy - 25 * s, cx + 6 * s, cy - 16 * s, cx + 3 * s, cy - 18 * s, cx, cy - 16 * s, cx - 3 * s, cy - 18 * s], '#ffffff');
+  };
+
   // ---- particles (legendary / themed fx) ----
   A.drawParticle = function (ctx, p, s) {
     const a = Math.max(0, 1 - p.age / p.life);

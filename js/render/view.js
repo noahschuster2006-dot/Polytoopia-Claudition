@@ -65,7 +65,23 @@
     screenToIso(sx, sy) { return [(sx - this.W / 2) / this.cam.z + this.cam.x, (sy - this.H / 2) / this.cam.z + this.cam.y]; }
     pan(dx, dy) { this.cam.x -= dx / this.cam.z; this.cam.y -= dy / this.cam.z; this.camTarget = null; }
 
-    skinOf(pid) { const p = this.g.players[pid]; return SL.getSkin(p.faction, p.skin); }
+    skinOf(pid) { if (pid < 0) return this._wild || (this._wild = SL.getSkin('wilds', 0)); const p = this.g.players[pid]; return SL.getSkin(p.faction, p.skin); }
+    fid(pid) { return pid < 0 ? 'wilds' : this.g.players[pid].faction; }
+    // seasonal recolouring of a biome: snow in winter, gold in autumn, fresh green in spring
+    seasonLook(bl, fid, snowy) {
+      const se = this.g && G.season(this.g); if (!se) return bl;
+      const key = fid + '|' + se.id + '|' + (snowy ? 1 : 0);
+      this._sl = this._sl || {};
+      if (this._sl[key]) return this._sl[key];
+      const cl = SL.climateOf(fid), o = Object.assign({}, bl);
+      if (se.id === 'winter') {
+        o.mountain = U.mix(bl.mountain, '#f4f8ff', 0.5);
+        if (cl !== 'hot') { o.ground = U.mix(bl.ground, '#eef4fa', 0.2); o.treeColor = U.mix(bl.treeColor, '#dfe8f0', 0.2); }
+        if (snowy && cl !== 'hot') { o.ground = U.mix(bl.ground, '#f2f7fc', cl === 'cold' ? 0.78 : 0.55); o.treeColor = U.mix(bl.treeColor, '#e6eef6', 0.45); if (bl.tree === 'pine') o.tree = 'snowpine'; }
+      } else if (se.id === 'autumn' && cl === 'temperate') o.treeColor = U.mix(bl.treeColor, '#d8842a', 0.55);
+      else if (se.id === 'spring' && cl !== 'hot') o.treeColor = U.mix(bl.treeColor, '#8ad870', 0.2);
+      return (this._sl[key] = o);
+    }
     biomeLook(fid) {
       this._bl = this._bl || {};
       if (this._bl[fid]) return this._bl[fid];
@@ -73,7 +89,7 @@
       const sk = SL.getSkin(fid, p ? p.skin : 0);
       return (this._bl[fid] = { ground: sk.ground, tree: sk.tree, treeColor: sk.treeColor, mountain: sk.mountain });
     }
-    ownerColor(pid) { return this.skinOf(pid).primary; }
+    ownerColor(pid) { if (pid < 0) return '#7a5a3a'; return (SL.cbColor && SL.cbColor(pid)) || this.skinOf(pid).primary; }
 
     // =================== animation director ===================
     uf(key) { let f = this.ufx.get(key); if (!f) this.ufx.set(key, f = {}); return f; }
@@ -95,7 +111,7 @@
       const g = this.g, k = 1 / sp;
       const dist = Math.max(Math.abs(r.dx - r.ax), Math.abs(r.dy - r.ay));
       const ranged = !r.converted && (dist > 1 || (r.arng || 1) > 1);
-      const pa = g.players[r.aSnap.owner], pd = g.players[r.dSnap.owner];
+      const pa = { faction: this.fid(r.aSnap.owner) }, pd = { faction: this.fid(r.dSnap.owner) };
       const proj = ranged ? A.projectileFor(r.aSnap.type, pa.faction, this.skinOf(r.aSnap.owner), r.aSnap.boat) : null;
       const wind = r.converted ? 0.3 : ranged ? 0.22 : 0.2, strike = ranged ? 0 : 0.1;
       const flight = ranged ? (proj === 'zap' ? 0.07 : 0.14 + dist * 0.07 + (BIG_SHOTS.has(proj) ? 0.12 : 0)) : 0;
@@ -150,6 +166,7 @@
 
     // what each projectile looks like on impact
     impactFx(kind, sx, sy, color, dirx) {
+      if (this.sound && SL.sfxShot) SL.sfxShot(kind, 'hit');
       switch (kind) {
         case 'rock': case 'stone': this.sparks(sx, sy - 10, '#a89a88', kind === 'rock' ? 10 : 5, dirx); this.puffs(sx, sy, 'rgba(200,184,160,0.75)', kind === 'rock' ? 8 : 4); if (kind === 'rock') this.shake = Math.max(this.shake, 5); break;
         case 'ball': case 'shell': case 'bombshell': this.explosion(sx, sy, kind !== 'ball'); break;
@@ -166,7 +183,7 @@
       const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; this.t += dt; this.dt = dt;
       const t = this.t, g = this.g;
       if (this.camTarget) { this.cam.x += (this.camTarget[0] - this.cam.x) * Math.min(1, dt * 7); this.cam.y += (this.camTarget[1] - this.cam.y) * Math.min(1, dt * 7); if (Math.hypot(this.camTarget[0] - this.cam.x, this.camTarget[1] - this.cam.y) < 1) this.camTarget = null; }
-      this.shake *= Math.exp(-dt * 9); if (this.shake < 0.05) this.shake = 0;
+      this.shake *= Math.exp(-dt * 9); if (this.shake < 0.05 || SL.settings.reduceMotion) this.shake = 0;
       this.offsets = {}; this.poses = {};
       if (g) this.watch();
       for (const a of this.anims) {
@@ -266,7 +283,8 @@
         } else {
           this.burst(r.dx, r.dy, '#ff5040', '-' + r.dmg);
           if (a.ranged) this.impactFx(a.proj, dsx, dsy, pcol, dirx);
-          else { this.add({ kind: 'slash', x: dsx, y: dsy - 14, life: 0.25, color: '#ffffff', dir: dirx || 1 }); this.sparks(dsx, dsy - 12, '#fff2c0', 6, dirx); }
+          else { this.add({ kind: 'slash', x: dsx, y: dsy - 14, life: 0.25, color: '#ffffff', dir: dirx || 1 }); this.sparks(dsx, dsy - 12, '#fff2c0', 6, dirx); if (this.sound && SL.sfxMelee) SL.sfxMelee(r.aSnap.type, this.fid(r.aSnap.owner), r.dmg); }
+          if (r.killed && this.sound) SL.sfx('death');
           this.shake = Math.max(this.shake, Math.min(6, 1 + r.dmg * 0.45));
           for (const s of r.splash || []) { this.burst(s.x, s.y, '#ff8040', '-' + s.dmg); this.ring(s.x, s.y, 'rgba(255,170,80,0.9)', 2); }
           if (r.killed) { this.soul(dsx, dsy, this.skinOf(r.dSnap.owner).aura); this.dust(r.dx, r.dy, 8); }
@@ -279,7 +297,7 @@
       if (a.retImpact != null && !F.rimp && e >= a.retImpact) {
         F.rimp = true; this.burst(r.ax, r.ay, '#ffb040', '-' + r.ret);
         if (a.retRanged) this.impactFx(a.retProj, asx, asy, '#ffffff', -dirx);
-        else { this.add({ kind: 'slash', x: asx, y: asy - 14, life: 0.25, color: '#ffe0b0', dir: -dirx || -1 }); this.sparks(asx, asy - 12, '#fff2c0', 5, -dirx); }
+        else { this.add({ kind: 'slash', x: asx, y: asy - 14, life: 0.25, color: '#ffe0b0', dir: -dirx || -1 }); this.sparks(asx, asy - 12, '#fff2c0', 5, -dirx); if (this.sound && SL.sfxMelee) SL.sfxMelee(r.dSnap.type, this.fid(r.dSnap.owner), r.ret); }
         this.shake = Math.max(this.shake, Math.min(5, 1 + r.ret * 0.4));
         if (r.died) { this.soul(asx, asy, this.skinOf(r.aSnap.owner).aura); this.dust(r.ax, r.ay, 8); }
       }
@@ -287,12 +305,13 @@
     launch(kind, x0, y0, x1, y1, dur, color) {
       const [sx, sy] = this.wp(x0, y0), [ex, ey] = this.wp(x1, y1);
       this.projectiles.push({ kind, sx, sy: sy - 18, ex, ey: ey - 13, t0: this.t, dur: Math.max(0.05, dur), color, arc: ARC[kind] != null ? ARC[kind] : 16 });
+      if (this.sound && SL.sfxShot) SL.sfxShot(kind, 'launch');
       if (kind === 'bullet' || kind === 'ball') { this.add({ kind: 'flash', x: sx + Math.sign(ex - sx) * 10, y: sy - 18, r: 10, life: 0.12, color: '#ffe8a0' }); this.add({ kind: 'smoke', x: sx + Math.sign(ex - sx) * 10, y: sy - 18, vy: -10, life: 0.8, color: 'rgba(200,200,200,0.6)', alpha: 0.6, grow: 4 }); }
       if (kind === 'rock' || kind === 'shell') this.puffs(sx, sy, 'rgba(220,210,190,0.6)', 3);
     }
 
     // =================== state watcher: animates anything that changed ===================
-    canSee(x, y) { return this.viewer == null || (this.viewer >= 0 && G.explored(this.g, this.viewer, x, y)); }
+    canSee(x, y) { return this.viewer == null || (this.viewer >= 0 && G.explored(this.g, this.viewer, x, y) && G.tileVisible(this.g, this.viewer, x, y)); }
     busyWith(id) { for (const a of this.anims) if (a.type === 'attack' && (a.aKey === id || a.dKey === id || (a.res.splash || []).some(s => s.id === id))) return true; return false; }
     watch() {
       const g = this.g, t = this.t;
@@ -369,6 +388,22 @@
         this.add({ kind: 'ring', x: sx - d * 8, y: sy + 5, r0: 2, r1: 12, w: 1.2, life: 0.5, color: 'rgba(232,248,255,0.9)', flat: true });
         this.add({ kind: 'ring', x: sx + d * 13, y: sy + 5, r0: 2, r1: 12, w: 1.2, life: 0.5, color: 'rgba(232,248,255,0.9)', flat: true, delay: 0.75 });
       }
+      // seasonal weather in view: snowfall in winter, drifting leaves in autumn, petals in spring
+      const se = this.g && G.season(this.g);
+      if (se && se.id !== 'summer' && !SL.settings.reduceMotion) {
+        const hw = this.W / 2 / this.cam.z, hh = this.H / 2 / this.cam.z, rate = se.id === 'winter' ? 40 : 4;
+        // short-lived flakes scattered over the view keep the particle budget small
+        for (let k = 0; k < rate * dt + Math.random() - 0.5; k++) {
+          const x = this.cam.x + (Math.random() * 2 - 1) * hw, y = this.cam.y + (Math.random() * 2 - 1.1) * hh;
+          if (se.id === 'winter') this.add({ kind: 'snow', x, y, vx: 5 + Math.random() * 6, vy: 14 + Math.random() * 10, life: 2.4, world: true });
+          else this.add({ kind: se.id === 'autumn' ? 'leaves' : 'petal', x, y, vx: 10, vy: 10, life: 3.5, world: true, color: se.id === 'autumn' ? (Math.random() < 0.5 ? '#d8842a' : '#b8501a') : (Math.random() < 0.5 ? '#ffb7d5' : '#fff0f6') });
+        }
+      }
+      if (this.stormSpots) for (const [sx, sy] of this.stormSpots) if (Math.random() < dt * 0.25) {
+        this.add({ kind: 'flash', x: sx, y: sy - 30, r: 60, life: 0.18, color: 'rgba(220,235,255,0.9)', world: true });
+        this.add({ kind: 'bolt', x: sx + (Math.random() - 0.5) * 20, y: sy - 40, life: 0.22, world: true });
+        if (SL.sfx) SL.sfx('thunder');
+      }
       if (this.smokeSpots) for (const [sx, sy, lv] of this.smokeSpots) if (Math.random() < 0.012 * lv) this.add({ kind: 'smoke', x: sx + (Math.random() - 0.5) * 14, y: sy - 24, vx: 4, vy: -9, life: 2.2, color: 'rgba(225,225,232,0.5)', alpha: 0.5, grow: 4 });
     }
 
@@ -410,6 +445,11 @@
       const vx0 = this.cam.x - this.W / 2 / this.cam.z - 80, vx1 = this.cam.x + this.W / 2 / this.cam.z + 80;
       const vy0 = this.cam.y - this.H / 2 / this.cam.z - 80, vy1 = this.cam.y + this.H / 2 / this.cam.z + 120;
       const visibleTile = (x, y) => viewer == null || G.explored(g, viewer, x, y);
+      const fogOn = viewer != null && viewer >= 0 && !(g.flags && g.flags.fog === false);
+      const live = fogOn ? G.visible(g, viewer) : null;
+      const seenBy = {};
+      if (fogOn) for (const m of G.seenMarkers(g, viewer)) (seenBy[m.y * w + m.x] = seenBy[m.y * w + m.x] || []).push(m);
+      const stormSpots = [];
       const unitsBy = {};
       for (const u of g.units) {
         if (G.hidden(g, viewer, u)) continue;
@@ -429,7 +469,7 @@
           if (cx < vx0 || cx > vx1 || cy < vy0 || cy > vy1) continue;
           const seed = (x * 73856093 ^ y * 19349663) >>> 0;
           if (!visibleTile(x, y)) { A.drawCloud(ctx, cx, cy, s, seed, t); continue; }
-          const bl = this.biomeLook(tile.biome);
+          const bl = this.seasonLook(this.biomeLook(tile.biome), tile.biome, G.snowy(g, tile));
           const water = tile.t === 'water' || tile.t === 'ocean';
           if (water) {
             this.stamp(ctx, this.sprite('water', tile.t, 0), cx, cy);
@@ -446,6 +486,7 @@
             const gl = (t * 0.6 + (seed % 97) * 0.031) % 2.4;
             if (gl < 0.45 && lod) { const a = Math.sin(gl / 0.45 * Math.PI), gx = cx + ((seed >> 3) % 30 - 15), gy = cy + oy + ((seed >> 7) % 12 - 6); ctx.globalAlpha = a * 0.9; A.poly(ctx, [gx, gy - 3, gx + 0.8, gy, gx, gy + 3, gx - 0.8, gy], '#ffffff'); A.poly(ctx, [gx - 3, gy, gx, gy - 0.6, gx + 3, gy, gx, gy + 0.6], '#ffffff'); ctx.globalAlpha = 1; }
             if (tile.res === 'fish' || tile.res === 'leviathan') fish.push([cx, cy + oy]);
+            if (G.inStorm(g, x, y)) { ctx.globalAlpha = 0.28; A.poly(ctx, A.diamond(cx, cy + oy, hw, hh), '#1a2232'); ctx.globalAlpha = 1; }
           } else this.stamp(ctx, this.sprite('land', bl.ground, seed), cx, cy);
           const gy = water ? cy + A.DEPTH * 0.75 : cy;
           if (tile.terr >= 0) {
@@ -482,6 +523,7 @@
             if (k < 1) ctx.restore();
           }
           if (tile.village) A.drawVillage(ctx, cx, gy, s, t);
+          if (tile.camp) { A.drawCamp(ctx, cx, gy, s, t); if (this.fxOn && Math.random() < 0.08) this.add({ kind: 'ember', x: cx + (Math.random() - 0.5) * 4, y: gy - 4, vy: -14, life: 0.9, color: Math.random() < 0.5 ? '#ff8a1a' : '#ffd04a', world: true }); }
           if (tile.ruin) { A.drawRuin(ctx, cx, gy, s); if ((t * 0.5 + seed % 11) % 3 < 0.05 && Math.random() < 0.3) this.add({ kind: 'sparkle', x: cx + (Math.random() - 0.5) * 20, y: gy - 10, vy: -8, life: 0.9, color: '#ffe680' }); }
           if (tile.city >= 0) {
             const c = G.city(g, tile.city);
@@ -494,6 +536,7 @@
               if (fx.bump != null) { const k = cl((t - fx.bump) / 0.45, 0, 1); sy *= 1 + Math.sin(k * Math.PI) * 0.18; sxs *= 1 - Math.sin(k * Math.PI) * 0.06; if (k >= 1) fx.bump = null; }
             }
             if (sy !== 1 || sxs !== 1) { ctx.save(); ctx.translate(cx, gy + 6); ctx.scale(sxs, sy); ctx.translate(-cx, -gy - 6); }
+            if (c.wonder) { const wd = SL.WONDERS[c.wonder], wsk = SL.getSkin(c.wonder, 0); A.drawWonder(ctx, cx + 15, gy - 3, 1.3, wd.shape, wsk.primary, wsk.secondary, t); if (this.fxOn && Math.random() < 0.05) this.add({ kind: 'sparkle', x: cx + 15 + (Math.random() - 0.5) * 14, y: gy - 36 - Math.random() * 12, vy: -6, life: 0.9, color: '#ffe680', world: true }); }
             A.drawCity(ctx, cx, gy, s, { style: f ? f.city : 'hut', level: c.level, primary: sk ? sk.primary : '#aaa', secondary: sk ? sk.secondary : '#ddd', capital: c.capital && c.owner === c.founder, walls: c.walls, legendary: sk && sk.legendary, aura: sk && sk.aura, deco: sk && sk.deco, t, ground: bl.ground });
             if (sy !== 1 || sxs !== 1) ctx.restore();
             if (c.level >= 2) smoke.push([cx, gy, Math.min(4, c.level - 1)]);
@@ -504,6 +547,11 @@
             ctx.globalAlpha = 0.2 + b * 0.06; A.poly(ctx, A.diamond(cx, gy, hw - 3, hh - 1.5), '#ffffff');
             ctx.globalAlpha = 0.9; A.ell(ctx, cx, gy - 1 - b * 1.2, 5.5 + b * 0.6, 2.8 + b * 0.3, '#ffffff'); ctx.globalAlpha = 1;
           }
+          // explored land outside current sight is dimmed: it may hide enemies
+          if (live && !live[i]) { ctx.globalAlpha = 0.34; A.poly(ctx, [cx - hw, gy, cx, gy - hh, cx + hw, gy, cx + hw, gy + A.DEPTH, cx, gy + hh + A.DEPTH, cx - hw, gy + A.DEPTH], '#0c1628'); ctx.globalAlpha = 1; }
+          const marks = seenBy[i];
+          if (marks) for (const m of marks) this.drawSeenMarker(ctx, m, cx, gy + (water ? 0 : 0), t);
+          if (water && g.storms && g.storms.some(st => st.x === x && st.y === y)) stormSpots.push([cx, gy]);
           const list = unitsBy[i];
           if (list) for (const u of list) this.drawUnitAt(ctx, u, t);
           if (atkSet.has(i)) {
@@ -520,7 +568,8 @@
           }
         }
       }
-      this.fishSpots = fish; this.smokeSpots = smoke;
+      this.fishSpots = fish; this.smokeSpots = smoke; this.stormSpots = stormSpots;
+      for (const [sx, sy] of stormSpots) A.drawStorm(ctx, sx, sy, 1, t, (sx * 7 + sy * 3) | 0);
       for (const gh of this.ghosts) this.drawGhost(ctx, gh, t);
       this.drawProjectiles(ctx, t);
       for (const p of this.particles) if (p.world) this.drawFx(ctx, p);
@@ -568,7 +617,7 @@
       let [cx, cy] = this.iso(x, y);
       const tile = G.T(g, u.x, u.y);
       if (G.isWater(tile) && !o) cy += A.DEPTH * 0.75;
-      const p = g.players[u.owner], sk = this.skinOf(u.owner);
+      const p = u.owner >= 0 ? g.players[u.owner] : { faction: 'wilds', human: false }, sk = this.skinOf(u.owner);
       const spent = u.owner === g.current && p.human && u.moved && u.attacked;
       const f = this.uf(u.id);
       if (o) f.flip = o.flip;
@@ -584,13 +633,16 @@
       if (!(f.hold > t)) f.hs += (u.hp - f.hs) * Math.min(1, this.dt * 7);
       const hp = Math.max(0, Math.round(f.hs)), pulse = Math.abs(f.hs - u.hp) > 0.3 ? 1.25 : 1;
       const bx = cx - 13, by = cy + 2;
-      A.circ(ctx, bx, by, 6.5 * pulse, '#ffffff', 10); A.circ(ctx, bx, by, 5.3 * pulse, sk.primary, 10);
+      const bc = this.ownerColor(u.owner);
+      A.circ(ctx, bx, by, 6.5 * pulse, u.owner < 0 ? '#2a1a10' : '#ffffff', 10); A.circ(ctx, bx, by, 5.3 * pulse, bc, 10);
       ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = U.hex2rgb(sk.primary).reduce((a, b) => a + b, 0) > 420 ? '#111' : '#fff'; ctx.fillText(hp, bx, by + 0.5);
+      ctx.fillStyle = U.hex2rgb(bc).reduce((a, b) => a + b, 0) > 420 ? '#111' : '#fff'; ctx.fillText(hp, bx, by + 0.5);
+      if (u.owner < 0) { ctx.font = 'bold 8px sans-serif'; ctx.fillStyle = '#e8d8b0'; ctx.fillText('☠', bx, by - 9); }
+      else if (SL.cbGlyph && SL.cbGlyph(u.owner)) { ctx.font = 'bold 7px sans-serif'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.strokeText(SL.cbGlyph(u.owner), bx, by - 9); ctx.fillText(SL.cbGlyph(u.owner), bx, by - 9); }
       if (u.promos.length || G.canPromote(u)) { const cp = G.canPromote(u); ctx.fillStyle = cp ? '#ffe04a' : '#f2c230'; ctx.font = 'bold 7px sans-serif'; ctx.fillText('★'.repeat(Math.max(1, u.promos.length)) + (cp ? '!' : ''), cx + 12, cy + 2 - (cp ? Math.abs(Math.sin(t * 4)) * 2 : 0)); }
     }
     drawGhost(ctx, gh, t) {
-      const g = this.g, p = g.players[gh.owner];
+      const g = this.g, p = { faction: this.fid(gh.owner) };
       const o = gh.key && this.offsets[gh.key];
       const [cx, cy0] = this.iso(o ? o.x : gh.x, o ? o.y : gh.y);
       const tl = G.T(g, gh.x, gh.y), cy = cy0 + (G.isWater(tl) ? A.DEPTH * 0.75 : 0);
@@ -652,19 +704,34 @@
         case 'confetti': ctx.save(); ctx.globalAlpha = Math.min(1, a * 2); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.color; ctx.fillRect(-2, -1, 4, 2); ctx.restore(); return;
         case 'plus': ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = p.color; ctx.fillRect(p.x - 2.5, p.y - 0.8, 5, 1.6); ctx.fillRect(p.x - 0.8, p.y - 2.5, 1.6, 5); ctx.restore(); return;
         case 'soul': { ctx.save(); ctx.globalAlpha = a * 0.85; const xx = p.x + Math.sin(age * 6 + p.ph) * 3; const gr = ctx.createRadialGradient(xx, p.y, 0, xx, p.y, 7); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.4, p.color); gr.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(xx, p.y, 7, 0, Math.PI * 2); ctx.fill(); ctx.restore(); return; }
+        case 'bolt': { ctx.save(); ctx.globalAlpha = a; ctx.shadowColor = '#cfe8ff'; ctx.shadowBlur = 8; const pts = [p.x, p.y]; let yy = p.y, xx = p.x; for (let q = 0; q < 5; q++) { xx += (Math.random() - 0.5) * 10; yy += 8; pts.push(xx, yy); } A.line(ctx, pts, '#f4faff', 1.8); ctx.restore(); return; }
         case 'fish': { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.vy, p.vx)); A.poly(ctx, [-4, 0, 0, -2, 3, 0, 0, 2], p.color); A.poly(ctx, [-4, 0, -7, -2, -7, 2], '#e08a30'); ctx.restore(); return; }
         default: A.drawParticle(ctx, p, 1);
       }
     }
 
+    // a faded silhouette where an enemy was last spotted, with how long ago
+    drawSeenMarker(ctx, m, cx, cy, t) {
+      const fid = this.fid(m.owner);
+      ctx.save();
+      A.drawUnit(ctx, cx, cy, 1, { type: m.type, faction: fid, skin: this.skinOf(m.owner), boat: m.boat, t: 0, alpha: 0.32 - Math.min(0.15, m.age * 0.025), pose: {} });
+      const bx = cx + 11, by = cy - 30 + Math.sin(t * 2 + m.id) * 1.2;
+      ctx.globalAlpha = 0.85; A.circ(ctx, bx, by, 6, 'rgba(10,16,30,0.8)', 10);
+      ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = m.owner < 0 ? '#e8c890' : this.ownerColor(m.owner);
+      ctx.fillText(m.age ? m.age + 't' : '?', bx, by + 0.5);
+      ctx.restore();
+    }
     drawCityLabel(ctx, c) {
       const g = this.g; const [cx, cy0] = this.iso(c.x, c.y); const cy = cy0 + A.TH / 2 + 5;
       const col = c.owner >= 0 ? this.ownerColor(c.owner) : '#888';
-      ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const label = (c.capital && c.owner === c.founder ? '♛ ' : '') + c.name + ' ' + c.level;
+      const ts = SL.settings.textScale || 1;
+      ctx.font = 'bold ' + (9 * ts).toFixed(1) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const glyph = c.owner >= 0 && SL.cbGlyph ? SL.cbGlyph(c.owner) : '';
+      const label = (glyph ? glyph + ' ' : '') + (c.capital && c.owner === c.founder ? '♛ ' : '') + (c.wonder ? '✦ ' : '') + c.name + ' ' + c.level;
       const tw = ctx.measureText(label).width + 10;
-      ctx.fillStyle = 'rgba(0,0,0,0.55)'; this.rr(ctx, cx - tw / 2, cy - 7, tw, 14, 4); ctx.fill();
-      ctx.fillStyle = col; this.rr(ctx, cx - tw / 2, cy - 7, 4, 14, 2); ctx.fill();
+      const lh = 14 * ts;
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; this.rr(ctx, cx - tw / 2, cy - lh / 2, tw, lh, 4); ctx.fill();
+      ctx.fillStyle = col; this.rr(ctx, cx - tw / 2, cy - lh / 2, 4, lh, 2); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.fillText(label, cx + 1, cy + 0.5);
       // population pips
       const need = G.cityNeed(g, c), pw = 6, tot = need * pw;

@@ -5,10 +5,11 @@
   const G = SL.G = {};
 
   G.DIFFICULTY = {
-    easy:   { name: 'Easy', bonus: 0, startStars: 0, smart: 0.3 },
-    normal: { name: 'Normal', bonus: 1, startStars: 0, smart: 0.6 },
-    hard:   { name: 'Hard', bonus: 2, startStars: 3, smart: 0.85 },
-    crazy:  { name: 'Crazy', bonus: 4, startStars: 6, smart: 1 },
+    // AI players get no extra stars: harder levels simply play better (see SL.AI skill tables)
+    easy:   { name: 'Easy', bonus: 0, startStars: 0, smart: 0.35, desc: 'Plays loosely and makes mistakes.' },
+    normal: { name: 'Normal', bonus: 0, startStars: 0, smart: 0.65, desc: 'A fair, steady opponent.' },
+    hard:   { name: 'Hard', bonus: 0, startStars: 0, smart: 0.88, desc: 'Focuses fire, retreats the wounded, plans its economy.' },
+    crazy:  { name: 'Crazy', bonus: 0, startStars: 0, smart: 1, desc: 'Plays its sharpest: coordinated attacks and long-term planning.' },
   };
   G.MODES = {
     perfection: { name: 'Score Rush', desc: 'Highest score after 30 turns wins.', turnLimit: 30 },
@@ -26,9 +27,14 @@
       v: 1, seed, rs: seed ^ 0x9e3779b9, turn: 1, current: 0, mode: opt.mode || 'perfection',
       turnLimit: opt.turnLimit ?? (G.MODES[opt.mode || 'perfection'].turnLimit), winRule: opt.winRule || null,
       difficulty: opt.difficulty || 'normal', mapType: opt.mapType, size: map.w,
-      map: { w: map.w, h: map.h, tiles: map.tiles }, players: [], cities: [], units: [], nextId: 1,
+      map: { w: map.w, h: map.h, tiles: map.tiles, custom: !!opt.map }, players: [], cities: [], units: [], nextId: 1,
       log: [], over: false, winner: null, events: [],
+      flags: { wilds: opt.wilds !== false, weather: opt.weather !== false, diplomacy: opt.diplomacy !== false, fog: opt.fog !== false },
+      dip: {}, offers: [], storms: [], camps: [], tag: opt.tag || null,
     };
+    // everything needed to replay the match: the starting options plus every action taken
+    const ro = U.deepCopy(Object.assign({}, opt, { seed }));
+    g.replay = { opts: ro, log: [] };
     const w = map.w, h = map.h;
     opt.players.forEach((p, i) => {
       const f = SL.FACTIONS[p.faction];
@@ -36,7 +42,8 @@
       const pl = {
         id: i, faction: p.faction, skin: p.skin || 0, human: !!p.human, name: p.name || f.name, alive: true, team: p.team ?? i,
         stars: 5 + (p.human ? 0 : d.startStars), techs: {}, explored: new Array(w * h).fill(0), kills: 0, losses: 0,
-        stats: { trained: 0, captured: 0, built: 0 }, academy: 0,
+        stats: { trained: 0, captured: 0, built: 0 }, academy: 0, seen: {}, att: {}, skill: p.difficulty || null,
+        persona: p.human ? null : (p.persona || SL.pickPersona(f, U.hash(seed + ':' + i + ':' + p.faction))),
       };
       pl.techs[f.tech] = true;
       g.players.push(pl);
@@ -57,6 +64,7 @@
     // editor-placed extra cities/units
     if (opt.map && opt.map.extraCities) for (const ec of opt.map.extraCities) if (g.players[ec.owner]) { const c = G.makeCity(g, ec.x, ec.y, ec.owner, false); c.level = ec.level || 1; }
     if (opt.map && opt.map.extraUnits) for (const eu of opt.map.extraUnits) if (g.players[eu.owner] && SL.UNITS[eu.type]) G.spawn(g, eu.type, eu.owner, eu.x, eu.y, null);
+    if (g.flags.wilds && SL.G.initWilds) G.initWilds(g);
     G.startTurn(g, 0, true);
     return g;
   };
@@ -68,9 +76,10 @@
   G.city = (g, id) => g.cities.find(c => c.id === id) || null;
   G.unit = (g, id) => g.units.find(u => u.id === id) || null;
   G.P = (g, pid) => g.players[pid];
-  G.F = (g, pid) => SL.FACTIONS[g.players[pid].faction];
-  G.trait = (g, pid) => SL.FACTIONS[g.players[pid].faction].trait;
-  G.has = (g, pid, tech) => !!g.players[pid].techs[tech];
+  // owner -1 is the Wilds (monsters and marauders): no faction, no techs
+  G.F = (g, pid) => pid < 0 ? SL.FACTIONS.wilds : SL.FACTIONS[g.players[pid].faction];
+  G.trait = (g, pid) => pid < 0 ? null : SL.FACTIONS[g.players[pid].faction].trait;
+  G.has = (g, pid, tech) => pid >= 0 && !!g.players[pid].techs[tech];
   G.isLand = t => t && (t.t === 'field' || t.t === 'forest' || t.t === 'mountain');
   G.isWater = t => t && (t.t === 'water' || t.t === 'ocean');
   G.enemy = (g, a, b) => a !== b && g.players[a].team !== g.players[b].team;
@@ -130,11 +139,12 @@
 
   // ---------- vision ----------
   G.reveal = function (g, pid, x, y, r) {
+    if (pid < 0) return;
     const ex = g.players[pid].explored;
     for (const [a, b] of U.area(x, y, r, g.map.w, g.map.h)) ex[b * g.map.w + a] = 1;
   };
-  G.explored = (g, pid, x, y) => { const p = g.players[pid]; return !!(p && p.explored[y * g.map.w + x]); };
-  G.hidden = function (g, viewer, u) {
+  G.explored = (g, pid, x, y) => { if (pid < 0) return true; const p = g.players[pid]; return !!(p && p.explored[y * g.map.w + x]); };
+  G.hiddenExplored = function (g, viewer, u) {
     if (viewer == null || viewer < 0 || u.owner === viewer || !G.enemy(g, viewer, u.owner)) return false;
     if (!G.explored(g, viewer, u.x, u.y)) return true;
     if (!G.stats(g, u).ab.has('stealth')) return false;
@@ -169,11 +179,14 @@
       if (u.promos.includes('brutal')) s.atk += 0.5;
       if (u.promos.includes('bulwark')) s.def += 0.5;
       if (tr === 'tidecaller') { s.mv += 1; s.def += 1; }
+      if (u.owner >= 0 && G.wonderBonus(g, u.owner, 'tides')) { s.mv += 1; s.def += 0.5; }
+      if (G.inStorm(g, u.x, u.y)) s.mv = Math.max(1, s.mv - 1);
     } else if (s.ab.has('tidal') && G.isWater(G.T(g, u.x, u.y))) { s.atk += 1; s.mv += 1; }
     if (u.bonusMv) s.mv += u.bonusMv;
     if (s.ab.has('scout')) s.vision += 1;
     if (u.owner >= 0 && G.has(g, u.owner, 'cartography')) s.vision += 1;
     if (tr === 'explorers') s.vision += 1;
+    if (u.owner >= 0 && G.wonderBonus(g, u.owner, 'vigil')) s.vision += 1;
     if (tr === 'skyborn' && s.ab.has('fly')) { s.vision += 1; s.maxHp += 2; }
     if (G.T(g, u.x, u.y) && G.T(g, u.x, u.y).t === 'mountain') s.vision += 1;
     return s;
@@ -191,6 +204,7 @@
   G.canBeInWater = function (g, u, t) {
     const s = G.stats(g, u);
     if (s.ab.has('fly') || u.boat) return true;
+    if (u.owner < 0 && SL.UNITS[u.type].water) return true; // sea monsters swim the deep too
     if (t && t.t === 'ocean') return false;
     return s.ab.has('swim') || G.trait(g, u.owner) === 'amphibious';
   };
@@ -227,13 +241,14 @@
         const cityHere = t.city >= 0 ? G.city(g, t.city) : null;
         if (fly) { c = 1; }
         else if (u.boat) {
+          if (G.inStorm(g, nx, ny)) stop = true;
           if (G.isLand(t)) { stop = true; if (cityHere && G.enemy(g, cityHere.owner, u.owner)) {/* can land on enemy city */} }
           else if (t.t === 'ocean' && !G.has(g, u.owner, 'sailing')) continue;
         } else {
           if (G.isWater(t)) {
             const ownPort = t.imp === 'port' && G.terrOwner(g, t) === u.owner;
             if (ownPort && G.has(g, u.owner, 'fishing')) stop = true; // embark
-            else if (G.canBeInWater(g, u, t)) { c = 1; }
+            else if (G.canBeInWater(g, u, t)) { c = 1; if (G.inStorm(g, nx, ny)) stop = true; }
             else continue;
           } else if (t.t === 'mountain') {
             if (!G.canClimb(g, u.owner)) continue;
@@ -241,9 +256,11 @@
           } else if (t.t === 'forest') {
             if (!(creep || tr === 'forestwalk' || (t.road))) stop = true;
           }
+          if (!creep && !t.road && G.snowy(g, t) && !G.frostHardy(g, u.owner)) stop = true;
           if ((from.road || from.city >= 0) && (t.road || t.city >= 0) && G.isLand(t) && G.has(g, u.owner, 'roads')) { c = 0.5; stop = false; }
         }
         if (!G.explored(g, u.owner, nx, ny)) stop = true;
+        if (u.owner < 0 && SL.UNITS[u.type].water && G.isLand(t)) continue;
         if (rem < c - 1e-9) continue;
         let nrem = rem - c;
         if (stop) nrem = 0;
@@ -331,6 +348,8 @@
     if (dtr === 'ambush' && (dtl.t === 'forest' || dtl.t === 'mountain')) def += 0.5;
     if (adjAlly(g, d, o => G.stats(g, o).ab.has('guard'))) def += 0.5;
     if (dtr === 'phalanx' && adjAlly(g, d)) def += 0.5;
+    if (d.owner >= 0 && G.terrOwner(g, dtl) === d.owner && G.wonderBonus(g, d.owner, 'bulwark')) def += 0.5;
+    if (a.owner >= 0 && G.terrOwner(g, at) !== a.owner && G.wonderBonus(g, a.owner, 'fury')) atk += 0.5;
     if (d.poison > 0) def *= 0.7;
     const bonus = as.ab.has('pierce') ? 1 : G.defBonus(g, d, ds);
     const af = atk * a.hp / as.maxHp, df = def * bonus * d.hp / ds.maxHp;
@@ -399,10 +418,12 @@
     const i = g.units.indexOf(victim);
     if (i < 0) return;
     g.units.splice(i, 1);
-    g.players[victim.owner].losses++;
+    if (victim.owner >= 0) g.players[victim.owner].losses++;
     G.event(g, { type: 'death', x: victim.x, y: victim.y, owner: victim.owner, utype: victim.type });
     if (!killer || !g.units.includes(killer)) return;
+    if (killer.owner < 0) { killer.xp++; return; }
     const kp = g.players[killer.owner];
+    if (victim.owner < 0) { kp.stars += SL.UNITS[victim.type].bounty || 2; kp.monsters = (kp.monsters || 0) + 1; }
     kp.kills++;
     killer.kills++; killer.xp++;
     const ks = G.stats(g, killer), tr = G.trait(g, killer.owner);
@@ -472,8 +493,8 @@
   G.income = function (g, pid) {
     let s = 0;
     for (const c of g.cities) if (c.owner === pid) s += G.cityIncome(g, c);
-    const p = g.players[pid];
-    if (!p.human) s += G.DIFFICULTY[g.difficulty].bonus;
+    if (G.wonderBonus(g, pid, 'bounty')) s += 2;
+    if (G.wonderBonus(g, pid, 'renown')) s += 1;
     return s;
   };
   G.trainable = function (g, c) {
@@ -489,6 +510,7 @@
     p.stars -= opt.cost;
     const u = G.spawn(g, type, c.owner, c.x, c.y, c.id);
     if (c.upgrades.barracks) u.xp = 2;
+    if (G.wonderBonus(g, c.owner, 'muster')) u.xp += 1;
     p.stats.trained++;
     return u;
   };
@@ -574,7 +596,7 @@
       G.msg(g, `${p.name} captured ${c.name}!`, u.owner);
       G.event(g, { type: 'capture', city: c.id, owner: u.owner, prev });
       p.stats.captured++;
-      if (prev >= 0) G.checkElimination(g, prev);
+      if (prev >= 0) { const pp = g.players[prev]; pp.stats.lost = (pp.stats.lost || 0) + 1; G.checkElimination(g, prev); }
     }
     u.home = u.home ?? c.id;
     return c;
@@ -593,7 +615,7 @@
   // ---------- research ----------
   G.techCost = function (g, pid, tech) {
     const cities = g.cities.filter(c => c.owner === pid).length;
-    return Math.max(1, SL.techCost(SL.TECHS[tech].tier, cities, G.trait(g, pid)) - g.players[pid].academy);
+    return Math.max(1, SL.techCost(SL.TECHS[tech].tier, cities, G.trait(g, pid)) - g.players[pid].academy - (G.wonderBonus(g, pid, 'lore') ? 2 : 0));
   };
   G.canResearch = function (g, pid, tech) {
     const T = SL.TECHS[tech], p = g.players[pid];
@@ -699,6 +721,7 @@
     const fresh = !u.moved && !u.attacked && !u.frozen;
     if (G.canCapture(g, u)) out.push({ id: 'capture', name: t.village ? 'Capture Village' : 'Capture City', cost: 0, ok: true });
     if (t.ruin && !u.attacked && !u.frozen) out.push({ id: 'ruin', name: 'Examine Ruins', cost: 0, ok: true });
+    if (t.camp && !u.attacked && !u.frozen && !u.boat) out.push({ id: 'raze', name: 'Raze Camp (+' + SL.CAMP_BOUNTY + '★)', cost: 0, ok: true });
     if (s.ab.has('heal') && fresh) out.push({ id: 'heal', name: 'Heal Others', cost: 0, ok: true });
     if (s.ab.has('explode') && !u.attacked && !u.frozen) out.push({ id: 'explode', name: 'Explode', cost: 0, ok: true });
     if (G.trait(g, u.owner) === 'nomads' && fresh && !u.boat && G.canFound(g, u)) { const fc = G.foundCost(g, u.owner); out.push({ id: 'found', name: 'Found Settlement', cost: fc, ok: p.stars >= fc }); }
@@ -731,6 +754,7 @@
     const res = { id };
     if (id === 'capture') res.city = G.capture(g, u);
     else if (id === 'ruin') { t.ruin = false; u.moved = u.attacked = true; res.reward = G.ruinReward(g, u); }
+    else if (id === 'raze') { t.camp = false; u.moved = u.attacked = true; u.xp++; p.stars += SL.CAMP_BOUNTY; p.camps = (p.camps || 0) + 1; G.msg(g, `${p.name} razed a marauder camp.`, u.owner); G.event(g, { type: 'raze', x: u.x, y: u.y, owner: u.owner }); }
     else if (id === 'heal') {
       u.moved = u.attacked = true; res.healed = [];
       for (const o of g.units) if (o.owner === u.owner && U.dist(o.x, o.y, u.x, u.y) === 1) { const m = G.stats(g, o).maxHp; const before = o.hp; o.hp = Math.min(m, o.hp + 4); res.healed.push({ id: o.id, x: o.x, y: o.y, amt: o.hp - before }); }
@@ -772,6 +796,7 @@
   G.startTurn = function (g, pid, first) {
     const p = g.players[pid];
     p._raised = false;
+    if (G.beginTurnWorld) G.beginTurnWorld(g, pid);
     if (!first) p.stars += G.income(g, pid);
     const tr = G.trait(g, pid);
     for (const u of g.units) {
@@ -782,6 +807,7 @@
       if (s.ab.has('regen')) heal += 2;
       if (tr === 'regrowth') heal += 1;
       if (tr === 'zealots' && G.terrOwner(g, t) === pid) heal += 2;
+      if (G.wonderBonus(g, pid, 'mending')) heal += 2;
       if (heal && g.cities.some(c => c.owner === pid && c.upgrades.sanctum && U.dist(c.x, c.y, u.x, u.y) <= 1)) heal += 2;
       if (u.poison > 0) { heal = 0; u.poison--; }
       u.hp = Math.min(s.maxHp, u.hp + heal);
@@ -795,9 +821,10 @@
     // frozen units: thaw flag so they can act next turn
     for (const u of g.units) if (u.owner === pid && u._wasFrozen) { u.frozen = 0; }
   };
-  G.endTurn = function (g) {
+  G.endTurn = function (g, opt) {
     if (g.over) return;
     const cur = g.current;
+    if (G.updateSeen) G.updateSeen(g, cur);
     for (const u of g.units) if (u.owner === cur) u.idle = !u.moved && !u.attacked;
     // AI auto-resolve leftover choices; humans auto-pick first if they skipped
     for (const c of g.cities) if (c.owner === cur) while (c.pending.length) G.chooseReward(g, c.id, SL.LEVEL_REWARDS[c.pending[0]][0]);
@@ -810,13 +837,19 @@
     if (wrapped || n === cur) g.turn++;
     g.current = n;
     G.checkGameOver(g);
-    if (!g.over) G.startTurn(g, n);
+    if (g.over) return;
+    const newRound = wrapped || n === cur;
+    if (newRound && G.newRound) G.newRound(g);
+    G.startTurn(g, n);
+    // the Wilds act once per round, right after the first player's turn begins.
+    // The UI defers this to animate it; everything else (AI sims, replays) runs it here.
+    if (newRound && g.flags && g.flags.wilds) { g.wildsDue = true; if (!(opt && opt.deferWilds)) G.runWilds(g); }
   };
   G.score = function (g, pid) {
     const p = g.players[pid];
     let s = 0;
     for (const k in p.techs) s += SL.TECHS[k].tier * 100;
-    for (const c of g.cities) if (c.owner === pid) s += 100 + c.level * 50 + c.park * 250 + (c.walls ? 50 : 0);
+    for (const c of g.cities) if (c.owner === pid) s += 100 + c.level * 50 + c.park * 250 + (c.walls ? 50 : 0) + (c.wonder ? SL.WONDER_SCORE + (SL.WONDERS[c.wonder].bonus === 'renown' ? 300 : 0) : 0);
     for (const t of g.map.tiles) {
       if (G.terrOwner(g, t) === pid) { s += 20; if (t.imp === 'shrine') s += 100; }
     }
@@ -826,11 +859,14 @@
   };
   G.checkGameOver = function (g) {
     const alive = g.players.filter(p => p.alive);
-    const teams = new Set(alive.map(p => p.team));
+    const bloc = alive.every(p => alive.every(q => G.allied(g, p.id, q.id)));
     const humans = g.players.filter(p => p.human);
     const mode = G.MODES[g.mode] || G.MODES.perfection;
     const finish = (winnerPid, reason) => { g.over = true; g.winner = winnerPid; g.endReason = reason; G.event(g, { type: 'gameover', winner: winnerPid }); };
-    if (teams.size <= 1) return finish(alive.length ? alive[0].id : -1, 'domination');
+    if (bloc) {
+      const lead = alive.find(p => p.human) || alive.slice().sort((a, b) => G.score(g, b.id) - G.score(g, a.id))[0];
+      return finish(lead ? lead.id : -1, alive.length > 1 && alive.some(p => p.team !== alive[0].team) ? 'alliance' : 'domination');
+    }
     if (humans.length && humans.every(p => !p.alive)) {
       const best = alive.slice().sort((a, b) => G.score(g, b.id) - G.score(g, a.id))[0];
       return finish(best.id, 'eliminated');
