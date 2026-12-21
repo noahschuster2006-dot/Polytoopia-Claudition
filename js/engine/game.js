@@ -1,0 +1,840 @@
+/* Shardlands rules engine (DOM-free). */
+(function (SL) {
+  'use strict';
+  const U = SL.U;
+  const G = SL.G = {};
+
+  G.DIFFICULTY = {
+    easy:   { name: 'Easy', bonus: 0, startStars: 0, smart: 0.3 },
+    normal: { name: 'Normal', bonus: 1, startStars: 0, smart: 0.6 },
+    hard:   { name: 'Hard', bonus: 2, startStars: 3, smart: 0.85 },
+    crazy:  { name: 'Crazy', bonus: 4, startStars: 6, smart: 1 },
+  };
+  G.MODES = {
+    perfection: { name: 'Score Rush', desc: 'Highest score after 30 turns wins.', turnLimit: 30 },
+    domination: { name: 'Conquest', desc: 'Be the last faction standing.', turnLimit: 0 },
+    glory:      { name: 'Renown', desc: 'First to 10,000 points, or eliminate everyone.', turnLimit: 0, glory: 10000 },
+    creative:   { name: 'Custom', desc: 'Your rules: choose turn limit and victory condition.', turnLimit: 0 },
+  };
+
+  // ---------- creation ----------
+  G.newGame = function (opt) {
+    const seed = opt.seed ?? (Math.random() * 1e9) >>> 0;
+    const factions = opt.players.map(p => p.faction);
+    const map = opt.map ? U.deepCopy(opt.map) : SL.genMap({ size: opt.size, type: opt.mapType, factions, seed });
+    const g = {
+      v: 1, seed, rs: seed ^ 0x9e3779b9, turn: 1, current: 0, mode: opt.mode || 'perfection',
+      turnLimit: opt.turnLimit ?? (G.MODES[opt.mode || 'perfection'].turnLimit), winRule: opt.winRule || null,
+      difficulty: opt.difficulty || 'normal', mapType: opt.mapType, size: map.w,
+      map: { w: map.w, h: map.h, tiles: map.tiles }, players: [], cities: [], units: [], nextId: 1,
+      log: [], over: false, winner: null, events: [],
+    };
+    const w = map.w, h = map.h;
+    opt.players.forEach((p, i) => {
+      const f = SL.FACTIONS[p.faction];
+      const d = G.DIFFICULTY[g.difficulty];
+      const pl = {
+        id: i, faction: p.faction, skin: p.skin || 0, human: !!p.human, name: p.name || f.name, alive: true, team: p.team ?? i,
+        stars: 5 + (p.human ? 0 : d.startStars), techs: {}, explored: new Array(w * h).fill(0), kills: 0, losses: 0,
+        stats: { trained: 0, captured: 0, built: 0 }, academy: 0,
+      };
+      pl.techs[f.tech] = true;
+      g.players.push(pl);
+    });
+    // place capitals (from map starts or editor cities)
+    const starts = map.starts || [];
+    g.players.forEach((pl, i) => {
+      let s = starts[i];
+      if (!s) return;
+      const c = G.makeCity(g, s[0], s[1], pl.id, true);
+      const f = SL.FACTIONS[pl.faction];
+      if (f.trait === 'fortress') c.walls = true;
+      const startType = f.uniqueA.replaces === 'warrior' ? f.uniqueA.id : 'warrior';
+      G.spawn(g, startType, pl.id, s[0], s[1], c.id);
+      if (f.trait === 'horde') { const free = G.freeNear(g, s[0], s[1], null); if (free) G.spawn(g, startType, pl.id, free[0], free[1], c.id); }
+      G.reveal(g, pl.id, s[0], s[1], f.trait === 'explorers' ? 3 : 2);
+    });
+    // editor-placed extra cities/units
+    if (opt.map && opt.map.extraCities) for (const ec of opt.map.extraCities) if (g.players[ec.owner]) { const c = G.makeCity(g, ec.x, ec.y, ec.owner, false); c.level = ec.level || 1; }
+    if (opt.map && opt.map.extraUnits) for (const eu of opt.map.extraUnits) if (g.players[eu.owner] && SL.UNITS[eu.type]) G.spawn(g, eu.type, eu.owner, eu.x, eu.y, null);
+    G.startTurn(g, 0, true);
+    return g;
+  };
+
+  G.rand = g => U.next(g);
+  G.T = (g, x, y) => (x < 0 || y < 0 || x >= g.map.w || y >= g.map.h) ? null : g.map.tiles[y * g.map.w + x];
+  G.unitAt = (g, x, y) => g.units.find(u => u.x === x && u.y === y) || null;
+  G.cityAt = (g, x, y) => { const t = G.T(g, x, y); return t && t.city >= 0 ? G.city(g, t.city) : null; };
+  G.city = (g, id) => g.cities.find(c => c.id === id) || null;
+  G.unit = (g, id) => g.units.find(u => u.id === id) || null;
+  G.P = (g, pid) => g.players[pid];
+  G.F = (g, pid) => SL.FACTIONS[g.players[pid].faction];
+  G.trait = (g, pid) => SL.FACTIONS[g.players[pid].faction].trait;
+  G.has = (g, pid, tech) => !!g.players[pid].techs[tech];
+  G.isLand = t => t && (t.t === 'field' || t.t === 'forest' || t.t === 'mountain');
+  G.isWater = t => t && (t.t === 'water' || t.t === 'ocean');
+  G.enemy = (g, a, b) => a !== b && g.players[a].team !== g.players[b].team;
+  G.msg = (g, text, pid) => { g.log.push({ turn: g.turn, text, pid }); if (g.log.length > 200) g.log.shift(); };
+  G.event = (g, e) => g.events.push(e);
+
+  G.makeCity = function (g, x, y, owner, capital) {
+    const t = G.T(g, x, y);
+    const c = { id: g.nextId++, x, y, owner, founder: owner, capital: !!capital, name: G.cityName(g, owner), level: 1, pop: 0, border: 1,
+      walls: false, workshop: 0, watch: false, park: 0, citadel: false, granary: 0, pending: [], upgrades: {} };
+    t.city = c.id; t.village = false; t.ruin = false; t.res = null; t.imp = null; t.t = 'field'; t.road = false;
+    g.cities.push(c);
+    G.claim(g, c);
+    if (owner >= 0) G.reveal(g, owner, x, y, 2);
+    return c;
+  };
+  G.cityName = function (g, owner) {
+    const f = owner >= 0 ? G.F(g, owner) : null;
+    const r = () => G.rand(g);
+    const syl = f ? SL.NAME_SYL[f.cat] : SL.NAME_SYL.tribe;
+    const seedS = f ? f.name.slice(0, 2) : '';
+    for (let k = 0; k < 20; k++) {
+      let n = (r() < 0.35 ? seedS : '') + U.pick(r, syl[0]) + U.pick(r, syl[1]) + (r() < 0.5 ? U.pick(r, syl[2]) : '');
+      n = n.charAt(0).toUpperCase() + n.slice(1).toLowerCase();
+      if (!g.cities.some(c => c.name === n)) return n;
+    }
+    return 'City ' + g.nextId;
+  };
+  G.claim = function (g, c) {
+    for (const [x, y] of U.area(c.x, c.y, c.border, g.map.w, g.map.h)) {
+      const t = G.T(g, x, y);
+      if (t.terr === -1 || (x === c.x && y === c.y)) t.terr = c.id;
+    }
+  };
+  G.terrOwner = (g, t) => { if (t.terr < 0) return -1; const c = G.city(g, t.terr); return c ? c.owner : -1; };
+
+  G.spawn = function (g, type, owner, x, y, home) {
+    const def = SL.UNITS[type];
+    const u = { id: g.nextId++, type, owner, x, y, hp: 0, moved: true, attacked: true, xp: 0, kills: 0, promos: [], boat: null,
+      home: home ?? null, frozen: 0, poison: 0, idle: false };
+    // a unit spawned on water (editor/thrall) gets a skiff unless it can be there
+    g.units.push(u);
+    if (G.isWater(G.T(g, x, y)) && !G.canBeInWater(g, u)) u.boat = 'skiff';
+    u.hp = G.stats(g, u).maxHp;
+    if (owner >= 0) G.reveal(g, owner, x, y, G.stats(g, u).vision);
+    return u;
+  };
+  G.freeNear = function (g, x, y, filter) {
+    for (let r = 1; r <= 2; r++) for (const [a, b] of U.area(x, y, r, g.map.w, g.map.h)) {
+      if (G.unitAt(g, a, b)) continue;
+      const t = G.T(g, a, b);
+      if (!G.isLand(t) && !(filter && filter(t))) continue;
+      return [a, b];
+    }
+    return null;
+  };
+
+  // ---------- vision ----------
+  G.reveal = function (g, pid, x, y, r) {
+    const ex = g.players[pid].explored;
+    for (const [a, b] of U.area(x, y, r, g.map.w, g.map.h)) ex[b * g.map.w + a] = 1;
+  };
+  G.explored = (g, pid, x, y) => { const p = g.players[pid]; return !!(p && p.explored[y * g.map.w + x]); };
+  G.hidden = function (g, viewer, u) {
+    if (viewer == null || viewer < 0 || u.owner === viewer || !G.enemy(g, viewer, u.owner)) return false;
+    if (!G.explored(g, viewer, u.x, u.y)) return true;
+    if (!G.stats(g, u).ab.has('stealth')) return false;
+    if (g.units.some(o => o.owner === viewer && U.dist(o.x, o.y, u.x, u.y) <= 1)) return false;
+    if (g.cities.some(c => c.owner === viewer && U.dist(c.x, c.y, u.x, u.y) <= 1)) return false;
+    return true;
+  };
+
+  // ---------- stats ----------
+  G.stats = function (g, u) {
+    const def = SL.UNITS[u.type];
+    const tr = u.owner >= 0 ? G.trait(g, u.owner) : null;
+    const s = { name: def.name, maxHp: def.hp, atk: def.atk, def: def.def, mv: def.mv, rng: def.rng, ab: new Set(def.ab), vision: 1, boat: null, def0: def };
+    if (tr === 'ironhide') s.maxHp += 2;
+    for (const p of u.promos) {
+      if (p === 'veteran') s.maxHp += 5;
+      else if (p === 'brutal') s.atk += 0.5;
+      else if (p === 'bulwark') s.def += 0.5;
+      else if (p === 'swift') s.mv += 1;
+      else if (p === 'keen') { s.vision += 1; s.ab.add('dash'); s.ab.add('pierce'); }
+      else if (p === 'medic') { s.ab.add('heal'); s.ab.add('regen'); }
+    }
+    const body = def.look && def.look.body;
+    if (tr === 'swiftriders' && def.look && def.look.mount) s.mv += 1;
+    if (tr === 'tinkerers' && (body === 'machine' || body === 'construct')) s.mv += 1;
+    if (tr === 'marksmen' && s.rng >= 2) s.atk += 0.5;
+    if (u.boat) {
+      const B = SL.BOATS[u.boat];
+      s.name = B.name; s.boat = u.boat; s.atk = B.atk; s.def = B.def; s.mv = B.mv; s.rng = B.rng; s.maxHp += B.hpBonus;
+      const keep = ['persist', 'scout', 'lifesteal', 'poison', 'freeze', 'pierce', 'regen', 'heal'];
+      s.ab = new Set([...B.ab, ...[...s.ab].filter(a => keep.includes(a))]);
+      if (u.promos.includes('brutal')) s.atk += 0.5;
+      if (u.promos.includes('bulwark')) s.def += 0.5;
+      if (tr === 'tidecaller') { s.mv += 1; s.def += 1; }
+    } else if (s.ab.has('tidal') && G.isWater(G.T(g, u.x, u.y))) { s.atk += 1; s.mv += 1; }
+    if (u.bonusMv) s.mv += u.bonusMv;
+    if (s.ab.has('scout')) s.vision += 1;
+    if (u.owner >= 0 && G.has(g, u.owner, 'cartography')) s.vision += 1;
+    if (tr === 'explorers') s.vision += 1;
+    if (tr === 'skyborn' && s.ab.has('fly')) s.vision += 1;
+    if (G.T(g, u.x, u.y) && G.T(g, u.x, u.y).t === 'mountain') s.vision += 1;
+    return s;
+  };
+  G.unitCost = function (g, pid, type) {
+    const def = SL.UNITS[type], tr = G.trait(g, pid);
+    let c = def.cost;
+    const body = def.look && def.look.body;
+    if (tr === 'zealots' && (def.ab.includes('convert') || def.baseType === 'mystic' || type === 'mystic')) c -= 3;
+    if (tr === 'skyborn' && def.ab.includes('fly')) c -= 2;
+    if (tr === 'tinkerers' && (body === 'machine' || body === 'construct')) c -= 3;
+    if (tr === 'swiftriders' && def.look && def.look.mount) c -= 1;
+    return Math.max(1, c);
+  };
+  G.canBeInWater = function (g, u, t) {
+    const s = G.stats(g, u);
+    if (s.ab.has('fly') || u.boat) return true;
+    if (t && t.t === 'ocean') return false;
+    return s.ab.has('swim') || G.trait(g, u.owner) === 'amphibious';
+  };
+  G.canClimb = (g, pid) => G.has(g, pid, 'climbing') || G.trait(g, pid) === 'mountaineer';
+
+  // ---------- movement ----------
+  G.canMove = u => !u.frozen && !u.moved && (!u.attacked || u._escape);
+  G.moveTargets = function (g, u) {
+    const out = new Map();
+    if (u.frozen) return out;
+    if (u.moved && !u.bonusMv) return out;
+    if (u.attacked && !G.stats(g, u).ab.has('escape') && !u.bonusMv) return out;
+    const s = G.stats(g, u), tr = G.trait(g, u.owner);
+    const fly = s.ab.has('fly'), sneak = s.ab.has('sneak') || fly, creep = s.ab.has('creep');
+    const w = g.map.w, h = g.map.h;
+    const enemyNear = new Uint8Array(w * h);
+    for (const o of g.units) if (G.enemy(g, o.owner, u.owner) && !G.hidden(g, u.owner, o)) for (const [a, b] of U.area(o.x, o.y, 1, w, h)) enemyNear[b * w + a] = 1;
+    const best = new Float32Array(w * h).fill(-1);
+    const start = u.y * w + u.x;
+    best[start] = s.mv;
+    const q = [[u.x, u.y, s.mv, null]];
+    const prev = {};
+    while (q.length) {
+      q.sort((a, b) => b[2] - a[2]);
+      const [x, y, rem] = q.shift();
+      if (rem < best[y * w + x] - 1e-9) continue;
+      const from = G.T(g, x, y);
+      for (const [nx, ny] of U.neighbors(x, y, w, h)) {
+        const i = ny * w + nx, t = G.T(g, nx, ny);
+        if (!G.explored(g, u.owner, nx, ny) && !fly) { /* unexplored: allow but stop */ }
+        const occ = G.unitAt(g, nx, ny);
+        if (occ) continue;
+        let c = 1, stop = false;
+        const cityHere = t.city >= 0 ? G.city(g, t.city) : null;
+        if (fly) { c = 1; }
+        else if (u.boat) {
+          if (G.isLand(t)) { stop = true; if (cityHere && G.enemy(g, cityHere.owner, u.owner)) {/* can land on enemy city */} }
+          else if (t.t === 'ocean' && !G.has(g, u.owner, 'sailing')) continue;
+        } else {
+          if (G.isWater(t)) {
+            const ownPort = t.imp === 'port' && G.terrOwner(g, t) === u.owner;
+            if (ownPort && G.has(g, u.owner, 'fishing')) stop = true; // embark
+            else if (G.canBeInWater(g, u, t)) { c = 1; }
+            else continue;
+          } else if (t.t === 'mountain') {
+            if (!G.canClimb(g, u.owner)) continue;
+            if (!(creep || tr === 'mountaineer')) stop = true;
+          } else if (t.t === 'forest') {
+            if (!(creep || tr === 'forestwalk' || (t.road))) stop = true;
+          }
+          if ((from.road || from.city >= 0) && (t.road || t.city >= 0) && G.isLand(t) && G.has(g, u.owner, 'roads')) { c = 0.5; stop = false; }
+        }
+        if (!G.explored(g, u.owner, nx, ny)) stop = true;
+        if (rem < c - 1e-9) continue;
+        let nrem = rem - c;
+        if (stop) nrem = 0;
+        if (!sneak && enemyNear[i]) nrem = 0;
+        if (nrem > best[i] + 1e-9) {
+          best[i] = nrem; prev[i] = y * w + x;
+          q.push([nx, ny, nrem]);
+          out.set(i, { x: nx, y: ny });
+        }
+      }
+    }
+    for (const [i, v] of out) { const path = []; let k = i; while (k !== start && k !== undefined) { path.unshift([k % w, Math.floor(k / w)]); k = prev[k]; } v.path = path; }
+    return out;
+  };
+
+  G.move = function (g, u, x, y) {
+    const tg = G.moveTargets(g, u).get(y * g.map.w + x);
+    if (!tg) return null;
+    const wasAttacked = u.attacked;
+    const path = [[u.x, u.y], ...tg.path];
+    for (const [px, py] of tg.path) {
+      u.x = px; u.y = py;
+      G.reveal(g, u.owner, px, py, G.stats(g, u).vision);
+    }
+    if (u.moved || (u.attacked && !G.stats(g, u).ab.has('escape'))) u.bonusMv = 0;
+    u.moved = true;
+    if (wasAttacked) u.attacked = true;
+    // embark / disembark
+    const t = G.T(g, x, y);
+    if (G.isWater(t) && !u.boat && !G.canBeInWater(g, u, t)) u.boat = 'skiff';
+    else if (G.isWater(t) && !u.boat && t.imp === 'port' && G.terrOwner(g, t) === u.owner && !G.stats(g, u).ab.has('fly') && !G.stats(g, u).ab.has('swim') && G.trait(g, u.owner) !== 'amphibious') u.boat = 'skiff';
+    else if (G.isLand(t) && u.boat) { u.boat = null; u.attacked = true; }
+    const s = G.stats(g, u);
+    u.hp = Math.min(u.hp, s.maxHp);
+    G.reveal(g, u.owner, x, y, s.vision);
+    const res = { path, trample: [] };
+    if (s.ab.has('trample')) {
+      for (const o of g.units.slice()) if (G.enemy(g, o.owner, u.owner) && U.dist(o.x, o.y, u.x, u.y) === 1) {
+        o.hp -= 2; res.trample.push({ id: o.id, dmg: 2, x: o.x, y: o.y });
+        if (o.hp <= 0) G.kill(g, o, u);
+      }
+    }
+    return res;
+  };
+
+  // ---------- combat ----------
+  G.canAttack = function (g, u) {
+    if (u.frozen || u.attacked) return false;
+    const s = G.stats(g, u);
+    if (s.atk <= 0 && !s.ab.has('convert')) return false;
+    if (u.moved && !s.ab.has('dash')) return false;
+    return true;
+  };
+  G.attackTargets = function (g, u) {
+    if (!G.canAttack(g, u)) return [];
+    const s = G.stats(g, u);
+    return g.units.filter(o => G.enemy(g, o.owner, u.owner) && U.dist(o.x, o.y, u.x, u.y) <= s.rng && !G.hidden(g, u.owner, o));
+  };
+  const adjAlly = (g, u, pred) => g.units.some(o => o !== u && o.owner === u.owner && U.dist(o.x, o.y, u.x, u.y) === 1 && (!pred || pred(o)));
+  G.defBonus = function (g, d, ds) {
+    const t = G.T(g, d.x, d.y), tr = G.trait(g, d.owner);
+    let b = 1;
+    const c = t.city >= 0 ? G.city(g, t.city) : null;
+    if (c && c.owner === d.owner) {
+      if (c.walls && ds.ab.has('fortify')) b = Math.max(b, tr === 'fortress' ? 3.5 : 3);
+      else if (ds.ab.has('fortify')) b = Math.max(b, 1.5);
+    }
+    if (t.t === 'forest' && (G.has(g, d.owner, 'archery') || tr === 'forestwalk')) b = Math.max(b, 1.5);
+    if (t.t === 'mountain' && G.canClimb(g, d.owner)) b = Math.max(b, 1.5);
+    if (G.isWater(t) && G.has(g, d.owner, 'aquaculture')) b = Math.max(b, 1.5);
+    return b;
+  };
+  G.forces = function (g, a, d) {
+    const as = G.stats(g, a), ds = G.stats(g, d);
+    let atk = as.atk;
+    const atr = G.trait(g, a.owner), dtr = G.trait(g, d.owner);
+    if (adjAlly(g, a, o => G.stats(g, o).ab.has('rally'))) atk += 0.5;
+    if ((as.ab.has('berserk') && a.hp < as.maxHp / 2) || (atr === 'berserkers' && a.hp < as.maxHp * 0.6)) atk *= 1.5;
+    if (as.ab.has('charge') && a.moved) atk += 1;
+    const at = G.T(g, a.x, a.y);
+    if (atr === 'ambush' && (at.t === 'forest' || at.t === 'mountain')) atk += 1;
+    if (atr === 'phalanx' && adjAlly(g, a)) atk += 0.25;
+    let def = ds.def;
+    if (adjAlly(g, d, o => G.stats(g, o).ab.has('guard'))) def += 0.5;
+    if (dtr === 'phalanx' && adjAlly(g, d)) def += 0.5;
+    if (d.poison > 0) def *= 0.7;
+    const bonus = as.ab.has('pierce') ? 1 : G.defBonus(g, d, ds);
+    const af = atk * a.hp / as.maxHp, df = def * bonus * d.hp / ds.maxHp;
+    const tot = af + df || 1;
+    let dmg = Math.round(af / tot * atk * 4.5);
+    const dt = G.T(g, d.x, d.y);
+    if (as.ab.has('siege') && dt.city >= 0) dmg *= 2;
+    const canRet = !ds.ab.has('stiff') && !(as.ab.has('pounce') && a.moved) && U.dist(a.x, a.y, d.x, d.y) <= ds.rng && !d.frozen && ds.def > 0;
+    const ret = canRet ? Math.round(df / tot * def * 4.5) : 0;
+    return { dmg, ret, as, ds };
+  };
+  G.preview = function (g, a, d) {
+    const as = G.stats(g, a);
+    if (as.ab.has('convert')) return { convert: true, dmg: 0, ret: 0 };
+    const f = G.forces(g, a, d);
+    return { dmg: f.dmg, ret: d.hp - f.dmg > 0 ? f.ret : 0, kills: f.dmg >= d.hp, dies: d.hp - f.dmg > 0 && f.ret >= a.hp };
+  };
+  G.attack = function (g, a, d) {
+    if (!G.attackTargets(g, a).includes(d)) return null;
+    const as = G.stats(g, a);
+    const res = { attacker: a.id, target: d.id, ax: a.x, ay: a.y, dx: d.x, dy: d.y, dmg: 0, ret: 0, splash: [], killed: false, died: false,
+      aSnap: { type: a.type, owner: a.owner, boat: a.boat, x: a.x, y: a.y }, dSnap: { type: d.type, owner: d.owner, boat: d.boat, x: d.x, y: d.y } };
+    a.attacked = true;
+    if (as.ab.has('convert')) {
+      res.converted = true;
+      d.owner = a.owner; d.home = null; d.moved = d.attacked = true;
+      if (G.trait(g, a.owner) === 'zealots') d.hp = G.stats(g, d).maxHp;
+      G.msg(g, `${as.name} converted an enemy ${G.stats(g, d).name}!`, a.owner);
+      return res;
+    }
+    const f = G.forces(g, a, d);
+    res.dmg = f.dmg;
+    d.hp -= f.dmg;
+    if (as.ab.has('poison')) d.poison = 2;
+    if (as.ab.has('freeze')) d.frozen = 1;
+    const ltr = G.trait(g, a.owner);
+    const steal = (as.ab.has('lifesteal') ? 0.5 : 0) + (ltr === 'vampiric' ? 0.34 : 0);
+    if (steal) a.hp = Math.min(as.maxHp, a.hp + Math.round(f.dmg * steal));
+    if (as.ab.has('splash')) {
+      for (const o of g.units.slice()) if (o !== d && G.enemy(g, o.owner, a.owner) && U.dist(o.x, o.y, d.x, d.y) === 1) {
+        const sd = Math.max(1, Math.round(f.dmg / 2)); o.hp -= sd; res.splash.push({ id: o.id, x: o.x, y: o.y, dmg: sd });
+        if (o.hp <= 0) G.kill(g, o, a);
+      }
+    }
+    if (d.hp <= 0) {
+      res.killed = true;
+      const dx = d.x, dy = d.y;
+      G.kill(g, d, a);
+      // melee advance
+      const t = G.T(g, dx, dy);
+      if (as.rng === 1 && !G.unitAt(g, dx, dy) && !as.ab.has('stiff')) {
+        const ok = (a.boat ? G.isWater(t) : (G.isLand(t) || G.canBeInWater(g, a, t)));
+        if (ok && (t.t !== 'mountain' || G.canClimb(g, a.owner))) { a.x = dx; a.y = dy; G.reveal(g, a.owner, dx, dy, G.stats(g, a).vision); res.advanced = true; }
+      }
+      if (as.ab.has('persist')) a.attacked = false;
+    } else if (f.ret > 0) {
+      res.ret = f.ret;
+      a.hp -= f.ret;
+      const ds = f.ds;
+      if (ds.ab.has('poison')) a.poison = 2;
+      if (a.hp <= 0) { res.died = true; G.kill(g, a, d); }
+    }
+    return res;
+  };
+  G.kill = function (g, victim, killer) {
+    const i = g.units.indexOf(victim);
+    if (i < 0) return;
+    g.units.splice(i, 1);
+    g.players[victim.owner].losses++;
+    G.event(g, { type: 'death', x: victim.x, y: victim.y, owner: victim.owner, utype: victim.type });
+    if (!killer || !g.units.includes(killer)) return;
+    const kp = g.players[killer.owner];
+    kp.kills++;
+    killer.kills++; killer.xp++;
+    const ks = G.stats(g, killer), tr = G.trait(g, killer.owner);
+    if (ks.ab.has('zealous')) killer.hp = Math.min(ks.maxHp, killer.hp + 4);
+    if (tr === 'bloodlust') { killer.hp = Math.min(ks.maxHp, killer.hp + 5); killer.bonusMv = 1; }
+    if (tr === 'berserkers') killer.hp = Math.min(ks.maxHp, killer.hp + 2);
+    if (tr === 'plunder') kp.stars += 2;
+    if (tr === 'raise' && !kp._raised && !G.unitAt(g, victim.x, victim.y) && G.isLand(G.T(g, victim.x, victim.y))) {
+      kp._raised = true;
+      G.spawn(g, 'thrall', killer.owner, victim.x, victim.y, null);
+    }
+  };
+  G.canPromote = u => u.promos.length < 3 && u.xp >= SL.PROMO_XP[u.promos.length];
+  G.promoOptions = u => Object.keys(SL.PROMOTIONS).filter(p => !u.promos.includes(p));
+  G.promote = function (g, u, p) {
+    if (!G.canPromote(u) || u.promos.includes(p)) return false;
+    u.promos.push(p);
+    if (p === 'veteran') u.hp = G.stats(g, u).maxHp;
+    return true;
+  };
+
+  // ---------- cities ----------
+  G.cityNeed = (g, c) => c.level + 1 - (c.level >= 2 && c.owner >= 0 && G.trait(g, c.owner) === 'fertile' ? 1 : 0);
+  G.addPop = function (g, c, n) {
+    if (!c) return;
+    c.pop += n;
+    while (c.pop >= G.cityNeed(g, c)) {
+      c.pop -= G.cityNeed(g, c);
+      c.level++;
+      c.pending.push(Math.min(5, c.level));
+      if (c.granary) { c.granary = 0; c.pop += 1; }
+      G.event(g, { type: 'levelup', city: c.id, owner: c.owner });
+    }
+    while (c.pop < 0 && c.level > 1) { c.level--; c.pop += G.cityNeed(g, c); }
+    if (c.pop < 0) c.pop = 0;
+  };
+  G.unitCap = (g, c) => c.level + 1 + (G.trait(g, c.owner) === 'horde' ? 1 : 0);
+  G.supported = (g, c) => g.units.filter(u => u.home === c.id && u.owner === c.owner).length;
+  G.cityIncome = function (g, c) {
+    let s = c.level + c.workshop * (G.trait(g, c.owner) === 'tinkerers' ? 2 : 1) + (c.watch ? 1 : 0) + c.park + (c.citadel ? 2 : 0);
+    const cap = c.capital && c.owner === c.founder;
+    if (cap) s += 1;
+    const tr = G.trait(g, c.owner);
+    if (cap && tr === 'traders') s += 1;
+    let gems = 0;
+    for (const t of g.map.tiles) {
+      if (t.terr !== c.id || !t.imp) continue;
+      if (t.imp === 'mine' && tr === 'gemrich' && gems < 1) { s += 1; gems++; }
+      if (t.imp === 'shrine' && tr === 'sanctified') s += 1;
+    }
+    for (let i = 0; i < g.map.tiles.length; i++) {
+      const t = g.map.tiles[i];
+      if (t.terr !== c.id || (t.imp !== 'market' && t.imp !== 'customs')) continue;
+      const x = i % g.map.w, y = Math.floor(i / g.map.w);
+      let n = 0;
+      for (const [a, b] of U.neighbors(x, y, g.map.w, g.map.h)) {
+        const o = G.T(g, a, b);
+        if (t.imp === 'market' && o.imp && o.imp !== 'market' && o.imp !== 'customs' && o.imp !== 'shrine') n++;
+        if (t.imp === 'customs' && o.imp === 'port') n++;
+      }
+      s += Math.min(t.imp === 'market' ? 4 : 3, n);
+    }
+    return s;
+  };
+  G.income = function (g, pid) {
+    let s = 0;
+    for (const c of g.cities) if (c.owner === pid) s += G.cityIncome(g, c);
+    const p = g.players[pid];
+    if (!p.human) s += G.DIFFICULTY[g.difficulty].bonus;
+    return s;
+  };
+  G.trainable = function (g, c) {
+    const pid = c.owner;
+    return SL.rosterFor(G.P(g, pid).faction).filter(t => { const d = SL.UNITS[t]; return !d.tech || G.has(g, pid, d.tech); })
+      .map(t => ({ type: t, cost: G.unitCost(g, pid, t) }));
+  };
+  G.canTrainAt = (g, c) => !G.unitAt(g, c.x, c.y) && G.supported(g, c) < G.unitCap(g, c);
+  G.train = function (g, cid, type) {
+    const c = G.city(g, cid), p = g.players[c.owner];
+    const opt = G.trainable(g, c).find(o => o.type === type);
+    if (!opt || p.stars < opt.cost || !G.canTrainAt(g, c)) return null;
+    p.stars -= opt.cost;
+    const u = G.spawn(g, type, c.owner, c.x, c.y, c.id);
+    if (c.upgrades.barracks) u.xp = 2;
+    p.stats.trained++;
+    return u;
+  };
+  G.chooseReward = function (g, cid, key) {
+    const c = G.city(g, cid);
+    if (!c || !c.pending.length) return false;
+    const lvl = c.pending[0];
+    if (!SL.LEVEL_REWARDS[lvl].includes(key)) return false;
+    c.pending.shift();
+    const p = g.players[c.owner];
+    switch (key) {
+      case 'workshop': c.workshop++; break;
+      case 'explorer': {
+        for (let k = 0; k < 4; k++) {
+          const ang = G.rand(g) * Math.PI * 2, d = 3 + G.rand(g) * 4;
+          G.reveal(g, c.owner, Math.round(c.x + Math.cos(ang) * d), Math.round(c.y + Math.sin(ang) * d), 2);
+        }
+        G.reveal(g, c.owner, c.x, c.y, 3);
+        break;
+      }
+      case 'granary': c.granary = 1; G.addPop(g, c, 1); break;
+      case 'walls': c.walls = true; break;
+      case 'treasury': p.stars += 5; break;
+      case 'watchtower': c.watch = true; G.reveal(g, c.owner, c.x, c.y, 3); break;
+      case 'growth': G.addPop(g, c, 3); break;
+      case 'borders': c.border = 2; G.claim(g, c); break;
+      case 'academy': p.academy++; break;
+      case 'park': c.park++; break;
+      case 'citadel': c.citadel = true; c.walls = true; break;
+      case 'super': {
+        const f = G.F(g, c.owner);
+        let pos = G.unitAt(g, c.x, c.y) ? G.freeNear(g, c.x, c.y) : [c.x, c.y];
+        if (pos) G.spawn(g, f.superUnit.id, c.owner, pos[0], pos[1], null);
+        break;
+      }
+    }
+    return true;
+  };
+  G.cityUpgrades = function (g, c) {
+    const out = [];
+    for (const k in SL.CITY_UPGRADES) {
+      const d = SL.CITY_UPGRADES[k];
+      if (c.upgrades[k] || (k === 'bastion' && c.walls)) continue;
+      let cost = d.cost;
+      if (k === 'bastion' && G.trait(g, c.owner) === 'fortress') cost -= 5;
+      out.push({ id: k, name: d.name, desc: d.desc, cost, ok: G.has(g, c.owner, d.tech) && g.players[c.owner].stars >= cost, tech: d.tech });
+    }
+    return out;
+  };
+  G.buyUpgrade = function (g, cid, k) {
+    const c = G.city(g, cid);
+    const o = G.cityUpgrades(g, c).find(x => x.id === k);
+    if (!o || !o.ok) return false;
+    g.players[c.owner].stars -= o.cost;
+    c.upgrades[k] = true;
+    if (k === 'bastion') c.walls = true;
+    return true;
+  };
+
+  // ---------- capture ----------
+  G.canCapture = function (g, u) {
+    if (u.moved || u.attacked || u.frozen || u.boat) return false;
+    const t = G.T(g, u.x, u.y);
+    if (t.village) return true;
+    if (t.city >= 0) { const c = G.city(g, t.city); return c.owner !== u.owner && (c.owner < 0 || G.enemy(g, c.owner, u.owner)); }
+    return false;
+  };
+  G.capture = function (g, u) {
+    if (!G.canCapture(g, u)) return null;
+    const t = G.T(g, u.x, u.y), p = g.players[u.owner];
+    u.moved = u.attacked = true;
+    let c;
+    if (t.village) {
+      c = G.makeCity(g, u.x, u.y, u.owner, false);
+      if (G.trait(g, u.owner) === 'explorers') p.stars += 5;
+      G.msg(g, `${p.name} founded ${c.name}.`, u.owner);
+    } else {
+      c = G.city(g, t.city);
+      const prev = c.owner;
+      c.owner = u.owner; c.pending = [];
+      for (const o of g.units) if (o.home === c.id && o.owner === prev) o.home = null;
+      if (G.trait(g, u.owner) === 'plunder') p.stars += 5;
+      G.msg(g, `${p.name} captured ${c.name}!`, u.owner);
+      G.event(g, { type: 'capture', city: c.id, owner: u.owner, prev });
+      p.stats.captured++;
+      if (prev >= 0) G.checkElimination(g, prev);
+    }
+    u.home = u.home ?? c.id;
+    return c;
+  };
+  G.checkElimination = function (g, pid) {
+    const p = g.players[pid];
+    if (!p.alive) return;
+    if (!g.cities.some(c => c.owner === pid)) {
+      p.alive = false;
+      g.units = g.units.filter(u => u.owner !== pid);
+      G.msg(g, `${p.name} has been destroyed!`, pid);
+      G.event(g, { type: 'eliminated', pid });
+    }
+  };
+
+  // ---------- research ----------
+  G.techCost = function (g, pid, tech) {
+    const cities = g.cities.filter(c => c.owner === pid).length;
+    return Math.max(1, SL.techCost(SL.TECHS[tech].tier, cities, G.trait(g, pid)) - g.players[pid].academy);
+  };
+  G.canResearch = function (g, pid, tech) {
+    const T = SL.TECHS[tech], p = g.players[pid];
+    if (p.techs[tech]) return false;
+    if (T.req && !p.techs[T.req]) return false;
+    return true;
+  };
+  G.research = function (g, pid, tech) {
+    if (!G.canResearch(g, pid, tech)) return false;
+    const cost = G.techCost(g, pid, tech), p = g.players[pid];
+    if (p.stars < cost) return false;
+    p.stars -= cost; p.techs[tech] = true;
+    return true;
+  };
+
+  // ---------- tile actions ----------
+  const bcost = (g, pid, k) => {
+    const d = SL.BUILDINGS[k], tr = G.trait(g, pid);
+    let c = d.cost;
+    if (tr === 'industrious' && k !== 'shrine' && k !== 'market' && k !== 'customs') c -= 1;
+    if (tr === 'traders' && (k === 'market' || k === 'customs')) c -= 3;
+    if (tr === 'tidecaller' && k === 'port') c -= 3;
+    if (tr === 'sanctified' && k === 'shrine') c -= 2;
+    return Math.max(1, c);
+  };
+  G.tileActions = function (g, pid, x, y) {
+    const t = G.T(g, x, y), p = g.players[pid];
+    const out = [];
+    if (!t || !G.explored(g, pid, x, y)) return out;
+    const own = G.terrOwner(g, t) === pid && t.city < 0;
+    const occEnemy = (() => { const o = G.unitAt(g, x, y); return o && G.enemy(g, o.owner, pid); })();
+    const add = (id, name, cost, tech, extra) => out.push(Object.assign({ id, name, cost, tech, ok: (!tech || G.has(g, pid, tech)) && p.stars >= cost && !occEnemy }, extra));
+    const tr = G.trait(g, pid);
+    if (own) {
+      if (t.res && SL.HARVEST[t.res]) {
+        const h = SL.HARVEST[t.res];
+        add('harvest', h.name, Math.max(1, h.cost - (tr === 'harvest' ? 1 : 0)), h.tech);
+      }
+      if (!t.imp) {
+        if (t.res === 'crop') add('farm', 'Build Farm', bcost(g, pid, 'farm'), 'farming');
+        if (t.res === 'ore' && t.t === 'mountain') add('mine', 'Build Mine', bcost(g, pid, 'mine'), 'mining');
+        if (t.t === 'forest' && !t.res) add('hut', 'Build Lumber Hut', bcost(g, pid, 'hut'), 'forestry');
+        if (t.t === 'water' && !t.res) add('port', 'Build Port', bcost(g, pid, 'port'), 'fishing');
+        if (t.t === 'field' && !t.res && !t.village) {
+          for (const k of ['mill', 'sawmill', 'forge', 'market', 'customs']) {
+            const d = SL.BUILDINGS[k];
+            if (d.near && !U.neighbors(x, y, g.map.w, g.map.h).some(([a, b]) => G.T(g, a, b).imp === d.near)) continue;
+            add(k, 'Build ' + d.name, bcost(g, pid, k), d.tech);
+          }
+        }
+        const shrines = g.map.tiles.filter(o => o.terr === t.terr && o.imp === 'shrine').length;
+        if (!t.res && t.t !== 'ocean' && !t.village && shrines < 1) add('shrine', 'Build Shrine', bcost(g, pid, 'shrine'), G.isWater(t) ? 'aquaculture' : 'rites');
+        if (t.t === 'forest' && !t.res) add('clear', 'Clear Forest (+2★)', 0, 'forestry');
+        if (t.t === 'field' && !t.res) add('grow', 'Grow Forest', 5, 'carpentry');
+      }
+    }
+    if (G.isLand(t) && !t.road && t.city < 0 && (own || G.terrOwner(g, t) === -1)) add('road', 'Build Road', 3, 'roads');
+    if (t.res === 'leviathan' && !own) {
+      const u = G.unitAt(g, x, y);
+      if (u && u.owner === pid) add('harvest', SL.HARVEST.leviathan.name, SL.HARVEST.leviathan.cost, 'aquaculture');
+    }
+    return out;
+  };
+  G.doTileAction = function (g, pid, x, y, id) {
+    const a = G.tileActions(g, pid, x, y).find(o => o.id === id);
+    if (!a || !a.ok) return false;
+    const t = G.T(g, x, y), p = g.players[pid];
+    const city = t.terr >= 0 ? G.city(g, t.terr) : null;
+    p.stars -= a.cost;
+    const w = g.map.w, h = g.map.h;
+    if (id === 'harvest') {
+      const hv = SL.HARVEST[t.res];
+      if (hv.stars) p.stars += hv.stars;
+      if (hv.pop && city && city.owner === pid) G.addPop(g, city, hv.pop);
+      t.res = null;
+    } else if (id === 'clear') { t.t = 'field'; p.stars += 2; }
+    else if (id === 'grow') { t.t = 'forest'; }
+    else if (id === 'road') { t.road = true; }
+    else {
+      const d = SL.BUILDINGS[id];
+      t.imp = id;
+      if (id === 'farm' || id === 'mine') t.res = null;
+      let pop = d.pop || 0;
+      if (G.trait(g, pid) === 'harvest' && id === 'farm') pop += 1;
+      if (G.trait(g, pid) === 'industrious' && id === 'forge') pop += 1;
+      if (d.near) pop = U.neighbors(x, y, w, h).filter(([a, b]) => G.T(g, a, b).imp === d.near).length * d.per;
+      if (city) G.addPop(g, city, pop);
+      // existing adjacency boosters gain from new producers
+      for (const [a, b] of U.neighbors(x, y, w, h)) {
+        const o = G.T(g, a, b);
+        if (!o.imp) continue;
+        const od = SL.BUILDINGS[o.imp];
+        if (od.near === id && o.terr >= 0) G.addPop(g, G.city(g, o.terr), od.per);
+      }
+      p.stats.built++;
+    }
+    return true;
+  };
+
+  // ---------- unit actions ----------
+  G.unitActions = function (g, u) {
+    const out = [], s = G.stats(g, u), p = g.players[u.owner], t = G.T(g, u.x, u.y);
+    const fresh = !u.moved && !u.attacked && !u.frozen;
+    if (G.canCapture(g, u)) out.push({ id: 'capture', name: t.village ? 'Capture Village' : 'Capture City', cost: 0, ok: true });
+    if (t.ruin && !u.attacked && !u.frozen) out.push({ id: 'ruin', name: 'Examine Ruins', cost: 0, ok: true });
+    if (s.ab.has('heal') && fresh) out.push({ id: 'heal', name: 'Heal Others', cost: 0, ok: true });
+    if (s.ab.has('explode') && !u.attacked && !u.frozen) out.push({ id: 'explode', name: 'Explode', cost: 0, ok: true });
+    if (G.trait(g, u.owner) === 'nomads' && fresh && !u.boat && G.canFound(g, u)) out.push({ id: 'found', name: 'Found Settlement', cost: 5, ok: p.stars >= 5 });
+    if (G.has(g, u.owner, 'tactics') && fresh && u.promos.length < 3) out.push({ id: 'drill', name: 'Drill (+1 XP)', cost: 4, ok: p.stars >= 4 });
+    if (u.boat && t.imp === 'port' && G.terrOwner(g, t) === u.owner) {
+      const yard = U.neighbors(u.x, u.y, g.map.w, g.map.h).some(([a, b]) => { const c = G.cityAt(g, a, b); return c && c.owner === u.owner && c.upgrades.shipyard; });
+      for (const k of ['corsair', 'ironclad', 'mortar']) {
+        if (u.boat === k) continue;
+        const B = SL.BOATS[k];
+        const cost = Math.max(1, B.cost - (yard ? 2 : 0));
+        out.push({ id: 'boat:' + k, name: 'Upgrade: ' + B.name, cost, ok: G.has(g, u.owner, B.tech) && p.stars >= cost, tech: B.tech });
+      }
+    }
+    if (G.canPromote(u)) out.push({ id: 'promote', name: 'Promote!', cost: 0, ok: true });
+    if (!SL.UNITS[u.type].super) out.push({ id: 'disband', name: 'Disband', cost: 0, ok: true });
+    return out;
+  };
+  G.canFound = function (g, u) {
+    const t = G.T(g, u.x, u.y);
+    if (!G.isLand(t) || t.t === 'mountain' || t.city >= 0 || t.village) return false;
+    if (t.terr >= 0 && G.terrOwner(g, t) !== u.owner) return false;
+    return !g.cities.some(c => U.dist(c.x, c.y, u.x, u.y) < 2) && !g.map.tiles.some((o, i) => o.village && U.dist(i % g.map.w, Math.floor(i / g.map.w), u.x, u.y) < 2);
+  };
+  G.doUnitAction = function (g, u, id, arg) {
+    const a = G.unitActions(g, u).find(o => o.id === id);
+    if (!a || !a.ok) return null;
+    const p = g.players[u.owner], t = G.T(g, u.x, u.y);
+    p.stars -= a.cost;
+    const res = { id };
+    if (id === 'capture') res.city = G.capture(g, u);
+    else if (id === 'ruin') { t.ruin = false; u.moved = u.attacked = true; res.reward = G.ruinReward(g, u); }
+    else if (id === 'heal') {
+      u.moved = u.attacked = true; res.healed = [];
+      for (const o of g.units) if (o.owner === u.owner && U.dist(o.x, o.y, u.x, u.y) === 1) { const m = G.stats(g, o).maxHp; const before = o.hp; o.hp = Math.min(m, o.hp + 4); res.healed.push({ id: o.id, x: o.x, y: o.y, amt: o.hp - before }); }
+    } else if (id === 'explode') {
+      res.hits = [];
+      for (const o of g.units.slice()) if (G.enemy(g, o.owner, u.owner) && U.dist(o.x, o.y, u.x, u.y) === 1) { o.hp -= 4; res.hits.push({ x: o.x, y: o.y, dmg: 4 }); if (o.hp <= 0) G.kill(g, o, u); }
+      G.kill(g, u, null);
+    } else if (id === 'found') {
+      const c = G.makeCity(g, u.x, u.y, u.owner, false); u.moved = u.attacked = true; res.city = c; c.workshop = 1; G.addPop(g, c, 1);
+      G.msg(g, `${p.name} founded ${c.name}.`, u.owner);
+    } else if (id === 'drill') { u.xp++; u.moved = u.attacked = true; }
+    else if (id.startsWith('boat:')) { u.boat = id.slice(5); u.hp = Math.min(u.hp + SL.BOATS[u.boat].hpBonus, G.stats(g, u).maxHp); }
+    else if (id === 'promote') { if (!G.promote(g, u, arg)) { p.stars += a.cost; return null; } }
+    else if (id === 'disband') { const c = SL.UNITS[u.type].cost; p.stars += Math.floor(c / 2); G.kill(g, u, null); }
+    return res;
+  };
+  G.ruinReward = function (g, u) {
+    const p = g.players[u.owner];
+    const opts = ['stars', 'tech', 'unit', 'explore', 'pop'];
+    const k = opts[Math.floor(G.rand(g) * opts.length)];
+    if (k === 'stars') { p.stars += 10; return 'Found a treasure chest: +10 stars!'; }
+    if (k === 'tech') {
+      const avail = Object.keys(SL.TECHS).filter(t => G.canResearch(g, u.owner, t)).sort((a, b) => SL.TECHS[a].tier - SL.TECHS[b].tier);
+      if (avail.length) { p.techs[avail[0]] = true; return 'Ancient scrolls teach ' + SL.TECHS[avail[0]].name + '!'; }
+      p.stars += 10; return 'Found a treasure chest: +10 stars!';
+    }
+    if (k === 'unit') {
+      const pos = G.freeNear(g, u.x, u.y);
+      if (pos) { const f = G.F(g, u.owner); const ty = f.uniqueA.replaces === 'swordsman' ? f.uniqueA.id : 'swordsman'; const n = G.spawn(g, ty, u.owner, pos[0], pos[1], null); return 'A lost ' + SL.UNITS[n.type].name + ' joins you!'; }
+      p.stars += 10; return 'Found a treasure chest: +10 stars!';
+    }
+    if (k === 'explore') { G.reveal(g, u.owner, u.x, u.y, 4); return 'From the tower top you see far and wide.'; }
+    const cap = g.cities.find(c => c.owner === u.owner && c.capital) || g.cities.find(c => c.owner === u.owner);
+    if (cap) { G.addPop(g, cap, 3); return 'Refugees settle in ' + cap.name + ' (+3 population).'; }
+    p.stars += 10; return 'Found a treasure chest: +10 stars!';
+  };
+
+  // ---------- turn flow ----------
+  G.startTurn = function (g, pid, first) {
+    const p = g.players[pid];
+    p._raised = false;
+    if (!first) p.stars += G.income(g, pid);
+    const tr = G.trait(g, pid);
+    for (const u of g.units) {
+      if (u.owner !== pid) continue;
+      const s = G.stats(g, u), t = G.T(g, u.x, u.y);
+      let heal = 0;
+      if (u.idle) { heal += 2; if (G.terrOwner(g, t) === pid) heal += 2; }
+      if (s.ab.has('regen')) heal += 2;
+      if (tr === 'regrowth') heal += 1;
+      if (tr === 'zealots' && G.terrOwner(g, t) === pid) heal += 2;
+      if (heal && g.cities.some(c => c.owner === pid && c.upgrades.sanctum && U.dist(c.x, c.y, u.x, u.y) <= 1)) heal += 2;
+      if (u.poison > 0) { heal = 0; u.poison--; }
+      u.hp = Math.min(s.maxHp, u.hp + heal);
+      u.bonusMv = 0;
+      if (u.frozen > 0) { u.frozen--; u.moved = u.attacked = true; u._wasFrozen = true; }
+      else { u.moved = false; u.attacked = false; u._wasFrozen = false; }
+    }
+    if (tr === 'blight') {
+      for (const u of g.units) if (G.enemy(g, u.owner, pid) && G.terrOwner(g, G.T(g, u.x, u.y)) === pid && u.hp > 1) u.hp -= 1;
+    }
+    // frozen units: thaw flag so they can act next turn
+    for (const u of g.units) if (u.owner === pid && u._wasFrozen) { u.frozen = 0; }
+  };
+  G.endTurn = function (g) {
+    if (g.over) return;
+    const cur = g.current;
+    for (const u of g.units) if (u.owner === cur) u.idle = !u.moved && !u.attacked;
+    // AI auto-resolve leftover choices; humans auto-pick first if they skipped
+    for (const c of g.cities) if (c.owner === cur) while (c.pending.length) G.chooseReward(g, c.id, SL.LEVEL_REWARDS[c.pending[0]][0]);
+    let n = cur, wrapped = false;
+    for (let k = 0; k < g.players.length; k++) {
+      n = (n + 1) % g.players.length;
+      if (n <= cur) wrapped = true;
+      if (g.players[n].alive) break;
+    }
+    if (wrapped || n === cur) g.turn++;
+    g.current = n;
+    G.checkGameOver(g);
+    if (!g.over) G.startTurn(g, n);
+  };
+  G.score = function (g, pid) {
+    const p = g.players[pid];
+    let s = 0;
+    for (const k in p.techs) s += SL.TECHS[k].tier * 100;
+    for (const c of g.cities) if (c.owner === pid) s += 100 + c.level * 50 + c.park * 250 + (c.walls ? 50 : 0);
+    for (const t of g.map.tiles) {
+      if (G.terrOwner(g, t) === pid) { s += 20; if (t.imp === 'shrine') s += 100; }
+    }
+    s += p.explored.reduce((a, b) => a + b, 0) * 5;
+    for (const u of g.units) if (u.owner === pid) s += (SL.UNITS[u.type].super ? 50 : SL.UNITS[u.type].cost) * 5;
+    return p.alive ? s : Math.floor(s / 4);
+  };
+  G.checkGameOver = function (g) {
+    const alive = g.players.filter(p => p.alive);
+    const teams = new Set(alive.map(p => p.team));
+    const humans = g.players.filter(p => p.human);
+    const mode = G.MODES[g.mode] || G.MODES.perfection;
+    const finish = (winnerPid, reason) => { g.over = true; g.winner = winnerPid; g.endReason = reason; G.event(g, { type: 'gameover', winner: winnerPid }); };
+    if (teams.size <= 1) return finish(alive.length ? alive[0].id : -1, 'domination');
+    if (humans.length && humans.every(p => !p.alive)) {
+      const best = alive.slice().sort((a, b) => G.score(g, b.id) - G.score(g, a.id))[0];
+      return finish(best.id, 'eliminated');
+    }
+    const glory = mode.glory || (g.winRule === 'glory' ? 10000 : 0);
+    if (glory) { const top = alive.find(p => G.score(g, p.id) >= glory); if (top) return finish(top.id, 'glory'); }
+    if (g.turnLimit && g.turn > g.turnLimit) {
+      const best = alive.slice().sort((a, b) => G.score(g, b.id) - G.score(g, a.id))[0];
+      return finish(best.id, 'score');
+    }
+  };
+})(globalThis.SL = globalThis.SL || {});

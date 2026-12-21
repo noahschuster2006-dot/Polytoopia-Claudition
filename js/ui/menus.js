@@ -1,0 +1,287 @@
+/* Opening splash, main menu, new-game setup, faction codex, collection, records, settings, help. */
+(function (SL) {
+  'use strict';
+  const W = SL.W, h = W.h, U = SL.U, P = SL.profile;
+  const M = SL.Menus = {};
+  const CAT_ORDER = ['tribe', 'myth', 'evil', 'fantasy'];
+
+  // ---------- opening ----------
+  M.splash = function () {
+    SL.main.setMode('splash');
+    const fx = h('canvas', { class: 'splashfx' });
+    const el = h('div', { class: 'screen splash', onclick: () => { SL.music.start(); SL.sfx('levelup'); M.main(); } },
+      fx, h('div', { class: 'logo' }, 'SHARDLANDS'), h('div', { class: 'subtitle' }, 'A low-poly world of sixty factions'), h('div', { class: 'tap' }, 'TAP TO BEGIN'));
+    W.show(el);
+    // shards assembling animation
+    const ctx = fx.getContext('2d'); const shards = [];
+    for (let i = 0; i < 70; i++) shards.push({ a: Math.random() * 6.28, r: 300 + Math.random() * 500, t: Math.random() * 0.6, c: U.pick(Math.random, ['#3fd0ff', '#7ee06a', '#ffd23f', '#ff6a5a', '#b08aff', '#ffffff']), s: 6 + Math.random() * 16, rot: Math.random() * 6 });
+    const t0 = performance.now();
+    const loop = now => {
+      if (!fx.isConnected) return;
+      const W2 = fx.width = fx.clientWidth, H2 = fx.height = fx.clientHeight, t = (now - t0) / 1000;
+      for (const s of shards) {
+        const k = U.clamp((t - s.t) / 1.4, 0, 1), e = 1 - Math.pow(1 - k, 3);
+        const r = s.r * (1 - e) + (90 + s.s * 6) * e;
+        const x = W2 / 2 + Math.cos(s.a + t * 0.15) * r, y = H2 / 2 + Math.sin(s.a + t * 0.15) * r * 0.55;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(s.rot + t * 0.4); ctx.globalAlpha = 0.25 + 0.5 * e;
+        SL.Art.poly(ctx, [0, -s.s, s.s * 0.8, s.s * 0.6, -s.s * 0.8, s.s * 0.6], s.c); ctx.restore();
+      }
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  };
+
+  // ---------- main menu ----------
+  M.main = function () {
+    SL.main.setMode('menu');
+    const hasAuto = !!SL.store.get('sl_autosave', null);
+    const legend = SL.FACTION_LIST.reduce((a, f) => a + (P.isUnlocked(f.id, 5) ? 1 : 0), 0);
+    const skins = SL.FACTION_LIST.reduce((a, f) => a + P.unlockCount(f.id), 0);
+    W.show(h('div', { class: 'screen menu' },
+      h('div', { class: 'logo' }, 'SHARDLANDS'), h('div', { class: 'tagline' }, '60 factions · land & sea · conquer the shards'),
+      h('div', { class: 'profile-strip' }, h('span', { class: 'chip' }, '🏆 ', P.totalWins, ' wins'), h('span', { class: 'chip' }, '🎨 ', skins, '/', SL.FACTION_LIST.length * 6, ' skins'), h('span', { class: 'chip r-Legendary' }, '✦ ', legend, ' legendary')),
+      h('div', { class: 'menu-grid' },
+        h('button', { class: 'btn primary wide', onclick: () => M.newGame(false) }, '▶  New Game'),
+        hasAuto ? h('button', { class: 'btn gold wide', onclick: () => SL.GameUI.load(SL.store.get('sl_autosave')) }, '⟲  Continue') : null,
+        h('button', { class: 'btn', onclick: () => M.newGame(true) }, '👥 Hotseat'),
+        h('button', { class: 'btn', onclick: () => M.loadGame() }, '💾 Load Game'),
+        h('button', { class: 'btn', onclick: () => SL.Editor.open() }, '🗺 World Editor'),
+        h('button', { class: 'btn', onclick: () => M.codex() }, '📜 Factions'),
+        h('button', { class: 'btn', onclick: () => M.collection() }, '🎨 Skin Collection'),
+        h('button', { class: 'btn', onclick: () => M.records() }, '🏛 Hall of Records'),
+        h('button', { class: 'btn', onclick: () => M.settings() }, '⚙ Settings'),
+        h('button', { class: 'btn', onclick: () => M.help() }, '❓ How to Play'),
+      ),
+      h('div', { class: 'version' }, 'Shardlands v1.0 · an original strategy game')));
+  };
+
+  function page(title, back, ...body) {
+    return h('div', { class: 'screen dimbg' }, h('div', { class: 'page panel' },
+      h('div', { class: 'page-head' }, h('button', { class: 'btn small', onclick: back || M.main }, '← Back'), h('h2', null, title)), ...body));
+  }
+
+  // ---------- faction picker grid ----------
+  function factionGrid(selected, onPick, opts) {
+    opts = opts || {};
+    let cat = opts.cat || 'all';
+    const tabs = h('div', { class: 'tabs' });
+    const grid = h('div', { class: 'fgrid scroll grow' });
+    const render = () => {
+      tabs.innerHTML = '';
+      for (const [k, n] of [['all', 'All 60'], ...CAT_ORDER.map(c => [c, SL.CATEGORIES[c]])]) tabs.append(h('button', { class: cat === k ? 'on' : '', onclick: () => { cat = k; render(); } }, n));
+      if (opts.random) tabs.append(h('button', { class: selected === 'random' ? 'on' : '', onclick: () => onPick('random') }, '🎲 Random'));
+      grid.innerHTML = '';
+      for (const f of SL.FACTION_LIST) {
+        if (cat !== 'all' && f.cat !== cat) continue;
+        const skin = opts.skinOf ? opts.skinOf(f.id) : 0;
+        grid.append(h('div', { class: 'fcard' + (selected === f.id ? ' on' : ''), onclick: () => onPick(f.id) },
+          h('span', { class: 'badge tag ' + f.cat }, SL.CATEGORIES[f.cat].slice(0, 5)),
+          W.unitPreview(f.uniqueA.id, f.id, skin, 140, 96),
+          h('div', { class: 'nm' }, f.name), h('div', { class: 'tr' }, SL.TRAITS[f.trait].name, ' · ', P.unlockCount(f.id), '/6 skins')));
+      }
+    };
+    render();
+    return { el: h('div', { class: 'col grow', style: 'min-height:0' }, tabs, grid), render };
+  }
+
+  // ---------- new game ----------
+  M.newGame = function (hotseat) {
+    const cfg = { mode: 'perfection', difficulty: 'normal', size: 'normal', mapType: 'continents', opponents: 3, faction: null, skin: 0, turnLimit: 30, winRule: 'domination', oppFactions: [], hotseat, humans: 2 };
+    const step1 = () => {
+      const fg = factionGrid(cfg.faction, fid => { cfg.faction = fid; cfg.skin = 0; step2(); }, { skinOf: () => 0 });
+      W.show(page(hotseat ? 'Hotseat — choose Player 1\'s faction' : 'Choose your faction', M.main, fg.el));
+    };
+    const step2 = () => {
+      const f = SL.FACTIONS[cfg.faction];
+      const skinsBox = h('div', { class: 'skins' });
+      const renderSkins = () => {
+        skinsBox.innerHTML = '';
+        for (let i = 0; i < 6; i++) {
+          const sk = SL.getSkin(f.id, i), un = P.isUnlocked(f.id, i);
+          skinsBox.append(h('div', { class: 'skin' + (cfg.skin === i ? ' on' : '') + (un ? '' : ' locked') + (i === 5 ? ' legendary' : ''), title: un ? '' : P.skinRule(i), onclick: () => { if (un) { cfg.skin = i; renderSkins(); } else W.toast('🔒 ' + P.skinRule(i)); } },
+            W.skinScene(f.id, i, 150, 110), un ? null : h('div', { class: 'lock' }, '🔒'), h('div', { class: 'nm r-' + sk.rarity }, sk.name), h('div', { class: 'tag r-' + sk.rarity }, sk.rarity)));
+        }
+      };
+      renderSkins();
+      W.show(page(f.name + ' — choose a skin', step1, factionSummary(f), skinsBox, h('div', { class: 'row', style: 'justify-content:flex-end' }, h('button', { class: 'btn primary', onclick: step3 }, 'Next →'))));
+    };
+    const step3 = () => {
+      const opp = h('div', { class: 'col' });
+      const renderOpp = () => {
+        opp.innerHTML = '';
+        const n = hotseat ? cfg.humans - 1 + cfg.opponents : cfg.opponents;
+        cfg.oppFactions.length = n;
+        const row = h('div', { class: 'row' });
+        for (let i = 0; i < n; i++) {
+          const fid = cfg.oppFactions[i] || 'random';
+          const human = hotseat && i < cfg.humans - 1;
+          row.append(h('button', { class: 'act', onclick: () => pickOpp(i) }, human ? '👤 P' + (i + 2) + ': ' : '🤖 ', fid === 'random' ? 'Random' : SL.FACTIONS[fid].name));
+        }
+        opp.append(row);
+      };
+      const pickOpp = i => {
+        const fg = factionGrid(cfg.oppFactions[i] || 'random', fid => { cfg.oppFactions[i] = fid; W.closeModal(); renderOpp(); }, { random: true });
+        W.modal(h('div', { class: 'mbox panel wide', style: 'height:80vh' }, h('h2', null, 'Choose faction'), fg.el));
+      };
+      const maxOpp = { tiny: 2, small: 3, normal: 5, large: 8, huge: 11, massive: 15 };
+      const oppSel = h('div');
+      const renderOppSel = () => { oppSel.innerHTML = ''; const mx = maxOpp[cfg.size]; cfg.opponents = Math.min(cfg.opponents, mx); oppSel.append(W.seg([...Array(mx + 1).keys()].slice(hotseat ? 0 : 1).map(n => [n, String(n)]), cfg.opponents, v => { cfg.opponents = v; renderOpp(); })); renderOpp(); };
+      const creativeRow = h('div', { class: 'row' });
+      const renderCreative = () => { creativeRow.innerHTML = ''; if (cfg.mode !== 'creative') return; creativeRow.append(h('span', { class: 'dim' }, 'Turn limit'), W.seg([[0, 'None'], [20, '20'], [30, '30'], [50, '50'], [80, '80']], cfg.turnLimit, v => cfg.turnLimit = v), h('span', { class: 'dim' }, 'Victory'), W.seg([['domination', 'Conquest'], ['glory', '10k points']], cfg.winRule, v => cfg.winRule = v)); };
+      const form = h('div', { class: 'form' },
+        h('b', null, 'Game mode'), W.seg(Object.entries(SL.G.MODES).map(([k, m]) => [k, m.name]), cfg.mode, v => { cfg.mode = v; renderCreative(); modeDesc.textContent = SL.G.MODES[v].desc; }),
+        h('span'), creativeRow,
+        h('span'), null,
+        h('b', null, 'Difficulty'), W.seg(Object.entries(SL.G.DIFFICULTY).map(([k, d]) => [k, d.name]), cfg.difficulty, v => cfg.difficulty = v),
+        h('b', null, 'Map size'), W.seg(Object.entries(SL.MAP_SIZES).map(([k, n]) => [k, k[0].toUpperCase() + k.slice(1) + ' ' + n + '²']), cfg.size, v => { cfg.size = v; renderOppSel(); }),
+        h('b', null, 'Map type'), W.seg(Object.entries(SL.MAP_TYPES).map(([k, m]) => [k, m.name]), cfg.mapType, v => cfg.mapType = v),
+        hotseat ? h('b', null, 'Human players') : null, hotseat ? W.seg([[2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6']], cfg.humans, v => { cfg.humans = v; renderOpp(); }) : null,
+        h('b', null, hotseat ? 'AI opponents' : 'Opponents'), oppSel,
+        h('b', null, 'Factions'), opp,
+      );
+      const modeDesc = h('div', { class: 'dim', style: 'text-align:center' }, SL.G.MODES[cfg.mode].desc);
+      renderOppSel(); renderCreative();
+      W.show(page('Game settings', step2, h('div', { class: 'scroll grow' }, form), modeDesc,
+        h('div', { class: 'row', style: 'justify-content:flex-end' }, h('button', { class: 'btn gold', style: 'font-size:18px;padding:12px 30px', onclick: start }, 'Start Game ▶'))));
+      if (hotseat) setTimeout(() => W.toast('Click a 👤 slot to pick each human player\'s faction'), 300);
+    };
+    const start = () => {
+      const used = new Set([cfg.faction]);
+      const pool = U.shuffle(Math.random, SL.FACTION_LIST.map(f => f.id));
+      const players = [{ faction: cfg.faction, skin: cfg.skin, human: true, name: hotseat ? 'Player 1' : null }];
+      const nOpp = hotseat ? cfg.humans - 1 + cfg.opponents : cfg.opponents;
+      if (nOpp < 1) { W.toast('Add at least one opponent'); return; }
+      for (let i = 0; i < nOpp; i++) {
+        const fid = cfg.oppFactions[i];
+        let f = fid && fid !== 'random' && !used.has(fid) ? fid : pool.find(x => !used.has(x));
+        used.add(f);
+        const human = hotseat && i < cfg.humans - 1;
+        players.push({ faction: f, skin: human ? bestSkin(f) : Math.floor(Math.random() * 3), human, name: human ? 'Player ' + (i + 2) : null });
+      }
+      for (const p of players) if (!p.name) delete p.name; else p.name = p.name + ' (' + SL.FACTIONS[p.faction].name + ')';
+      const g = SL.G.newGame({ mode: cfg.mode, size: SL.MAP_SIZES[cfg.size], mapType: cfg.mapType, difficulty: cfg.difficulty, players,
+        turnLimit: cfg.mode === 'creative' ? cfg.turnLimit : undefined, winRule: cfg.mode === 'creative' ? cfg.winRule : null });
+      SL.GameUI.start(g);
+    };
+    step1();
+  };
+  const bestSkin = fid => { const a = P.unlocked[fid] || []; return a.length ? Math.max(...a) : 0; };
+
+  function factionSummary(f) {
+    return h('div', { class: 'row', style: 'align-items:flex-start' },
+      h('div', { class: 'col grow' },
+        h('div', null, h('span', { class: 'tag ' + f.cat }, SL.CATEGORIES[f.cat]), ' ', h('i', { class: 'dim' }, f.lore)),
+        h('div', null, h('b', null, 'Trait — ' + SL.TRAITS[f.trait].name + ': '), SL.TRAITS[f.trait].desc),
+        h('div', null, h('b', null, 'Starts with: '), SL.TECHS[f.tech].name, ' · ', h('b', null, 'Unique: '), f.uniqueA.name, ' (replaces ', SL.UNITS[f.uniqueA.replaces].name, '), ', f.uniqueB.name, ' (', SL.TECHS[f.uniqueB.tech].name, '), super unit ', f.superUnit.name)));
+  }
+
+  // ---------- codex ----------
+  M.codex = function (back) {
+    const fg = factionGrid(null, fid => M.faction(fid, () => M.codex(back)), { skinOf: fid => bestSkin(fid) });
+    W.show(page('Faction Codex', back || M.main, fg.el));
+  };
+  M.faction = function (fid, back) {
+    const f = SL.FACTIONS[fid];
+    let skin = bestSkin(fid);
+    const left = h('div', { class: 'left' });
+    const right = h('div', { class: 'col scroll', style: 'min-height:0' });
+    const render = () => {
+      left.innerHTML = ''; right.innerHTML = '';
+      left.append(W.skinScene(fid, skin, 300, 220), h('h2', null, f.name), factionSummary(f));
+      const ucard = (u, note) => h('div', { class: 'ucard' }, W.unitPreview(u.id, fid, skin, 84, 84),
+        h('div', { class: 'col', style: 'gap:2px' }, h('b', null, u.name, ' ', h('span', { class: 'dim', style: 'font-weight:400;font-size:12px' }, note)), W.unitStatLine(u), h('div', null, W.abChips(u.ab))));
+      right.append(h('h3', null, 'Unique units'),
+        ucard(f.uniqueA, 'replaces ' + SL.UNITS[f.uniqueA.replaces].name),
+        ucard(f.uniqueB, 'needs ' + SL.TECHS[f.uniqueB.tech].name),
+        ucard(f.superUnit, 'super unit · city level 5 reward'),
+        h('h3', null, 'Full roster'),
+        h('div', { class: 'row' }, SL.rosterFor(fid).map(t => h('div', { class: 'col', style: 'align-items:center;gap:0;width:76px', title: SL.UNITS[t].name }, W.unitPreview(t, fid, skin, 70, 64), h('span', { style: 'font-size:11px;text-align:center' }, SL.UNITS[t].name)))),
+        h('h3', null, 'Skin packs'));
+      const sk = h('div', { class: 'skins' });
+      for (let i = 0; i < 6; i++) {
+        const s = SL.getSkin(fid, i), un = P.isUnlocked(fid, i);
+        sk.append(h('div', { class: 'skin' + (skin === i ? ' on' : '') + (un ? '' : ' locked') + (i === 5 ? ' legendary' : ''), onclick: () => { skin = i; render(); } },
+          W.skinScene(fid, i, 150, 110), un ? null : h('div', { class: 'lock' }, '🔒'), h('div', { class: 'nm r-' + s.rarity }, s.name), h('div', { class: 'tag r-' + s.rarity }, s.rarity + (un ? '' : ' · locked'))));
+      }
+      right.append(sk, h('div', { class: 'dim', style: 'font-size:12px' }, 'Unlock: win matches with ' + f.name + ' to unlock skins in order. Legendary: ' + P.legendaryRule + ' Previewing locked skins is always free.'));
+    };
+    render();
+    W.show(page(f.name, back || (() => M.codex()), h('div', { class: 'detail' }, left, right)));
+  };
+
+  // ---------- collection ----------
+  M.collection = function () {
+    const total = SL.FACTION_LIST.length * 6;
+    const have = SL.FACTION_LIST.reduce((a, f) => a + P.unlockCount(f.id), 0);
+    const grid = h('div', { class: 'fgrid scroll grow' });
+    for (const f of SL.FACTION_LIST) {
+      const n = P.unlockCount(f.id), leg = P.isUnlocked(f.id, 5);
+      grid.append(h('div', { class: 'fcard', onclick: () => M.faction(f.id, M.collection) },
+        leg ? h('span', { class: 'badge r-Legendary' }, '✦') : null,
+        W.unitPreview(f.uniqueA.id, f.id, bestSkin(f.id), 140, 96),
+        h('div', { class: 'nm' }, f.name), h('div', { class: 'bar' }, h('i', { style: `width:${n / 6 * 100}%` })), h('div', { class: 'tr' }, n, '/6 · ', h('span', { class: 'r-Legendary' }, f.legendary.name))));
+    }
+    W.show(page('Skin Collection — ' + have + ' / ' + total, M.main, h('div', { class: 'dim' }, 'Win matches to earn skin packs for the faction you played. Hard and Crazy wins also drop a bonus pack for a random faction. Every faction has 4 themed skins plus 1 Legendary skin with extra detail, glowing auras and particle effects.'), grid));
+  };
+
+  // ---------- records ----------
+  M.records = function () {
+    const rows = Object.entries(P.wins).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const best = Object.entries(P.best);
+    W.show(page('Hall of Records', M.main, h('div', { class: 'scroll grow col' },
+      h('div', { class: 'row' }, h('span', { class: 'chip' }, 'Games played: ', P.games), h('span', { class: 'chip' }, 'Victories: ', P.totalWins), h('span', { class: 'chip' }, 'Win rate: ', P.games ? Math.round(P.totalWins / P.games * 100) : 0, '%')),
+      h('h3', null, 'Most victorious factions'),
+      rows.length ? h('table', { class: 'scoretable' }, rows.map(([fid, n]) => h('tr', null, h('td', null, SL.FACTIONS[fid].name), h('td', null, n, ' wins'), h('td', null, P.plays[fid] || 0, ' played')))) : h('div', { class: 'dim' }, 'No victories yet — go conquer!'),
+      h('h3', null, 'Best scores'),
+      best.length ? h('table', { class: 'scoretable' }, best.map(([k, v]) => { const [m, d] = k.split(':'); return h('tr', null, h('td', null, (SL.G.MODES[m] || { name: m }).name), h('td', null, (SL.G.DIFFICULTY[d] || { name: d }).name), h('td', { class: 'gold' }, v)); })) : h('div', { class: 'dim' }, 'No scores yet.'),
+      h('h3', null, 'Recent matches'),
+      h('table', { class: 'scoretable' }, P.history.slice(0, 12).map(r => h('tr', null, h('td', null, new Date(r.date).toLocaleDateString()), h('td', null, SL.FACTIONS[r.fid] ? SL.FACTIONS[r.fid].name : r.fid), h('td', null, (SL.G.MODES[r.mode] || { name: r.mode }).name), h('td', { class: r.won ? 'good' : 'bad' }, r.won ? 'Victory' : 'Defeat'), h('td', null, r.score)))))));
+  };
+
+  // ---------- load ----------
+  M.loadGame = function (back) {
+    const list = SL.saves.list();
+    const body = h('div', { class: 'col scroll grow' });
+    if (!list.length) body.append(h('div', { class: 'dim' }, 'No saved games. Save from the in-game menu.'));
+    for (const s of list) body.append(h('div', { class: 'ucard' },
+      W.unitPreview('warrior', s.faction, 0, 64, 64),
+      h('div', { class: 'col grow', style: 'gap:2px' }, h('b', null, s.name), h('span', { class: 'dim' }, SL.FACTIONS[s.faction].name, ' · turn ', s.turn, ' · ', (SL.G.MODES[s.mode] || {}).name, ' · ', new Date(s.date).toLocaleString())),
+      h('button', { class: 'btn primary small', onclick: () => { const g = SL.saves.load(s.name); if (g) SL.GameUI.load(g); else W.toast('Save is missing'); } }, 'Load'),
+      h('button', { class: 'btn danger small', onclick: () => { SL.saves.del(s.name); M.loadGame(back); } }, '✕')));
+    W.show(page('Load Game', back || M.main, body));
+  };
+
+  // ---------- settings ----------
+  M.settingsBody = function () {
+    const S = SL.settings, save = () => { SL.saveSettings(); SL.music.refresh(); if (SL.main.view) { SL.main.view.grid = S.grid; SL.main.view.fxOn = S.fx; } };
+    const tog = k => W.seg([[true, 'On'], [false, 'Off']], S[k], v => { S[k] = v; save(); });
+    return h('div', { class: 'form' },
+      h('b', null, 'Sound effects'), tog('sound'),
+      h('b', null, 'Music'), tog('music'),
+      h('b', null, 'Volume'), W.seg([[0.2, '20%'], [0.4, '40%'], [0.6, '60%'], [0.8, '80%'], [1, '100%']], S.volume, v => { S.volume = v; save(); }),
+      h('b', null, 'Animation speed'), W.seg([[0.6, 'Slow'], [1, 'Normal'], [1.8, 'Fast'], [3, 'Turbo']], S.animSpeed, v => { S.animSpeed = v; save(); }),
+      h('b', null, 'Skip AI animations'), tog('fastAI'),
+      h('b', null, 'Confirm end turn'), tog('confirmEnd'),
+      h('b', null, 'Tile grid'), tog('grid'),
+      h('b', null, 'Skin particle effects'), tog('fx'),
+      h('b', null, 'Progress'), h('div', null, h('button', { class: 'btn danger small', onclick: () => W.confirm('Reset all unlocked skins and records?', () => { P.reset(); W.toast('Progress reset'); }) }, 'Reset progress')));
+  };
+  M.settings = function (back) { W.show(page('Settings', back || M.main, h('div', { class: 'scroll grow' }, M.settingsBody()))); };
+
+  // ---------- help ----------
+  M.helpBody = function () {
+    const sec = (t, ...p) => h('div', null, h('h3', null, t), ...p.map(x => h('p', { class: 'dim', style: 'margin:4px 0' }, x)));
+    return h('div', { class: 'col' },
+      sec('The goal', 'Lead your faction from a single capital to rule the Shardlands. In Score Rush you have 30 turns to earn the highest score; in Conquest you must eliminate every rival; in Renown the first to 10,000 points wins; Custom lets you set the rules.'),
+      sec('Stars', 'Stars (★) are your currency. Every city produces stars each turn equal to its level (+1 for your capital, plus Workshops, Markets and more). Spend them on technologies, units, buildings and harvesting.'),
+      sec('Cities', 'Harvest resources and build on tiles inside your borders to grow population. When the population bar fills, the city levels up and you choose a reward — Workshops, Walls, Border Growth, Parks, Academies, Citadels or your faction\'s own Super Unit. Cities also buy upgrades like Barracks, Bastions, Shipyards and Sanctums.'),
+      sec('Expansion', 'Move a unit onto a village and capture it at the start of your next turn to found a new city. Enemy cities are captured the same way. Examine ruins for treasure, scrolls and recruits.'),
+      sec('Units & combat', 'Tap a unit to see where it can move (white dots) and whom it can attack (red rings). Damage depends on attack versus defence, scaled by remaining health. Forests, mountains, water and city walls boost defence once you know the right technology. Melee attackers advance into the tile they clear.'),
+      sec('Promotions', 'Units earn experience from kills. At 3, 6 and 10 experience they can be promoted with a choice of Veteran, Brutal, Bulwark, Swift, Keen or Field Medic. The Tactics tech lets you drill units for experience.'),
+      sec('The sea', 'Build a Port on a shallow water tile. Land units that step onto it embark as Skiffs. Upgrade boats at ports into Corsairs, Ironclads or Mortar Barges. Deep ocean needs Sailing. Some factions can wade, swim or fly over water.'),
+      sec('Factions', 'Sixty factions in four families — 30 Tribes, 10 Mythological, 10 Evil, 10 Fantasy. Each has a trait that changes the rules, a starting tech, a home biome, a unique unit that replaces a standard one, a signature unit, and its own super unit.'),
+      sec('Skins & rewards', 'Win matches to unlock cosmetic skin packs. Every faction has 5 packs (4 themed + 1 Legendary with extra detail, auras and particle effects). Skins are purely cosmetic and never change balance.'),
+      sec('Controls', 'Drag to pan, scroll or pinch to zoom. Tap a tile repeatedly to cycle between unit, city and terrain. Keyboard: Space/Enter end turn, N next unit, T tech tree, Esc menu, +/- zoom.'));
+  };
+  M.help = function (back) { W.show(page('How to Play', back || M.main, h('div', { class: 'scroll grow' }, M.helpBody()))); };
+})(globalThis.SL = globalThis.SL || {});
