@@ -23,6 +23,9 @@
       this.birds = []; this.nextBird = 4; this.nextFish = 1; this.shake = 0; this.gid = 0; this.snap = null; this.dt = 0;
       this.t = 0; this.last = performance.now();
       this.fxOn = true; this.grid = false;
+      this.wx = []; this.wxI = { rain: 0, snow: 0, dust: 0, ash: 0, flies: 0, spores: 0, glitter: 0, petals: 0, leaves: 0, pollen: 0, spray: 0, mist: 0, clouds: 0 };
+      this.env = null; this.envT = 0; this.nextVoice = 6; this.revealSndT = 0; this.flashA = 0;
+      this.windA = Math.random() * 6;
       this.resize();
     }
     resize() {
@@ -36,8 +39,33 @@
       this.g = g; this.viewer = viewer; this.anims = []; this.ghosts = []; this.particles = []; this.offsets = {}; this.poses = {};
       this.projectiles = []; this.ufx = new Map(); this.cfx = new Map(); this.impFx = new Map(); this.reveal = new Map(); this.birds = []; this.snap = null; this._bl = null; this.shore = null;
       this.clouds = [0, 1, 2].map(i => ({ x: Math.random(), y: Math.random(), r: 90 + Math.random() * 80, v: 6 + Math.random() * 5 }));
+      this.hclouds = [...Array(7)].map(() => ({ x: Math.random(), y: Math.random(), s: 0.5 + Math.random() * 0.6, v: 0.6 + Math.random() * 0.6, k: (Math.random() * 3) | 0 }));
+      this.wx = []; this.env = null; this.envT = 0; this._fam = {};
     }
     iso(x, y) { return [(x - y) * A.TW / 2, (x + y) * A.TH / 2]; }
+    // ---- positional sound: pan follows the screen position, distance and zoom set the volume ----
+    sndAt(wx, wy) {
+      const sx = (wx - this.cam.x) * this.cam.z + this.W / 2, sy = (wy - this.cam.y) * this.cam.z + this.H / 2;
+      const off = Math.max(0, Math.abs(sx - this.W / 2) - this.W / 2, Math.abs(sy - this.H / 2) - this.H / 2);
+      const zv = cl(0.62 + this.cam.z * 0.25, 0.55, 1.15);
+      return [cl((sx - this.W / 2) / (this.W / 2), -1, 1) * 0.75, zv * Math.max(0.12, 1 - off / 500)];
+    }
+    famOf(type, owner, boat) {
+      const fid = this.fid(owner), key = type + '|' + fid + '|' + (boat || '');
+      this._fam = this._fam || {};
+      if (!this._fam[key]) { let L = {}; try { L = A.resolve(type, fid, SL.getSkin(fid, 0)); } catch (e) { } this._fam[key] = SL.soundFamily ? SL.soundFamily(L, boat) : 'foot'; }
+      return this._fam[key];
+    }
+    uSound(ev, type, owner, boat, x, y, vm) {
+      if (!this.sound || !SL.unitSound) return;
+      const [wx, wy] = this.wp(x, y), [pan, vol] = this.sndAt(wx, wy);
+      SL.unitSound(ev, this.famOf(type, owner, boat), pan, vol * (vm || 1));
+    }
+    wSound(key, x, y, vm) {
+      if (!this.sound || !SL.sfx) return;
+      const [wx, wy] = this.wp(x, y), [pan, vol] = this.sndAt(wx, wy);
+      SL.sfx(key, pan, vol * (vm || 1));
+    }
     toScreen(x, y) { const [ix, iy] = this.iso(x, y); return [(ix - this.cam.x) * this.cam.z + this.W / 2, (iy - this.cam.y) * this.cam.z + this.H / 2]; }
     toTile(sx, sy) {
       const ix = (sx - this.W / 2) / this.cam.z + this.cam.x, iy = (sy - this.H / 2) / this.cam.z + this.cam.y;
@@ -113,6 +141,7 @@
       const ranged = !r.converted && (dist > 1 || (r.arng || 1) > 1);
       const pa = { faction: this.fid(r.aSnap.owner) }, pd = { faction: this.fid(r.dSnap.owner) };
       const proj = ranged ? A.projectileFor(r.aSnap.type, pa.faction, this.skinOf(r.aSnap.owner), r.aSnap.boat) : null;
+      this.uSound('voice', r.aSnap.type, r.aSnap.owner, r.aSnap.boat, r.ax, r.ay, 0.55); // a battle cry as the attack starts
       const wind = r.converted ? 0.3 : ranged ? 0.22 : 0.2, strike = ranged ? 0 : 0.1;
       const flight = ranged ? (proj === 'zap' ? 0.07 : 0.14 + dist * 0.07 + (BIG_SHOTS.has(proj) ? 0.12 : 0)) : 0;
       const impact = wind + strike + flight;
@@ -166,7 +195,7 @@
 
     // what each projectile looks like on impact
     impactFx(kind, sx, sy, color, dirx) {
-      if (this.sound && SL.sfxShot) SL.sfxShot(kind, 'hit');
+      if (this.sound && SL.sfxShot) { const [pn, vl] = this.sndAt(sx, sy); SL.sfxShot(kind, 'hit', pn, vl); }
       switch (kind) {
         case 'rock': case 'stone': this.sparks(sx, sy - 10, '#a89a88', kind === 'rock' ? 10 : 5, dirx); this.puffs(sx, sy, 'rgba(200,184,160,0.75)', kind === 'rock' ? 8 : 4); if (kind === 'rock') this.shake = Math.max(this.shake, 5); break;
         case 'ball': case 'shell': case 'bombshell': this.explosion(sx, sy, kind !== 'ball'); break;
@@ -180,7 +209,7 @@
 
     // =================== per-frame update ===================
     step(now) {
-      const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; this.t += dt; this.dt = dt;
+      const dt = Math.max(0, Math.min(0.05, (now - this.last) / 1000)); this.last = now; this.t += dt; this.dt = dt;
       const t = this.t, g = this.g;
       if (this.camTarget) { this.cam.x += (this.camTarget[0] - this.cam.x) * Math.min(1, dt * 7); this.cam.y += (this.camTarget[1] - this.cam.y) * Math.min(1, dt * 7); if (Math.hypot(this.camTarget[0] - this.cam.x, this.camTarget[1] - this.cam.y) < 1) this.camTarget = null; }
       this.shake *= Math.exp(-dt * 9); if (this.shake < 0.05 || SL.settings.reduceMotion) this.shake = 0;
@@ -204,7 +233,7 @@
       }
       this.particles = this.particles.filter(p => p.age < p.life);
       this.projectiles = this.projectiles.filter(p => t < p.t0 + p.dur);
-      if (g) this.ambient(dt);
+      if (g) { this.ambient(dt); this.weather(dt); }
     }
     stepMove(a) {
       const g = this.g, n = a.path.length - 1;
@@ -222,7 +251,13 @@
         const tl = G.T(g, x1, y1), up = tl && (tl.t === 'mountain') ? 1.8 : 1;
         this.poses[a.uid] = { hop: Math.sin(r * Math.PI) * 5 * up, walkPh: f * Math.PI * 2, walkAmp: 1, lean: 0.07, squash: r < 0.12 ? -0.06 : 0 };
       }
-      if (i !== a.seg) { if (a.seg >= 0 && !(u && u.boat)) this.dust(x0, y0, 3); a.seg = i; }
+      if (i !== a.seg) {
+        if (a.seg >= 0 && !(u && u.boat)) this.dust(x0, y0, 3);
+        a.seg = i;
+        if (u) this.uSound('step', u.type, u.owner, u.boat, x1, y1, 0.8);
+      }
+      // a second footfall mid-tile for anything on legs
+      if (u && !u.boat && r > 0.5 && a.half !== i) { a.half = i; const fam = this.famOf(u.type, u.owner, u.boat); if (fam !== 'wing' && fam !== 'serpent' && fam !== 'spirit' && fam !== 'swim') this.uSound('step', u.type, u.owner, u.boat, x1, y1, 0.55); }
     }
     lastFlip(id) { const f = this.ufx.get(id); return f && f.flip; }
     stepAttack(a) {
@@ -280,11 +315,12 @@
         if (r.converted) {
           for (let i = 0; i < 18; i++) { const an = i / 18 * Math.PI * 2; this.add({ kind: 'sparkle', x: dsx + Math.cos(an) * 16, y: dsy - 14 + Math.sin(an) * 8, vx: -Math.sin(an) * 40, vy: Math.cos(an) * 20 - 10, drag: 2, life: 0.8, color: '#d0a0ff' }); }
           this.burst(r.dx, r.dy, '#d0a0ff', 'Converted!');
+          if (this.sound && SL.unitSound) { const [pn, vl] = this.sndAt(dsx, dsy); SL.unitSound('voice', 'spirit', pn, vl); }
         } else {
           this.burst(r.dx, r.dy, '#ff5040', '-' + r.dmg);
           if (a.ranged) this.impactFx(a.proj, dsx, dsy, pcol, dirx);
-          else { this.add({ kind: 'slash', x: dsx, y: dsy - 14, life: 0.25, color: '#ffffff', dir: dirx || 1 }); this.sparks(dsx, dsy - 12, '#fff2c0', 6, dirx); if (this.sound && SL.sfxMelee) SL.sfxMelee(r.aSnap.type, this.fid(r.aSnap.owner), r.dmg); }
-          if (r.killed && this.sound) SL.sfx('death');
+          else { this.add({ kind: 'slash', x: dsx, y: dsy - 14, life: 0.25, color: '#ffffff', dir: dirx || 1 }); this.sparks(dsx, dsy - 12, '#fff2c0', 6, dirx); if (this.sound && SL.sfxMelee) { const [pn, vl] = this.sndAt(dsx, dsy); SL.sfxMelee(r.aSnap.type, this.fid(r.aSnap.owner), r.dmg, pn, vl); } }
+          this.uSound(r.killed ? 'death' : 'hurt', r.dSnap.type, r.dSnap.owner, r.dSnap.boat, r.dx, r.dy, r.killed ? 1 : 0.7);
           this.shake = Math.max(this.shake, Math.min(6, 1 + r.dmg * 0.45));
           for (const s of r.splash || []) { this.burst(s.x, s.y, '#ff8040', '-' + s.dmg); this.ring(s.x, s.y, 'rgba(255,170,80,0.9)', 2); }
           if (r.killed) { this.soul(dsx, dsy, this.skinOf(r.dSnap.owner).aura); this.dust(r.dx, r.dy, 8); }
@@ -297,7 +333,8 @@
       if (a.retImpact != null && !F.rimp && e >= a.retImpact) {
         F.rimp = true; this.burst(r.ax, r.ay, '#ffb040', '-' + r.ret);
         if (a.retRanged) this.impactFx(a.retProj, asx, asy, '#ffffff', -dirx);
-        else { this.add({ kind: 'slash', x: asx, y: asy - 14, life: 0.25, color: '#ffe0b0', dir: -dirx || -1 }); this.sparks(asx, asy - 12, '#fff2c0', 5, -dirx); if (this.sound && SL.sfxMelee) SL.sfxMelee(r.dSnap.type, this.fid(r.dSnap.owner), r.ret); }
+        else { this.add({ kind: 'slash', x: asx, y: asy - 14, life: 0.25, color: '#ffe0b0', dir: -dirx || -1 }); this.sparks(asx, asy - 12, '#fff2c0', 5, -dirx); if (this.sound && SL.sfxMelee) { const [pn, vl] = this.sndAt(asx, asy); SL.sfxMelee(r.dSnap.type, this.fid(r.dSnap.owner), r.ret, pn, vl); } }
+        this.uSound(r.died ? 'death' : 'hurt', r.aSnap.type, r.aSnap.owner, r.aSnap.boat, r.ax, r.ay, r.died ? 1 : 0.7);
         this.shake = Math.max(this.shake, Math.min(5, 1 + r.ret * 0.4));
         if (r.died) { this.soul(asx, asy, this.skinOf(r.aSnap.owner).aura); this.dust(r.ax, r.ay, 8); }
       }
@@ -305,7 +342,7 @@
     launch(kind, x0, y0, x1, y1, dur, color) {
       const [sx, sy] = this.wp(x0, y0), [ex, ey] = this.wp(x1, y1);
       this.projectiles.push({ kind, sx, sy: sy - 18, ex, ey: ey - 13, t0: this.t, dur: Math.max(0.05, dur), color, arc: ARC[kind] != null ? ARC[kind] : 16 });
-      if (this.sound && SL.sfxShot) SL.sfxShot(kind, 'launch');
+      if (this.sound && SL.sfxShot) { const [pn, vl] = this.sndAt(sx, sy); SL.sfxShot(kind, 'launch', pn, vl); }
       if (kind === 'bullet' || kind === 'ball') { this.add({ kind: 'flash', x: sx + Math.sign(ex - sx) * 10, y: sy - 18, r: 10, life: 0.12, color: '#ffe8a0' }); this.add({ kind: 'smoke', x: sx + Math.sign(ex - sx) * 10, y: sy - 18, vy: -10, life: 0.8, color: 'rgba(200,200,200,0.6)', alpha: 0.6, grow: 4 }); }
       if (kind === 'rock' || kind === 'shell') this.puffs(sx, sy, 'rgba(220,210,190,0.6)', 3);
     }
@@ -323,43 +360,46 @@
         seen.add(u.id);
         const p = S.units.get(u.id);
         if (!p) {
-          S.units.set(u.id, { hp: u.hp, pr: u.promos.length });
-          if (!first && this.canSee(u.x, u.y)) { this.uf(u.id).spawn = t; this.ring(u.x, u.y, 'rgba(255,255,255,0.9)', 2); this.dust(u.x, u.y, 8); this.sparkles(u.x, u.y, this.ownerColor(u.owner), 6); }
+          S.units.set(u.id, { hp: u.hp, pr: u.promos.length, boat: u.boat || null });
+          if (!first && this.canSee(u.x, u.y)) { this.uSound('spawn', u.type, u.owner, u.boat, u.x, u.y); this.uf(u.id).spawn = t; this.ring(u.x, u.y, 'rgba(255,255,255,0.9)', 2); this.dust(u.x, u.y, 8); this.sparkles(u.x, u.y, this.ownerColor(u.owner), 6); }
           continue;
         }
         if (!first && this.canSee(u.x, u.y) && !this.busyWith(u.id)) {
-          if (u.hp > p.hp + 0.01) this.healFx(u.x, u.y, u.hp - p.hp);
-          else if (u.hp < p.hp - 0.01) { const f = this.uf(u.id); f.flashAt = t; if (!this.anims.length) this.burst(u.x, u.y, '#9aff5a', '-' + Math.round(p.hp - u.hp)); }
-          if (u.promos.length > p.pr) { this.uf(u.id).jump = t; this.ring(u.x, u.y, '#ffd84a', 3, true); this.sparkles(u.x, u.y, '#ffe680', 16); }
+          if (u.hp > p.hp + 0.01) { this.healFx(u.x, u.y, u.hp - p.hp); this.uSound('heal', u.type, u.owner, u.boat, u.x, u.y, 0.8); }
+          else if (u.hp < p.hp - 0.01) { const f = this.uf(u.id); f.flashAt = t; if (!this.anims.length) { this.burst(u.x, u.y, '#9aff5a', '-' + Math.round(p.hp - u.hp)); this.uSound('hurt', u.type, u.owner, u.boat, u.x, u.y, 0.7); } }
+          if ((u.boat || null) !== p.boat) this.wSound(u.boat ? 'embark' : 'land', u.x, u.y);
+          if (u.promos.length > p.pr) { this.uSound('promote', u.type, u.owner, u.boat, u.x, u.y); this.uf(u.id).jump = t; this.ring(u.x, u.y, '#ffd84a', 3, true); this.sparkles(u.x, u.y, '#ffe680', 16); }
         }
-        p.hp = u.hp; p.pr = u.promos.length;
+        p.hp = u.hp; p.pr = u.promos.length; p.boat = u.boat || null;
       }
       if (S.units.size !== seen.size) for (const id of [...S.units.keys()]) if (!seen.has(id)) S.units.delete(id);
       for (const c of g.cities) {
         const p = S.cities.get(c.id);
-        if (!p) { S.cities.set(c.id, { lv: c.level, own: c.owner }); if (!first && this.canSee(c.x, c.y)) { this.cf(c.id).rise = t; this.dust(c.x, c.y, 16); this.ring(c.x, c.y, '#ffe680', 3, true); } continue; }
+        if (!p) { S.cities.set(c.id, { lv: c.level, own: c.owner, w: c.wonder || null }); if (!first && this.canSee(c.x, c.y)) { this.wSound('found', c.x, c.y); this.cf(c.id).rise = t; this.dust(c.x, c.y, 16); this.ring(c.x, c.y, '#ffe680', 3, true); } continue; }
         if (!first && this.canSee(c.x, c.y)) {
-          if (c.level > p.lv) { this.cf(c.id).bump = t; this.confetti(c.x, c.y); this.ring(c.x, c.y, '#ffe680', 3, true); }
-          if (c.owner !== p.own) { this.cf(c.id).bump = t; this.ring(c.x, c.y, c.owner >= 0 ? this.ownerColor(c.owner) : '#fff', 4, true); this.dust(c.x, c.y, 14); this.shake = Math.max(this.shake, 3); const [sx, sy] = this.wp(c.x, c.y); this.sparks(sx, sy - 16, c.owner >= 0 ? this.ownerColor(c.owner) : '#fff', 14); }
+          if ((c.wonder || null) !== p.w && c.wonder) { this.wSound('wonder', c.x, c.y); this.cf(c.id).bump = t; this.confetti(c.x, c.y); this.ring(c.x, c.y, '#ffe680', 4, true); }
+          if (c.level > p.lv) { this.wSound('grow', c.x, c.y); this.wSound('pop', c.x, c.y, 0.7); this.cf(c.id).bump = t; this.confetti(c.x, c.y); this.ring(c.x, c.y, '#ffe680', 3, true); }
+          if (c.owner !== p.own) { this.wSound('seize', c.x, c.y); this.cf(c.id).bump = t; this.ring(c.x, c.y, c.owner >= 0 ? this.ownerColor(c.owner) : '#fff', 4, true); this.dust(c.x, c.y, 14); this.shake = Math.max(this.shake, 3); const [sx, sy] = this.wp(c.x, c.y); this.sparks(sx, sy - 16, c.owner >= 0 ? this.ownerColor(c.owner) : '#fff', 14); }
         }
-        p.lv = c.level; p.own = c.owner;
+        p.lv = c.level; p.own = c.owner; p.w = c.wonder || null;
       }
       const T = g.map.tiles, n = T.length, w = g.map.w;
       const vp = this.viewer != null && this.viewer >= 0 ? g.players[this.viewer] : null;
       if (first || S.n !== n) {
-        S.n = n; S.imp = T.map(x => x.imp || ''); S.res = T.map(x => x.res || ''); S.road = T.map(x => !!x.road); S.ruin = T.map(x => !!x.ruin);
+        S.n = n; S.imp = T.map(x => x.imp || ''); S.res = T.map(x => x.res || ''); S.road = T.map(x => !!x.road); S.ruin = T.map(x => !!x.ruin); S.camp = T.map(x => !!x.camp);
         S.exp = vp ? T.map((_, i) => !!vp.explored[i]) : null;
         return;
       }
       for (let i = 0; i < n; i++) {
         const tl = T[i], x = i % w, y = (i / w) | 0;
         const imp = tl.imp || '';
-        if (imp !== S.imp[i]) { if (imp && this.canSee(x, y)) { this.impFx.set(i, t); this.dust(x, y, 10); } S.imp[i] = imp; }
+        if (imp !== S.imp[i]) { if (imp && this.canSee(x, y)) { this.impFx.set(i, t); this.dust(x, y, 10); this.wSound('build', x, y); } S.imp[i] = imp; }
         const res = tl.res || '';
-        if (res !== S.res[i]) { if (!res && S.res[i] && this.canSee(x, y)) { this.sparkles(x, y, '#c8ff8a', 12); this.ring(x, y, 'rgba(200,255,160,0.9)', 2); } S.res[i] = res; }
-        if (!!tl.road !== S.road[i]) { if (tl.road && this.canSee(x, y)) this.dust(x, y, 6); S.road[i] = !!tl.road; }
-        if (!!tl.ruin !== S.ruin[i]) { if (!tl.ruin && this.canSee(x, y)) { this.dust(x, y, 12); this.sparkles(x, y, '#ffe680', 16); } S.ruin[i] = !!tl.ruin; }
-        if (S.exp) { const ex = !!vp.explored[i]; if (ex !== S.exp[i]) { if (ex) this.reveal.set(i, t + Math.random() * 0.18); S.exp[i] = ex; } }
+        if (res !== S.res[i]) { if (!res && S.res[i] && this.canSee(x, y)) { this.wSound('harvest', x, y); this.sparkles(x, y, '#c8ff8a', 12); this.ring(x, y, 'rgba(200,255,160,0.9)', 2); } S.res[i] = res; }
+        if (!!tl.road !== S.road[i]) { if (tl.road && this.canSee(x, y)) { this.dust(x, y, 6); this.wSound('road', x, y); } S.road[i] = !!tl.road; }
+        if (!!tl.camp !== S.camp[i]) { if (!tl.camp && this.canSee(x, y)) { this.wSound('raze', x, y); this.explosion(...this.wp(x, y), false); this.dust(x, y, 12); } S.camp[i] = !!tl.camp; }
+        if (!!tl.ruin !== S.ruin[i]) { if (!tl.ruin && this.canSee(x, y)) { this.wSound('ruin', x, y); this.dust(x, y, 12); this.sparkles(x, y, '#ffe680', 16); } S.ruin[i] = !!tl.ruin; }
+        if (S.exp) { const ex = !!vp.explored[i]; if (ex !== S.exp[i]) { if (ex) { this.reveal.set(i, t + Math.random() * 0.18); if (t - this.revealSndT > 0.8) { this.revealSndT = t; this.wSound('reveal', x, y); } } S.exp[i] = ex; } }
       }
     }
 
@@ -388,23 +428,246 @@
         this.add({ kind: 'ring', x: sx - d * 8, y: sy + 5, r0: 2, r1: 12, w: 1.2, life: 0.5, color: 'rgba(232,248,255,0.9)', flat: true });
         this.add({ kind: 'ring', x: sx + d * 13, y: sy + 5, r0: 2, r1: 12, w: 1.2, life: 0.5, color: 'rgba(232,248,255,0.9)', flat: true, delay: 0.75 });
       }
-      // seasonal weather in view: snowfall in winter, drifting leaves in autumn, petals in spring
-      const se = this.g && G.season(this.g);
-      if (se && se.id !== 'summer' && !SL.settings.reduceMotion) {
-        const hw = this.W / 2 / this.cam.z, hh = this.H / 2 / this.cam.z, rate = se.id === 'winter' ? 40 : 4;
-        // short-lived flakes scattered over the view keep the particle budget small
-        for (let k = 0; k < rate * dt + Math.random() - 0.5; k++) {
-          const x = this.cam.x + (Math.random() * 2 - 1) * hw, y = this.cam.y + (Math.random() * 2 - 1.1) * hh;
-          if (se.id === 'winter') this.add({ kind: 'snow', x, y, vx: 5 + Math.random() * 6, vy: 14 + Math.random() * 10, life: 2.4, world: true });
-          else this.add({ kind: se.id === 'autumn' ? 'leaves' : 'petal', x, y, vx: 10, vy: 10, life: 3.5, world: true, color: se.id === 'autumn' ? (Math.random() < 0.5 ? '#d8842a' : '#b8501a') : (Math.random() < 0.5 ? '#ffb7d5' : '#fff0f6') });
+      // now and then a unit near the middle of the screen makes a noise of its own when you are zoomed in
+      this.nextVoice -= dt;
+      if (this.nextVoice <= 0) {
+        this.nextVoice = 6 + Math.random() * 8;
+        if (this.sound && this.cam.z >= 1.3 && !this.anims.length) {
+          const g = this.g, near = g.units.filter(u => !G.hidden(g, this.viewer, u) && (this.viewer == null || this.canSee(u.x, u.y)) && (() => { const [sx, sy] = this.toScreen(u.x, u.y); return Math.abs(sx - this.W / 2) < this.W * 0.35 && Math.abs(sy - this.H / 2) < this.H * 0.35; })());
+          if (near.length) { const u = near[(Math.random() * near.length) | 0]; this.uSound('voice', u.type, u.owner, u.boat, u.x, u.y, 0.32); this.uf(u.id).pick = this.t; }
         }
       }
       if (this.stormSpots) for (const [sx, sy] of this.stormSpots) if (Math.random() < dt * 0.25) {
         this.add({ kind: 'flash', x: sx, y: sy - 30, r: 60, life: 0.18, color: 'rgba(220,235,255,0.9)', world: true });
         this.add({ kind: 'bolt', x: sx + (Math.random() - 0.5) * 20, y: sy - 40, life: 0.22, world: true });
-        if (SL.sfx) SL.sfx('thunder');
+        if (this.sound && SL.sfx) { const [pn, vl] = this.sndAt(sx, sy); SL.sfx('thunder', pn, vl); }
       }
       if (this.smokeSpots) for (const [sx, sy, lv] of this.smokeSpots) if (Math.random() < 0.012 * lv) this.add({ kind: 'smoke', x: sx + (Math.random() - 0.5) * 14, y: sy - 24, vx: 4, vy: -9, life: 2.2, color: 'rgba(225,225,232,0.5)', alpha: 0.5, grow: 4 });
+    }
+
+
+    // =================== weather that follows the camera ===================
+    // Every half second, look at the land around the middle of the screen: its climate, trees, water and
+    // mountains, the season and the zoom decide what falls from the sky and what you hear.
+    weatherEnv() {
+      const g = this.g, w = g.map.w, h = g.map.h;
+      const [tx, ty] = this.toTile(this.W / 2, this.H / 2);
+      const R = cl(Math.round(4 / this.cam.z) + 1, 2, 9);
+      const e = { n: 0, water: 0, mtn: 0, forest: 0, fog: 0, cold: 0, hot: 0, dry: 0, humid: 0, dead: 0, mush: 0, crystal: 0, cherry: 0, silver: 0, camp: 0, city: 0, storm: 0, spots: [], shore: [] };
+      const DRY = new Set(['cactus', 'acacia', 'baobab']), HUMID = new Set(['jungle', 'palm', 'bamboo', 'willow', 'cypress', 'coral']);
+      for (let y = ty - R; y <= ty + R; y++) for (let x = tx - R; x <= tx + R; x++) {
+        e.n++;
+        const t = G.T(g, x, y);
+        if (!t) { e.water++; continue; }
+        if (this.viewer != null && this.viewer >= 0 && !G.explored(g, this.viewer, x, y)) { e.fog++; continue; }
+        const tree = (SL.FACTIONS[t.biome] || { biome: {} }).biome.tree, cli = SL.climateOf(t.biome);
+        if (G.isWater(t)) { e.water++; if (G.inStorm(g, x, y)) e.storm++; if (e.spots.length < 24) e.spots.push([x, y]); continue; }
+        if (t.t === 'mountain') e.mtn++; else if (t.t === 'forest') e.forest++;
+        if (cli === 'cold') e.cold++; else if (cli === 'hot') e.hot++;
+        if (DRY.has(tree)) e.dry++; if (HUMID.has(tree)) e.humid++;
+        if (tree === 'dead') e.dead++; else if (tree === 'mushroom') e.mush++; else if (tree === 'crystal') e.crystal++; else if (tree === 'cherry') e.cherry++; else if (tree === 'silver') e.silver++;
+        if (t.camp) e.camp++; if (t.city >= 0) e.city++;
+        if (e.shore.length < 30 && U.DIRS8.some(([dx, dy]) => { const n = G.T(g, x + dx, y + dy); return n && G.isWater(n); })) e.shore.push([x, y]);
+      }
+      const land = Math.max(1, e.n - e.water - e.fog);
+      for (const k of ['mtn', 'forest', 'cold', 'hot', 'dry', 'humid', 'dead', 'mush', 'crystal', 'cherry', 'silver']) e[k] /= land;
+      e.landF = land / e.n; e.waterF = e.water / e.n; e.fogF = e.fog / e.n; e.tx = tx; e.ty = ty;
+      return e;
+    }
+    weather(dt) {
+      const g = this.g, t = this.t, z = this.cam.z;
+      this.envT -= dt;
+      if (this.envT <= 0 || !this.env) {
+        this.envT = 0.5;
+        const e = this.env = this.weatherEnv();
+        const se = g.flags && g.flags.weather === false ? null : G.season(g), sid = se ? se.id : 'summer';
+        // a slow, shifting rain front that differs from place to place
+        const front = 0.5 + 0.5 * Math.sin(t / 37 + e.tx * 0.23) * Math.sin(t / 53 + e.ty * 0.19 + 1.3);
+        const temperate = Math.max(0, 1 - e.cold - e.hot);
+        const wetChance = e.humid * 0.55 + temperate * ({ spring: 0.45, summer: 0.18, autumn: 0.62, winter: 0.3 }[sid]) + e.waterF * 0.15 - e.dry * 0.6;
+        let wet = cl((front - (1 - wetChance)) * 4, 0, 1);
+        wet = Math.max(wet, cl(e.storm / 4, 0, 1));
+        const freezing = e.cold * (sid === 'winter' ? 1 : sid === 'summer' ? 0 : 0.5) + temperate * (sid === 'winter' ? 0.7 : 0);
+        const T = this.wxT = {
+          rain: wet * (1 - cl(freezing * 1.4, 0, 1)) * (z < 0.55 ? 0.5 : 1),
+          snow: Math.max(sid === 'winter' ? 0.3 * (1 - e.hot) : 0, e.cold * ({ spring: 0.08, summer: 0, autumn: 0.2, winter: 0.6 }[sid] + e.mtn * 0.3), wet * cl(freezing * 1.4, 0, 1)) * (1 - e.waterF * 0.5),
+          dust: e.dry * (1 - wet) * 0.9 * cl(z, 0.35, 1),
+          ash: e.dead * 0.9,
+          flies: (e.humid * 0.8 + e.mush * 0.5 + (sid === 'summer' ? temperate * e.forest * 0.6 : 0)) * (1 - wet * 0.7) * (z >= 0.9 ? 1 : 0),
+          spores: e.mush * (z >= 0.8 ? 1 : 0),
+          glitter: (e.crystal + e.silver * 0.6) * (z >= 0.8 ? 1 : 0),
+          petals: (e.cherry * (sid === 'winter' ? 0.2 : 1) + (sid === 'spring' ? temperate * 0.4 : 0)) * (1 - wet),
+          leaves: sid === 'autumn' ? temperate * (0.4 + e.forest) * (1 - wet * 0.5) : 0,
+          pollen: (sid === 'summer' || sid === 'spring') ? temperate * (0.3 + e.forest * 0.5) * (1 - wet) * (z >= 1 ? 1 : 0) : 0,
+          spray: e.waterF > 0.25 ? e.waterF * (z >= 0.9 ? 1 : 0.3) : 0,
+          mist: cl((e.humid * 0.5 + e.waterF * 0.3 + (sid === 'autumn' ? 0.3 : 0) + wet * 0.3) - 0.25, 0, 0.8) * (z >= 0.7 ? 1 : 0.4),
+          clouds: cl((0.95 - z) / 0.45, 0, 1),
+        };
+        { const alive = cl(1 - e.dead * 1.5 - e.crystal, 0, 1); T.petals *= alive; T.pollen *= alive; T.leaves *= alive; }
+        if (SL.settings.reduceMotion) for (const k in T) if (k !== 'clouds') T[k] *= 0.35;
+        // sound bed
+        if (this.sound && SL.ambience) {
+          SL.ambience.set({
+            wind: cl(0.25 + e.mtn * 0.8 + (z < 0.8 ? 0.4 : 0) + T.snow * 0.5 + T.dust * 0.5 + e.fogF * 0.3, 0, 1),
+            rain: cl(T.rain * 1.1, 0, 1), waves: cl(e.waterF * 1.2 * cl(z, 0.4, 1.4), 0, 1),
+            birds: cl((e.forest * 0.9 + 0.15) * (1 - wet) * (sid === 'winter' ? 0.2 : 1) * (1 - e.dead) * (z > 0.7 ? 1 : 0.3), 0, 1),
+            crickets: cl(T.flies * 0.9 + (sid === 'summer' ? e.landF * 0.2 : 0), 0, 1),
+            fire: cl(e.camp * 0.5 + e.dead * 0.4 + e.city * 0.05, 0, 1),
+          });
+        } else if (SL.ambience && !this.sound) SL.ambience.stop();
+      }
+      // ease toward the target so weather fades in and out
+      const I = this.wxI, T = this.wxT || {};
+      for (const k in I) I[k] += ((T[k] || 0) - I[k]) * Math.min(1, dt * 0.6);
+      this.windA += dt * 0.03;
+      const wind = Math.cos(this.windA) * 0.6 + 0.4, W = this.W, H = this.H;
+      // ---- screen-space weather: rain, snow, dust, ash ----
+      const spawn = (rate, f) => { let n = rate * dt; while (n > 0) { if (n >= 1 || Math.random() < n) f(); n--; } };
+      if (I.rain > 0.02) spawn(320 * I.rain, () => this.wx.push({ k: 'rain', x: Math.random() * (W + 200) - 100, y: -20 - Math.random() * 60, vx: -60 - wind * 140, vy: 820 + Math.random() * 260, life: 0.25 + Math.random() * (H / 900), age: 0 }));
+      if (I.snow > 0.02) spawn(110 * I.snow, () => this.wx.push({ k: 'snow', x: Math.random() * (W + 200) - 100, y: -10, vx: -10 - wind * 40, vy: 40 + Math.random() * 40, r: 1 + Math.random() * 1.8 * cl(z, 0.6, 1.6), ph: Math.random() * 6, life: H / 50, age: 0 }));
+      if (I.dust > 0.02) { spawn(30 * I.dust, () => this.wx.push({ k: 'dust', x: W + 10, y: Math.random() * H, vx: -(240 + Math.random() * 200) * (0.5 + wind), vy: (Math.random() - 0.5) * 20, len: 20 + Math.random() * 50, life: 3, age: 0 })); spawn(18 * I.dust, () => this.wx.push({ k: 'mote', x: Math.random() * W, y: Math.random() * H, vx: -40 - wind * 60, vy: -5, r: 1 + Math.random() * 1.5, life: 2 + Math.random() * 2, age: 0 })); }
+      if (I.ash > 0.02) spawn(40 * I.ash, () => { const emb = Math.random() < 0.15; this.wx.push({ k: emb ? 'emb' : 'ash', x: Math.random() * (W + 100), y: emb ? H + 5 : -10, vx: -15 - wind * 20, vy: emb ? -(30 + Math.random() * 40) : 25 + Math.random() * 25, r: 1 + Math.random() * 1.6, ph: Math.random() * 6, life: H / 30, age: 0 }); });
+      for (const p of this.wx) { p.age += dt; p.x += p.vx * dt + (p.k === 'snow' || p.k === 'ash' ? Math.sin(p.age * 1.7 + p.ph) * 14 * dt : 0); p.y += p.vy * dt; }
+      const nw = [];
+      for (const p of this.wx) {
+        if (p.age < p.life && p.y < H + 30 && p.y > -80 && p.x > -150 && p.x < W + 150) nw.push(p);
+        else if (p.k === 'rain' && p.y < H + 30 && Math.random() < 0.5) nw.push({ k: 'splash', x: p.x, y: p.y, vx: 0, vy: 0, life: 0.25, age: 0 });
+      }
+      this.wx = nw.length > 1400 ? nw.slice(-1400) : nw;
+      if (I.rain > 0.75 && Math.random() < dt * 0.05) { this.flashA = 0.5; if (this.sound && SL.sfx) setTimeout(() => SL.sfx('thunder', (Math.random() - 0.5) * 1.2, 0.8), 300 + Math.random() * 900); }
+      this.flashA = Math.max(0, this.flashA - dt * 2.5);
+      // ---- world-space life: fireflies, spores, glitter, petals, leaves, pollen, butterflies, sea spray, mist ----
+      if (!this.fxOn) return;
+      const hw = W / 2 / z, hh = H / 2 / z, rx = () => this.cam.x + (Math.random() * 2 - 1) * hw, ry = () => this.cam.y + (Math.random() * 2 - 1) * hh;
+      const area = cl((hw * hh) / 90000, 0.3, 3) * (this.particles.length > 600 ? 0 : 1);
+      if (I.flies > 0.03) spawn(6 * I.flies * area, () => this.add({ kind: 'firefly', x: rx(), y: ry(), vx: (Math.random() - 0.5) * 10, vy: -3, life: 3 + Math.random() * 3, ph: Math.random() * 6, color: Math.random() < 0.7 ? '#e8ff7a' : '#9affd0' }));
+      if (I.spores > 0.03) spawn(7 * I.spores * area, () => this.add({ kind: 'spore', x: rx(), y: ry(), vx: (Math.random() - 0.5) * 6, vy: -6 - Math.random() * 6, life: 4, ph: Math.random() * 6, color: Math.random() < 0.5 ? '#c890ff' : '#90f0ff' }));
+      if (I.glitter > 0.03) spawn(8 * I.glitter * area, () => this.add({ kind: 'sparkle', x: rx(), y: ry(), vx: 0, vy: -4, life: 1.1, color: Math.random() < 0.5 ? '#e8f0ff' : '#c8a0ff' }));
+      if (I.petals > 0.03) spawn(10 * I.petals * area, () => this.add({ kind: 'petal', x: rx() + hw * 0.3, y: this.cam.y - hh + Math.random() * hh, vx: -14 - wind * 10, vy: 9 + Math.random() * 6, life: 4, color: Math.random() < 0.5 ? '#ffb7d5' : '#fff0f6' }));
+      if (I.leaves > 0.03) spawn(10 * I.leaves * area, () => this.add({ kind: 'leaves', x: rx() + hw * 0.3, y: this.cam.y - hh + Math.random() * hh, vx: -16 - wind * 12, vy: 10 + Math.random() * 6, life: 4, color: ['#d8842a', '#b8501a', '#e0b030'][(Math.random() * 3) | 0] }));
+      if (I.pollen > 0.03) { spawn(6 * I.pollen * area, () => this.add({ kind: 'pollen', x: rx(), y: ry(), vx: -6 - wind * 6, vy: -2, life: 4, ph: Math.random() * 6, color: '#fff6c0' })); if (Math.random() < dt * 0.6 * I.pollen) this.add({ kind: 'butterfly', x: rx(), y: ry(), vx: (Math.random() < 0.5 ? -1 : 1) * 14, vy: -4, life: 6, ph: Math.random() * 6, color: ['#ffd23f', '#ff8ad0', '#8ad0ff', '#ffffff'][(Math.random() * 4) | 0] }); }
+      const e = this.env;
+      if (I.spray > 0.05 && e && e.shore.length && Math.random() < dt * 4 * I.spray) {
+        const [x, y] = e.shore[(Math.random() * e.shore.length) | 0], [sx, sy] = this.wp(x, y);
+        for (let i = 0; i < 4; i++) this.add({ kind: 'spark', x: sx + (Math.random() - 0.5) * 30, y: sy + 6, vx: (Math.random() - 0.5) * 30, vy: -30 - Math.random() * 20, g: 90, life: 0.5, color: 'rgba(240,252,255,0.9)' });
+      }
+      if (I.mist > 0.05 && this.particles.filter(q => q.kind === 'mist').length < 7 * I.mist + 1 && Math.random() < dt * 1.5) this.add({ kind: 'mist', x: rx() + hw * 0.4, y: ry(), vx: -6 - wind * 6, vy: 0, life: 14, r: 50 + Math.random() * 60, alpha: 0.18 * I.mist });
+    }
+    // soft puffs used by mist and high clouds, drawn once
+    puffSprite() {
+      if (this._puff) return this._puff;
+      const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+      const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+      return (this._puff = c);
+    }
+    cloudSprite(k) {
+      this._cs = this._cs || [];
+      if (this._cs[k]) return this._cs[k];
+      const c = document.createElement('canvas'); c.width = 320; c.height = 160; const x = c.getContext('2d'), pf = this.puffSprite();
+      const r = U.makeRng(77 + k * 13);
+      for (let i = 0; i < 16; i++) { const px = 100 + r() * 120, py = 78 + r() * 18 - Math.abs(px - 160) * 0.12, rr = 26 + r() * 30 - Math.abs(px - 160) * 0.1; x.globalAlpha = 0.5 + r() * 0.4; x.drawImage(pf, px - rr, py - rr * 0.7, rr * 2, rr * 1.4); }
+      // a shaded underside
+      x.globalCompositeOperation = 'source-atop'; const gr = x.createLinearGradient(0, 40, 0, 150); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(120,140,170,0.55)'); x.fillStyle = gr; x.fillRect(0, 0, 320, 160);
+      return (this._cs[k] = c);
+    }
+    // screen-space pass: precipitation, flashes and the weather tint
+    drawWeather(ctx) {
+      const I = this.wxI, W = this.W, H = this.H;
+      // a gentle colour grade per season
+      const se = this.g && this.g.flags && this.g.flags.weather !== false && G.season(this.g);
+      const GR = { spring: 'rgba(255,240,220,0.05)', summer: 'rgba(255,214,140,0.07)', autumn: 'rgba(230,140,60,0.08)', winter: 'rgba(150,190,255,0.09)' };
+      if (se && GR[se.id]) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = GR[se.id].replace(/[\d.]+\)$/, m => (parseFloat(m) * 3).toFixed(2) + ')'); ctx.fillRect(0, 0, W, H); ctx.restore(); }
+      const tint = I.rain > 0.02 ? 'rgba(18,28,46,' + (0.2 * I.rain).toFixed(3) + ')' : null;
+      if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, 0, W, H); }
+      if (I.dust > 0.05) { ctx.fillStyle = 'rgba(214,170,100,' + (0.04 * I.dust).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+      if (I.ash > 0.05) { ctx.fillStyle = 'rgba(70,30,28,' + (0.07 * I.ash).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+      if (I.snow > 0.05) { ctx.fillStyle = 'rgba(225,236,250,' + (0.05 * I.snow).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+      if (this.wx.length) {
+        ctx.save(); ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(200,220,245,0.45)'; ctx.lineWidth = 1.1; ctx.beginPath();
+        for (const p of this.wx) if (p.k === 'rain') { ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.022, p.y - p.vy * 0.022); }
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(220,235,255,0.5)'; ctx.lineWidth = 0.8;
+        for (const p of this.wx) if (p.k === 'splash') { const k = cl(p.age / p.life, 0, 1); ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.ellipse(p.x, p.y, 2 + k * 5, 1 + k * 2, 0, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#ffffff';
+        for (const p of this.wx) if (p.k === 'snow') { ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); }
+        ctx.strokeStyle = 'rgba(230,200,150,0.35)'; ctx.lineWidth = 1;
+        ctx.globalAlpha = 1; ctx.beginPath();
+        for (const p of this.wx) if (p.k === 'dust') { ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + p.len, p.y + 1); }
+        ctx.stroke();
+        for (const p of this.wx) {
+          if (p.k === 'mote') { ctx.globalAlpha = 0.5 * Math.sin(Math.PI * p.age / p.life); ctx.fillStyle = '#f0d8a8'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); }
+          else if (p.k === 'ash') { ctx.globalAlpha = 0.7; ctx.fillStyle = '#5a5250'; ctx.fillRect(p.x, p.y, p.r * 1.6, p.r); }
+          else if (p.k === 'emb') { ctx.globalAlpha = 0.9 * (1 - p.age / p.life); ctx.fillStyle = '#ff9a3a'; ctx.shadowColor = '#ff6a1a'; ctx.shadowBlur = 6; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0; }
+        }
+        ctx.restore();
+      }
+      if (this.flashA > 0) { ctx.fillStyle = 'rgba(235,242,255,' + this.flashA.toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+    }
+
+    // =================== fog of war ===================
+    // One pixel per tile, drawn through the isometric transform with smoothing: the fog edge becomes a soft
+    // gradient instead of a hard tile border. A drifting mist texture then rolls over unseen land.
+    fogMasks(g, viewer, live) {
+      const w = g.map.w, h = g.map.h;
+      if (!this._fm || this._fm.w !== w || this._fm.h !== h) {
+        const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); return { c, x, d: x.createImageData(w, h) }; };
+        this._fm = { w, h, dim: mk(), mist: mk() };
+      }
+      const F = this._fm, p = g.players[viewer], dd = F.dim.d.data, md = F.mist.d.data;
+      for (let i = 0; i < w * h; i++) {
+        const ex = p.explored[i], vis = live ? live[i] : ex, j = i * 4;
+        dd[j] = 8; dd[j + 1] = 16; dd[j + 2] = 32; dd[j + 3] = !ex ? 60 : !vis ? 95 : 0;
+        md[j] = 236; md[j + 1] = 242; md[j + 2] = 250; md[j + 3] = !ex ? 255 : !vis ? 46 : 0;
+      }
+      F.dim.x.putImageData(F.dim.d, 0, 0); F.mist.x.putImageData(F.mist.d, 0, 0);
+      return F;
+    }
+    mistPattern() {
+      if (this._mp) return this._mp;
+      const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), img = x.createImageData(N, N);
+      // tileable value noise, three octaves
+      const lat = (g, seed) => { const r = U.makeRng(seed), a = []; for (let i = 0; i < g * g; i++) a.push(r()); return a; };
+      const oct = [[4, lat(4, 11), 0.55], [8, lat(8, 23), 0.3], [16, lat(16, 37), 0.15]];
+      const sm = k => k * k * (3 - 2 * k);
+      for (let y = 0; y < N; y++) for (let xx = 0; xx < N; xx++) {
+        let v = 0;
+        for (const [gsz, L, amp] of oct) {
+          const fx = xx / N * gsz, fy = y / N * gsz, x0 = Math.floor(fx), y0 = Math.floor(fy), kx = sm(fx - x0), ky = sm(fy - y0);
+          const q = (a, b) => L[((b % gsz) * gsz) + (a % gsz)];
+          v += amp * ((q(x0, y0) * (1 - kx) + q(x0 + 1, y0) * kx) * (1 - ky) + (q(x0, y0 + 1) * (1 - kx) + q(x0 + 1, y0 + 1) * kx) * ky);
+        }
+        const j = (y * N + xx) * 4; img.data[j] = img.data[j + 1] = img.data[j + 2] = 255; img.data[j + 3] = Math.round(cl((v - 0.25) * 1.6, 0, 1) * 255);
+      }
+      x.putImageData(img, 0, 0);
+      return (this._mp = { c, pat: null });
+    }
+    drawFogDim(ctx, F) {
+      ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.transform(A.TW / 2, A.TH / 2, -A.TW / 2, A.TH / 2, 0, A.DEPTH * 0.5);
+      ctx.drawImage(F.dim.c, -0.5, -0.5);
+      ctx.restore();
+    }
+    drawMist(ctx, F) {
+      const k = 1 / 3, W = Math.ceil(this.W * k), H = Math.ceil(this.H * k), z = this.cam.z;
+      if (!this._mc || this._mc.width !== W || this._mc.height !== H) { this._mc = document.createElement('canvas'); this._mc.width = W; this._mc.height = H; this._mcx = this._mc.getContext('2d'); this._mp && (this._mp.pat = null); }
+      const m = this._mcx, mp = this.mistPattern();
+      if (!mp.pat) mp.pat = m.createPattern(mp.c, 'repeat');
+      const toWorld = () => m.setTransform(k * z, 0, 0, k * z, k * (this.W / 2 - this.cam.x * z), k * (this.H / 2 - this.cam.y * z));
+      m.globalCompositeOperation = 'source-over'; m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, W, H);
+      toWorld(); m.imageSmoothingEnabled = true; m.transform(A.TW / 2, A.TH / 2, -A.TW / 2, A.TH / 2, 0, 0); m.drawImage(F.mist.c, -0.5, -0.5);
+      // two drifting layers of mist, kept inside the fog
+      m.globalCompositeOperation = 'source-in';
+      const t = this.t, x0 = this.cam.x - this.W / z, y0 = this.cam.y - this.H / z;
+      toWorld(); m.translate(t * 7, t * 2.5); m.scale(2.6, 1.6); m.fillStyle = mp.pat; m.globalAlpha = 1;
+      m.fillRect((x0 - t * 7) / 2.6 - 200, (y0 - t * 2.5) / 1.6 - 200, this.W * 2 / z / 2.6 + 400, this.H * 2 / z / 1.6 + 400);
+      m.globalCompositeOperation = 'source-atop';
+      toWorld(); m.translate(-t * 4, t * 1.2); m.scale(1.4, 0.9); m.globalAlpha = 0.6;
+      m.fillRect((x0 + t * 4) / 1.4 - 200, (y0 - t * 1.2) / 0.9 - 200, this.W * 2 / z / 1.4 + 400, this.H * 2 / z / 0.9 + 400);
+      m.globalAlpha = 1;
+      ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 0.8; ctx.drawImage(this._mc, 0, 0, this.W, this.H); ctx.restore();
     }
 
     // =================== sprite cache for static tile blocks ===================
@@ -419,7 +682,7 @@
         c = document.createElement('canvas'); c.width = Math.ceil(W * sc); c.height = Math.ceil(H * sc);
         const x = c.getContext('2d'); x.scale(sc, sc);
         if (kind === 'land') A.drawLandBlock(x, hw + pad, hh + pad, 1, col, seed);
-        else { const oy = A.DEPTH * 0.75; A.poly(x, A.diamond(hw + pad, hh + pad + oy, hw, hh), col === 'ocean' ? '#2b74b8' : '#4fb3e0'); }
+        else A.drawWaterBase(x, hw + pad, hh + pad, 1, col === 'ocean');
         c._ox = hw + pad; c._oy = hh + pad; c._w = W; c._h = H;
         this.sprites.set(key, c);
       }
@@ -548,7 +811,7 @@
             ctx.globalAlpha = 0.9; A.ell(ctx, cx, gy - 1 - b * 1.2, 5.5 + b * 0.6, 2.8 + b * 0.3, '#ffffff'); ctx.globalAlpha = 1;
           }
           // explored land outside current sight is dimmed: it may hide enemies
-          if (live && !live[i]) { ctx.globalAlpha = 0.34; A.poly(ctx, [cx - hw, gy, cx, gy - hh, cx + hw, gy, cx + hw, gy + A.DEPTH, cx, gy + hh + A.DEPTH, cx - hw, gy + A.DEPTH], '#0c1628'); ctx.globalAlpha = 1; }
+          if (live && !live[i]) { ctx.globalAlpha = 0.2; A.poly(ctx, [cx - hw, gy, cx, gy - hh, cx + hw, gy, cx + hw, gy + A.DEPTH, cx, gy + hh + A.DEPTH, cx - hw, gy + A.DEPTH], '#0c1628'); ctx.globalAlpha = 1; }
           const marks = seenBy[i];
           if (marks) for (const m of marks) this.drawSeenMarker(ctx, m, cx, gy + (water ? 0 : 0), t);
           if (water && g.storms && g.storms.some(st => st.x === x && st.y === y)) stormSpots.push([cx, gy]);
@@ -573,6 +836,19 @@
       for (const gh of this.ghosts) this.drawGhost(ctx, gh, t);
       this.drawProjectiles(ctx, t);
       for (const p of this.particles) if (p.world) this.drawFx(ctx, p);
+      // soft fog: a smooth dark falloff over land you remember, then rolling mist over what you have not seen
+      if (fogOn && SL.settings.softFog !== false) { const F = this.fogMasks(g, viewer, live); this.drawFogDim(ctx, F); ctx.save(); ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.drawMist(ctx, F); ctx.restore(); }
+      // zoomed far out, high clouds drift over the whole map
+      if (this.fxOn && this.wxI.clouds > 0.02 && this.hclouds) {
+        const span = (w + h) * hw, [ox] = this.iso(0, 0);
+        for (const c of this.hclouds) {
+          c.x += c.v * this.dt / 300; if (c.x > 1.25) { c.x = -0.25; c.y = Math.random(); }
+          const px = ox - span / 2 + c.x * span * 1.1, py = c.y * (w + h) * hh - 40, sc = c.s * (1.5 + (w + h) / 40);
+          ctx.globalAlpha = 0.1 * this.wxI.clouds; ctx.drawImage(this.cloudSprite(c.k), px - 160 * sc + 30, py - 80 * sc + 90, 320 * sc, 160 * sc * 0.9);
+          ctx.globalAlpha = 0.38 * this.wxI.clouds; ctx.drawImage(this.cloudSprite(c.k), px - 160 * sc, py - 80 * sc, 320 * sc, 160 * sc);
+        }
+        ctx.globalAlpha = 1;
+      }
       // ambient: drifting cloud shadows and birds above everything
       if (this.fxOn) {
         const span = (w + h) * hw;
@@ -592,6 +868,7 @@
         this.drawCityLabel(ctx, c);
       }
       ctx.restore();
+      if (this.fxOn) this.drawWeather(ctx);
     }
     // compose the pose for a unit: director pose + one-shot fx + idle fidgets
     poseFor(key, t, base) {
@@ -705,6 +982,10 @@
         case 'plus': ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = p.color; ctx.fillRect(p.x - 2.5, p.y - 0.8, 5, 1.6); ctx.fillRect(p.x - 0.8, p.y - 2.5, 1.6, 5); ctx.restore(); return;
         case 'soul': { ctx.save(); ctx.globalAlpha = a * 0.85; const xx = p.x + Math.sin(age * 6 + p.ph) * 3; const gr = ctx.createRadialGradient(xx, p.y, 0, xx, p.y, 7); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.4, p.color); gr.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(xx, p.y, 7, 0, Math.PI * 2); ctx.fill(); ctx.restore(); return; }
         case 'bolt': { ctx.save(); ctx.globalAlpha = a; ctx.shadowColor = '#cfe8ff'; ctx.shadowBlur = 8; const pts = [p.x, p.y]; let yy = p.y, xx = p.x; for (let q = 0; q < 5; q++) { xx += (Math.random() - 0.5) * 10; yy += 8; pts.push(xx, yy); } A.line(ctx, pts, '#f4faff', 1.8); ctx.restore(); return; }
+        case 'firefly': { const b = 0.5 + 0.5 * Math.sin(age * 5 + p.ph); ctx.save(); ctx.globalAlpha = Math.min(1, a * 3, k * 6) * b; ctx.shadowColor = p.color; ctx.shadowBlur = 8; A.circ(ctx, p.x + Math.sin(age * 1.7 + p.ph) * 6, p.y + Math.cos(age * 1.3 + p.ph) * 3, 1.3, p.color, 6); ctx.restore(); return; }
+        case 'spore': case 'pollen': { ctx.save(); ctx.globalAlpha = Math.min(1, a * 3, k * 5) * (p.kind === 'spore' ? 0.8 : 0.6); A.circ(ctx, p.x + Math.sin(age * 1.4 + p.ph) * 5, p.y, p.kind === 'spore' ? 1.4 : 0.9, p.color, 6); ctx.restore(); return; }
+        case 'butterfly': { const xx = p.x + Math.sin(age * 1.1 + p.ph) * 14, yy = p.y + Math.sin(age * 2.3 + p.ph) * 6, f = Math.abs(Math.sin(age * 14 + p.ph)); ctx.save(); ctx.globalAlpha = Math.min(1, a * 3, k * 5); A.ell(ctx, xx, yy + 22, 1.6, 0.6, 'rgba(0,0,0,0.15)'); A.poly(ctx, [xx, yy, xx - 3.2 * f, yy - 2.6, xx - 2.6 * f, yy + 1.6], p.color); A.poly(ctx, [xx, yy, xx + 3.2 * f, yy - 2.6, xx + 2.6 * f, yy + 1.6], U.shade(p.color, -0.15)); ctx.restore(); return; }
+        case 'mist': { ctx.save(); ctx.globalAlpha = (p.alpha || 0.15) * Math.sin(Math.PI * k); ctx.drawImage(this.puffSprite(), p.x - p.r, p.y - p.r * 0.45, p.r * 2, p.r * 0.9); ctx.restore(); return; }
         case 'fish': { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.vy, p.vx)); A.poly(ctx, [-4, 0, 0, -2, 3, 0, 0, 2], p.color); A.poly(ctx, [-4, 0, -7, -2, -7, 2], '#e08a30'); ctx.restore(); return; }
         default: A.drawParticle(ctx, p, 1);
       }

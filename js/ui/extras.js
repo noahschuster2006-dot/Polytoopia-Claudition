@@ -218,7 +218,7 @@
         } else {
           const r = G.applyAction(g, e);
           if (r && (name === 'train' || name === 'capture' || name === 'buildWonder' || name === 'doTileAction')) await sleep(140);
-          if (name === 'buildWonder' && r) { const c = G.city(g, e[2]); if (c) { view.confetti(c.x, c.y); SL.sfx('wonder'); } await sleep(500); }
+          if (name === 'buildWonder' && r) { const c = G.city(g, e[2]); if (c) { view.confetti(c.x, c.y); } await sleep(500); }
         }
         g.events = [];
       }

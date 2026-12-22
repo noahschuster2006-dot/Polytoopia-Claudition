@@ -473,7 +473,7 @@
     ctx.save();
     ctx.translate(gx, gy);
     // shadow stays on the ground and shrinks while hopping
-    if (!o.boat) { const sh = 1 - Math.min(0.5, (ps.hop || 0) / 16); A.ell(ctx, 0, 0, 9 * s * sh * (L.super ? 1.35 : 1), 3 * s * sh, 'rgba(0,0,0,' + (0.22 * (o.alpha == null ? 1 : o.alpha)).toFixed(3) + ')'); }
+    if (!o.boat) { const sh = 1 - Math.min(0.5, (ps.hop || 0) / 16), al = o.alpha == null ? 1 : o.alpha, sz = s * sh * (L.super ? 1.35 : 1) * (L.big || L.body === 'giant' || L.body === 'dragon' ? 1.25 : 1); A.ell(ctx, 0.8, 0.4, 12 * sz, 4.2 * sz, 'rgba(0,0,0,' + (0.09 * al).toFixed(3) + ')'); A.ell(ctx, 0.4, 0.2, 8.5 * sz, 2.9 * sz, 'rgba(0,0,0,' + (0.2 * al).toFixed(3) + ')'); }
     if (ps.spawn != null && ps.spawn < 1) { const k = ps.spawn, e = k < 0.6 ? (k / 0.6) * 1.18 : 1.18 - (k - 0.6) / 0.4 * 0.18; ctx.scale(e, e); }
     ctx.translate(ps.dx || 0, -(ps.hop || 0) + (ps.dy || 0));
     if (ps.rot) ctx.rotate(ps.rot);

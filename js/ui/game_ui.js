@@ -132,7 +132,7 @@
       const u = G.unitAt(g, x, y); sel.uid = u.id;
       view.uf(u.id).pick = view.t;
       if (u.owner === g.current && cur().human) { view.moves = G.moveTargets(g, u); view.attacks = G.attackTargets(g, u); }
-      SL.sfx('select');
+      SL.sfx('click'); view.uSound('voice', u.type, u.owner, u.boat, u.x, u.y, 0.9);
     } else if (kind === 'city') {
       const c = G.cityAt(g, x, y); sel.cid = c.id;
       view.hl = U.area(c.x, c.y, c.border, g.map.w, g.map.h).filter(([a, b]) => G.T(g, a, b).terr === c.id);
@@ -204,7 +204,7 @@
       }
       body.append(h('div', { class: 'dim', style: 'font-size:12px' }, canT ? 'Train a unit:' : (G.unitAt(g, c.x, c.y) ? 'Move the unit out of the city to train.' : 'Unit limit reached — level up the city.')), train);
       const ws = G.wonderStatus(g, c);
-      if (ws && !ws.built) body.append(h('div', { class: 'actions' }, h('button', { class: 'act wonderbtn', disabled: !ws.ok, title: SL.WONDER_BONUS[ws.w.bonus].desc + ' +' + SL.WONDER_SCORE + ' score.' + (ws.ok ? '' : ' ' + ws.why), onclick: () => { if (G.buildWonder(g, c.id)) { SL.sfx('wonder'); W.toast('✦ The ' + ws.w.name + ' rises over ' + c.name + '!'); view.confetti(c.x, c.y); view.ring(c.x, c.y, '#ffe680', 4, true); afterAction(); reselect(); } } }, '✦ Build ' + ws.w.name, h('span', { class: 'c' }, '★' + SL.WONDER_COST)), h('span', { class: 'dim', style: 'font-size:11px' }, SL.WONDER_BONUS[ws.w.bonus].name + ': ' + SL.WONDER_BONUS[ws.w.bonus].desc)));
+      if (ws && !ws.built) body.append(h('div', { class: 'actions' }, h('button', { class: 'act wonderbtn', disabled: !ws.ok, title: SL.WONDER_BONUS[ws.w.bonus].desc + ' +' + SL.WONDER_SCORE + ' score.' + (ws.ok ? '' : ' ' + ws.why), onclick: () => { if (G.buildWonder(g, c.id)) { W.toast('✦ The ' + ws.w.name + ' rises over ' + c.name + '!'); view.confetti(c.x, c.y); view.ring(c.x, c.y, '#ffe680', 4, true); afterAction(); reselect(); } } }, '✦ Build ' + ws.w.name, h('span', { class: 'c' }, '★' + SL.WONDER_COST)), h('span', { class: 'dim', style: 'font-size:11px' }, SL.WONDER_BONUS[ws.w.bonus].name + ': ' + SL.WONDER_BONUS[ws.w.bonus].desc)));
       const ups = G.cityUpgrades(g, c);
       if (ups.length) {
         const row = h('div', { class: 'actions' });
@@ -240,7 +240,6 @@
     busy = true;
     const res = G.move(g, u, x, y);
     view.moves = null; view.attacks = [];
-    SL.sfx('move');
     await view.play({ type: 'move', uid: u.id, path: res.path });
     for (const tr of res.trample) view.burst(tr.x, tr.y, '#ff8040', '-' + tr.dmg);
     busy = false;
@@ -266,12 +265,12 @@
     const x = u.x, y = u.y;
     const res = G.doUnitAction(g, u, a.id);
     if (!res) return;
-    if (a.id === 'capture') { SL.sfx('capture'); W.toast((res.city ? res.city.name : 'City') + ' is now yours!'); view.burst(x, y, '#ffe04a', '★'); }
+    if (a.id === 'capture') { W.toast((res.city ? res.city.name : 'City') + ' is now yours!'); view.burst(x, y, '#ffe04a', '★'); }
     else if (a.id === 'ruin') { SL.sfx('coin'); W.toast('🏛 ' + res.reward); }
-    else if (a.id === 'raze') { SL.sfx('capture'); W.toast('🔥 Camp razed: +' + SL.CAMP_BOUNTY + '★'); view.burst(x, y, '#ff8a2a', 'Razed!'); view.explosion && view.explosion(x, y); }
-    else if (a.id === 'heal') { SL.sfx('levelup'); for (const hh of res.healed) if (hh.amt) view.burst(hh.x, hh.y, '#7ee06a', '+' + hh.amt); }
-    else if (a.id === 'explode') { SL.sfx('death'); view.burst(x, y, '#ff8a1a', 'BOOM'); for (const hh of res.hits) view.burst(hh.x, hh.y, '#ff5040', '-' + hh.dmg); }
-    else if (a.id === 'found') { SL.sfx('capture'); W.toast('Founded ' + res.city.name); }
+    else if (a.id === 'raze') { W.toast('🔥 Camp razed: +' + SL.CAMP_BOUNTY + '★'); view.burst(x, y, '#ff8a2a', 'Razed!'); view.explosion && view.explosion(x, y); }
+    else if (a.id === 'heal') { for (const hh of res.healed) if (hh.amt) view.burst(hh.x, hh.y, '#7ee06a', '+' + hh.amt); }
+    else if (a.id === 'explode') { SL.sfx('boom'); view.burst(x, y, '#ff8a1a', 'BOOM'); for (const hh of res.hits) view.burst(hh.x, hh.y, '#ff5040', '-' + hh.dmg); }
+    else if (a.id === 'found') { W.toast('Founded ' + res.city.name); }
     else SL.sfx('coin');
     afterAction();
     if (G.unit(g, u.id)) select('unit', u.x, u.y); else deselect();
@@ -281,7 +280,7 @@
     if (u) { SL.sfx('coin'); afterAction(); select('unit', c.x, c.y); }
   }
   function doTile(x, y, id) {
-    if (G.doTileAction(g, g.current, x, y, id)) { SL.sfx(id === 'harvest' ? 'coin' : 'select'); view.burst(x, y, '#7ee06a', id === 'harvest' ? '+pop' : '✓'); afterAction(); select('tile', x, y); }
+    if (G.doTileAction(g, g.current, x, y, id)) { SL.sfx('coin'); view.burst(x, y, '#7ee06a', id === 'harvest' ? '+pop' : '✓'); afterAction(); select('tile', x, y); }
   }
   function afterAction() {
     drainEvents(true);
@@ -292,7 +291,7 @@
   function drainEvents(human) {
     const evs = g.events; g.events = [];
     for (const e of evs) {
-      if (e.type === 'levelup' && e.owner === g.current && cur().human) { SL.sfx('levelup'); const c = G.city(g, e.city); W.toast('🎉 ' + c.name + ' reached level ' + c.level + '!'); setTimeout(() => { if (!document.querySelector('#modal:not(.hidden)')) rewardModal(c); }, 250); }
+      if (e.type === 'levelup' && e.owner === g.current && cur().human) { const c = G.city(g, e.city); W.toast('🎉 ' + c.name + ' reached level ' + c.level + '!'); setTimeout(() => { if (!document.querySelector('#modal:not(.hidden)')) rewardModal(c); }, 250); }
       else if (e.type === 'eliminated') { W.toast('☠ ' + g.players[e.pid].name + ' has been destroyed!'); }
       else if (e.type === 'capture' && e.prev === humanView && !human) { W.toast('⚠ ' + G.city(g, e.city).name + ' was captured by ' + g.players[e.owner].name + '!'); }
       else if (e.type === 'contact' && (e.a === humanView || e.b === humanView)) { const o = g.players[e.a === humanView ? e.b : e.a]; SL.sfx('diplo'); W.toast('🕊 You met ' + o.name + ' — a ' + SL.DIPLO.CEASE + '-turn truce begins. Open 🤝 to negotiate.'); }
@@ -321,7 +320,7 @@
   }
   function promoModal(u) {
     W.modal(h('div', { class: 'mbox panel' }, h('h2', null, 'Promotion — rank ' + (u.promos.length + 1)),
-      h('div', { class: 'choices' }, G.promoOptions(u).map(k => h('button', { class: 'choice', onclick: () => { G.doUnitAction(g, u, 'promote', k); SL.sfx('levelup'); W.closeModal(); afterAction(); select('unit', u.x, u.y); } }, h('b', null, SL.PROMOTIONS[k].name), h('span', { class: 'dim' }, SL.PROMOTIONS[k].desc))))));
+      h('div', { class: 'choices' }, G.promoOptions(u).map(k => h('button', { class: 'choice', onclick: () => { G.doUnitAction(g, u, 'promote', k); W.closeModal(); afterAction(); select('unit', u.x, u.y); } }, h('b', null, SL.PROMOTIONS[k].name), h('span', { class: 'dim' }, SL.PROMOTIONS[k].desc))))));
   }
   function openTech() {
     if (!g) return;
@@ -405,7 +404,7 @@
     for (let r = it.next(); !r.done; r = it.next()) {
       const ev = r.value; n++;
       if (ev.type === 'spawn') { if (visible(ev.x, ev.y)) await sleep(120); }
-      else if (ev.type === 'pillage') { if (visible(ev.x, ev.y)) { view.burst(ev.x, ev.y, '#ff6a3a', 'Pillaged!'); SL.sfx('war'); await sleep(300); } if (G.city(g, ev.city).owner === humanView) W.toast('🔥 Marauders pillage ' + G.city(g, ev.city).name + '!'); }
+      else if (ev.type === 'pillage') { if (visible(ev.x, ev.y)) { view.burst(ev.x, ev.y, '#ff6a3a', 'Pillaged!'); view.wSound('pillage', ev.x, ev.y); await sleep(300); } if (G.city(g, ev.city).owner === humanView) W.toast('🔥 Marauders pillage ' + G.city(g, ev.city).name + '!'); }
       else if (!SL.settings.fastAI) await animateAI(ev);
       else if (n % 12 === 0) await nextFrame();
       drainEvents(false);

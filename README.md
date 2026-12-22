@@ -63,6 +63,22 @@ There is no build step and nothing to install: open `index.html` in a modern bro
   - Every projectile has its own launch and impact sound: arrows, darts, bullets, stones, rocks, cannonballs, shells, bombs, javelins, magic, lightning, fire, thorns and webs.
   - Melee hits sound different for blades, clubs, axes and claws.
   - Each faction family (Tribe, Myth, Evil, Fantasy) has its own musical theme: scale, tempo, motif and percussion.
+  - **Every unit has a voice.** Each unit falls into one of 15 sound families: footsoldiers, armoured troops, hooves, paws, heavy beasts, wings, swimmers, boats, dragons, giants, stone golems, machines, serpents, spirits and treants. Each family has its own footsteps, selection call, battle cry, hurt and death sounds, spawn, heal and promotion sounds. Zoomed in, nearby units sometimes make a noise of their own.
+  - **World events have sounds:** building, harvesting, roads, ruins, razing camps, founding, city growth, capture, wonders, pillage, embarking and landing, and fog lifting.
+  - Sounds are positional: they pan with their place on screen and get quieter off screen and when zoomed out.
+  - **An ambient sound bed follows the camera:** wind (stronger over mountains and when zoomed out), rain, waves, birdsong, crickets and crackling fire.
+- **Weather and atmosphere:**
+  - The weather follows what you are looking at. The land around the middle of the screen, the season and the zoom decide it:
+    - drizzle and downpours, with splashes and distant thunder, in jungles and on wet temperate coasts;
+    - snow in cold lands;
+    - dust streaks over deserts and savannas;
+    - ash and rising embers over the dead lands;
+    - fireflies, spores and glitter in jungles, mushroom groves and crystal lands;
+    - blossom, autumn leaves, pollen and butterflies;
+    - sea spray on the shore and drifting mist.
+  - Zoomed far out, high clouds drift over the whole map.
+  - **Soft fog of war:** remembered land fades smoothly into darkness instead of ending at a hard tile edge, and a drifting mist rolls over unexplored and unseen land.
+  - Each season has a gentle colour grade. Terrain has grass tufts, pebbles, flowers and soil layers; water has depth shading. Mountains, trees and units cast soft shadows.
 - **Accessibility**: colour-blind palettes (red–green safe, blue–yellow safe, or symbols only), with a symbol on every city, unit and name. Text can be scaled from 90% to 150%, and motion can be reduced.
 - **Animation everywhere**:
   - **Units, idle:** units breathe, sway their weapons, fidget and hop. Mounts graze and swish their tails, wings flap, and boats bob and roll.

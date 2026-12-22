@@ -1,34 +1,50 @@
 /* Tiny WebAudio sound effects and an original generative ambient music loop. */
 (function (SL) {
   'use strict';
-  let ac = null, master = null, musicGain = null, musicTimer = null;
+  let ac = null, master = null, musicGain = null, musicTimer = null, noiseBuf = null;
   function ctx() {
     if (!ac) {
       try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
       master = ac.createGain(); master.gain.value = SL.settings.volume; master.connect(ac.destination);
       musicGain = ac.createGain(); musicGain.gain.value = 0.18; musicGain.connect(master);
+      // one shared second of white noise: every noisy sound plays a slice of it instead of building a buffer
+      noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
     if (ac.state === 'suspended') ac.resume();
     return ac;
   }
-  function tone(freq, dur, type, vol, when, dest, slide) {
+  // positional output: sounds from the left of the screen come from the left speaker, distant ones are quieter
+  let bus = null, voices = 0;
+  const out = () => bus || master;
+  function withBus(pan, vol, fn) {
+    const a = ctx(); if (!a) return;
+    if ((pan && Math.abs(pan) > 0.02) || (vol != null && vol !== 1)) {
+      const g = a.createGain(); g.gain.value = vol == null ? 1 : vol;
+      if (a.createStereoPanner) { const p = a.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan || 0)); g.connect(p); p.connect(master); } else g.connect(master);
+      bus = g; setTimeout(() => { try { g.disconnect(); } catch (e) { } }, 4000);
+    }
+    try { fn(); } finally { bus = null; }
+  }
+  function track(node, end) { voices++; node.onended = () => voices--; }
+  function tone(freq, dur, type, vol, when, dest, slide, vib) {
     const a = ctx(); if (!a) return;
     const t = a.currentTime + (when || 0);
     const o = a.createOscillator(), g = a.createGain();
     o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
     if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+    if (vib) { const l = a.createOscillator(), lg = a.createGain(); l.frequency.value = vib[0]; lg.gain.value = vib[1]; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur + 0.05); }
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(dest || master); o.start(t); o.stop(t + dur + 0.05);
+    o.connect(g); g.connect(dest || out()); o.start(t); o.stop(t + dur + 0.05); track(o);
   }
-  function noise(dur, vol, when, freq, type, slide) {
+  function noise(dur, vol, when, freq, type, slide, q) {
     const a = ctx(); if (!a) return;
-    const b = a.createBuffer(1, Math.max(1, a.sampleRate * dur | 0), a.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
     const s = a.createBufferSource(), g = a.createGain(), f = a.createBiquadFilter();
     const t = a.currentTime + (when || 0);
-    f.type = type || 'lowpass'; f.frequency.setValueAtTime(freq || 1400, t); if (slide) f.frequency.exponentialRampToValueAtTime(slide, t + dur);
-    s.buffer = b; g.gain.value = vol;
-    s.connect(f); f.connect(g); g.connect(master); s.start(t);
+    f.type = type || 'lowpass'; f.frequency.setValueAtTime(freq || 1400, t); if (slide) f.frequency.exponentialRampToValueAtTime(slide, t + dur); if (q) f.Q.value = q;
+    s.buffer = noiseBuf;
+    g.gain.setValueAtTime(vol, t); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(out()); s.start(t, Math.random() * 1.5, dur + 0.05); track(s);
   }
   const SFX = {
     click: () => tone(660, 0.06, 'triangle', 0.12),
@@ -52,8 +68,33 @@
     thunder: () => { noise(1.4, 0.16, 0, 500, 'lowpass', 90); noise(0.15, 0.1, 0, 3000, 'highpass'); },
     feat: () => [659, 784, 988, 1319].forEach((f, i) => tone(f, 0.28, 'square', 0.06, i * 0.07)),
     step: () => tone(380, 0.05, 'triangle', 0.08),
+    build: () => { for (let i = 0; i < 3; i++) { noise(0.05, 0.3, i * 0.13, 1600, 'bandpass', null, 3); tone(r2(380, 460), 0.06, 'triangle', 0.06, i * 0.13); } tone(523, 0.2, 'triangle', 0.06, 0.42); tone(784, 0.3, 'triangle', 0.06, 0.5); },
+    harvest: () => { noise(0.18, 0.14, 0, 2600, 'bandpass', 1200, 1.5); tone(660, 0.08, 'sine', 0.07, 0.12, null, 990); tone(990, 0.12, 'sine', 0.06, 0.2, null, 1320); },
+    road: () => { for (let i = 0; i < 4; i++) noise(0.06, 0.15, i * 0.07, 900, 'bandpass'); },
+    ruin: () => { noise(0.4, 0.2, 0, 400, 'lowpass', 120); [659, 880, 1175].forEach((f, i) => tone(f, 0.5, 'sine', 0.05, 0.3 + i * 0.09)); },
+    raze: () => { noise(0.9, 0.3, 0, 600, 'lowpass', 2500); for (let i = 0; i < 6; i++) noise(0.02, 0.2, 0.1 + i * 0.11, 3000, 'bandpass', null, 5); tone(80, 0.5, 'sawtooth', 0.06, 0, null, 50); },
+    found: () => { tone(110, 0.6, 'sine', 0.2, 0, null, 70); noise(0.3, 0.2, 0, 300); [392, 494, 587, 784].forEach((f, i) => tone(f, 0.5, 'triangle', 0.07, 0.15 + i * 0.08)); },
+    grow: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.35, 'triangle', 0.07, i * 0.06)),
+    seize: () => { tone(196, 0.45, 'sawtooth', 0.06, 0, null, 262); tone(262, 0.6, 'sawtooth', 0.06, 0.25, null, 392); noise(0.4, 0.2, 0, 500); },
+    reveal: () => noise(0.5, 0.035, 0, 900, 'bandpass', 2600, 0.8),
+    pop: () => { for (let i = 0; i < 5; i++) { noise(0.03, 0.15, i * 0.08 + Math.random() * 0.05, 3000, 'bandpass', null, 4); tone(r2(900, 1600), 0.08, 'sine', 0.03, i * 0.08); } },
+    pillage: () => { noise(0.5, 0.3, 0, 800, 'lowpass', 2500); tone(140, 0.4, 'sawtooth', 0.07, 0, null, 70); },
+    embark: () => { noise(0.35, 0.25, 0, 1200, 'lowpass', 300); tone(300, 0.2, 'sine', 0.06, 0.05, null, 150); },
+    land: () => { noise(0.2, 0.2, 0, 900, 'lowpass', 300); noise(0.06, 0.18, 0.18, 500); },
+    storm: () => noise(0.8, 0.05, 0, 1800, 'bandpass', 700),
+    boom: () => { noise(0.9, 0.5, 0, 900, 'lowpass', 80); tone(70, 0.8, 'sine', 0.35, 0, null, 28); noise(0.2, 0.25, 0, 3000, 'bandpass'); },
   };
-  SL.sfx = k => { if (SL.settings.sound && SFX[k]) try { SFX[k](); } catch (e) { } };
+  function r2(a, b) { return a + Math.random() * (b - a); }
+  // the same sound at most every 40ms, and never more than ~40 voices at once
+  const last = {};
+  function play(k, fn, pan, vol, gap) {
+    if (!SL.settings.sound || !fn) return;
+    const now = performance.now();
+    if (now - (last[k] || 0) < (gap || 40) || voices > 40) return;
+    last[k] = now;
+    try { withBus(pan, vol, fn); } catch (e) { }
+  }
+  SL.sfx = (k, pan, vol) => play(k, SFX[k], pan, vol);
 
   // one launch and one impact sound for every projectile type
   const SHOT = {
@@ -72,19 +113,183 @@
     thorn: [() => noise(0.08, 0.16, 0, 2500, 'bandpass'), () => { tone(400, 0.06, 'triangle', 0.08, 0, null, 200); noise(0.05, 0.14, 0, 1800, 'bandpass'); }],
     web: [() => tone(300, 0.2, 'sine', 0.06, 0, null, 900), () => { noise(0.18, 0.12, 0, 700, 'bandpass'); tone(220, 0.15, 'sine', 0.06, 0, null, 160); }],
   };
-  SL.sfxShot = (kind, phase) => { if (!SL.settings.sound) return; const p = SHOT[kind] || SHOT.arrow; try { p[phase === 'hit' ? 1 : 0](); } catch (e) { } };
+  SL.sfxShot = (kind, phase, pan, vol) => { const p = SHOT[kind] || SHOT.arrow; play('shot:' + kind + phase, p[phase === 'hit' ? 1 : 0], pan, vol, 25); };
   // melee impacts by weapon family: blades ring, clubs thud, claws rasp
-  SL.sfxMelee = (type, fid, dmg) => {
-    if (!SL.settings.sound) return;
-    try {
-      const L = SL.Art && SL.Art.resolve ? SL.Art.resolve(type, fid, SL.getSkin(fid === 'wilds' ? 'wilds' : fid, 0)) : {};
-      const w = L.weapon || '', big = dmg >= 5;
-      if (L.body === 'beast' || L.body === 'dragon' || L.body === 'giant' && !w) { noise(0.16, 0.35, 0, 700, 'lowpass', 200); tone(90, 0.16, 'sawtooth', 0.1, 0, null, 55); }
+  SL.sfxMelee = (type, fid, dmg, pan, vol) => {
+    let L = {};
+    try { L = SL.Art && SL.Art.resolve ? SL.Art.resolve(type, fid, SL.getSkin(fid, 0)) : {}; } catch (e) { }
+    const w = L.weapon || '', big = dmg >= 5;
+    play('melee', () => {
+      if (!w && (L.body === 'beast' || L.body === 'dragon' || L.body === 'giant' || L.body === 'serpent')) { noise(0.16, 0.35, 0, 700, 'lowpass', 200); tone(90, 0.16, 'sawtooth', 0.1, 0, null, 55); }
+      else if (L.body === 'golem' || L.body === 'construct') { noise(0.18, 0.45, 0, 400); tone(55, 0.2, 'sine', 0.25, 0, null, 35); }
+      else if (L.body === 'treant') { noise(0.14, 0.35, 0, 600, 'bandpass'); tone(110, 0.15, 'triangle', 0.12, 0, null, 70); }
+      else if (L.body === 'spirit') { tone(880, 0.25, 'sine', 0.08, 0, null, 440); noise(0.12, 0.12, 0, 3500, 'highpass'); }
       else if (/club|hammer|mace|maul|staff/.test(w)) { noise(0.12, 0.4, 0, 500); tone(85, 0.14, 'sine', 0.22, 0, null, 50); }
       else if (/axe/.test(w)) { noise(0.1, 0.35, 0, 1200, 'bandpass'); tone(160, 0.1, 'square', 0.08, 0, null, 90); }
+      else if (/spear|lance|trident|pike/.test(w)) { noise(0.08, 0.3, 0, 1800, 'bandpass'); tone(320, 0.08, 'triangle', 0.06, 0, null, 180); }
       else { noise(0.07, 0.3, 0, 3000, 'bandpass'); tone(1800 + Math.random() * 500, 0.18, 'triangle', 0.05, 0.01, null, 1500); tone(140, 0.08, 'square', 0.06); }
       if (big) tone(60, 0.25, 'sine', 0.18, 0.02, null, 35);
-    } catch (e) { }
+    }, pan, vol, 25);
+  };
+
+  // ---- units: every body and mount moves, answers, gets hurt, heals and dies with its own voice ----
+  const HOOF = new Set(['horse', 'pony', 'camel', 'elk', 'llama', 'qilin', 'nightmare', 'unicorn', 'zebra', 'deer']);
+  const PAW = new Set(['wolf', 'jaguar', 'lion', 'fox', 'hellhound', 'bear', 'rat', 'tiger', 'warg', 'panther', 'cat']);
+  const HEAVY = new Set(['elephant', 'hippo', 'bull', 'boar', 'ram', 'crystalbeast', 'rhino', 'mammoth', 'turtle']);
+  const WING = new Set(['bat', 'bird', 'moth', 'drake', 'pegasus', 'broom', 'griffin', 'wyvern']);
+  const SWIM = new Set(['dolphin', 'seahorse', 'eel', 'shark']);
+  // which sound family a unit belongs to
+  SL.soundFamily = function (L, boat) {
+    if (boat) return 'boat';
+    const m = L.mount;
+    if (m === 'mech') return 'machine';
+    if (m && WING.has(m)) return 'wing';
+    if (m && SWIM.has(m)) return 'swim';
+    if (m && HOOF.has(m)) return 'hoof';
+    if (m && PAW.has(m)) return 'paw';
+    if (m && (HEAVY.has(m) || m === 'lizard')) return 'heavy';
+    switch (L.body) {
+      case 'beast': return L.kind === 'warg' || !L.big ? 'paw' : 'heavy';
+      case 'bird': return 'wing';
+      case 'dragon': return 'dragon';
+      case 'giant': return 'giant';
+      case 'golem': case 'construct': return 'stone';
+      case 'machine': return 'machine';
+      case 'serpent': return 'serpent';
+      case 'spirit': return 'spirit';
+      case 'treant': return 'wood';
+    }
+    if (L.wings) return 'wing';
+    return L.armor ? 'armor' : 'foot';
+  };
+  const r = (a, b) => a + Math.random() * (b - a);
+  const UNIT = {
+    foot: {
+      step: () => noise(0.05, 0.16, 0, r(500, 800), 'lowpass'),
+      voice: () => { tone(r(180, 230), 0.16, 'sawtooth', 0.05, 0, null, r(260, 320)); noise(0.08, 0.05, 0, 900, 'bandpass', null, 3); },
+      hurt: () => tone(r(260, 320), 0.14, 'sawtooth', 0.06, 0, null, 160),
+      death: () => { tone(r(280, 340), 0.4, 'sawtooth', 0.06, 0, null, 90); noise(0.12, 0.25, 0.32, 400); },
+    },
+    armor: {
+      step: () => { noise(0.05, 0.16, 0, 700, 'lowpass'); tone(r(2400, 3200), 0.05, 'triangle', 0.02); },
+      voice: () => { tone(r(150, 190), 0.18, 'sawtooth', 0.05, 0, null, 240); noise(0.06, 0.08, 0, 4000, 'bandpass', null, 6); tone(2600, 0.12, 'triangle', 0.025, 0.04); },
+      hurt: () => { tone(220, 0.12, 'sawtooth', 0.06, 0, null, 140); tone(2200, 0.1, 'triangle', 0.03); },
+      death: () => { tone(240, 0.4, 'sawtooth', 0.06, 0, null, 80); noise(0.2, 0.3, 0.3, 2500, 'bandpass'); tone(1900, 0.3, 'triangle', 0.04, 0.32, null, 1700); },
+    },
+    hoof: {
+      step: () => { noise(0.04, 0.22, 0, 1400, 'bandpass', null, 4); noise(0.04, 0.18, 0.09, 1200, 'bandpass', null, 4); },
+      voice: () => tone(r(520, 600), 0.45, 'sawtooth', 0.05, 0, null, r(380, 440), [11, 40]),
+      hurt: () => tone(700, 0.25, 'sawtooth', 0.05, 0, null, 420, [14, 50]),
+      death: () => { tone(650, 0.6, 'sawtooth', 0.05, 0, null, 200, [9, 60]); noise(0.25, 0.3, 0.5, 300); },
+    },
+    paw: {
+      step: () => noise(0.05, 0.12, 0, 420, 'lowpass'),
+      voice: () => { tone(r(85, 110), 0.4, 'sawtooth', 0.07, 0, null, r(70, 90), [18, 12]); noise(0.3, 0.06, 0, 500, 'lowpass'); },
+      hurt: () => tone(r(700, 900), 0.12, 'triangle', 0.07, 0, null, 500),
+      death: () => { tone(800, 0.3, 'triangle', 0.07, 0, null, 300); tone(90, 0.4, 'sawtooth', 0.05, 0.15, null, 50); },
+    },
+    heavy: {
+      step: () => { tone(r(50, 62), 0.16, 'sine', 0.2, 0, null, 38); noise(0.1, 0.18, 0, 220, 'lowpass'); },
+      voice: () => { tone(r(140, 180), 0.6, 'sawtooth', 0.06, 0, null, r(300, 380), [6, 20]); noise(0.4, 0.06, 0, 700, 'bandpass'); },
+      hurt: () => tone(160, 0.3, 'sawtooth', 0.07, 0, null, 100),
+      death: () => { tone(200, 0.7, 'sawtooth', 0.07, 0, null, 60); tone(45, 0.5, 'sine', 0.3, 0.4, null, 30); noise(0.4, 0.3, 0.45, 250); },
+    },
+    wing: {
+      step: () => noise(0.18, 0.12, 0, 500, 'bandpass', 1600, 2),
+      voice: () => { tone(r(1800, 2200), 0.08, 'sine', 0.06, 0, null, 3000); tone(r(2000, 2400), 0.1, 'sine', 0.05, 0.1, null, 2800); },
+      hurt: () => tone(2400, 0.12, 'square', 0.035, 0, null, 1500),
+      death: () => { tone(2200, 0.35, 'square', 0.03, 0, null, 600); noise(0.3, 0.12, 0, 1200, 'bandpass', 300); },
+    },
+    swim: {
+      step: () => { noise(0.14, 0.14, 0, 900, 'bandpass', 400, 2); },
+      voice: () => { tone(r(1200, 1500), 0.1, 'sine', 0.05, 0, null, 1900); tone(1700, 0.08, 'sine', 0.04, 0.12, null, 1300); },
+      hurt: () => noise(0.15, 0.2, 0, 1200, 'bandpass'),
+      death: () => { noise(0.5, 0.25, 0, 1500, 'lowpass', 200); tone(600, 0.4, 'sine', 0.05, 0, null, 150); },
+    },
+    boat: {
+      step: () => { noise(0.22, 0.12, 0, 700, 'bandpass', 350, 1.5); if (Math.random() < 0.4) tone(r(140, 180), 0.12, 'triangle', 0.03, 0.05, null, 120); },
+      voice: () => { tone(1320, 0.5, 'sine', 0.06); tone(1980, 0.4, 'sine', 0.025, 0.01); },
+      hurt: () => { noise(0.12, 0.3, 0, 600); tone(120, 0.2, 'triangle', 0.08, 0, null, 70); },
+      death: () => { noise(0.6, 0.3, 0, 1200, 'lowpass', 150); tone(130, 0.7, 'triangle', 0.06, 0.1, null, 60); },
+    },
+    dragon: {
+      step: () => { noise(0.25, 0.16, 0, 300, 'bandpass', 900, 2); tone(55, 0.2, 'sine', 0.12, 0.05, null, 40); },
+      voice: () => { noise(0.7, 0.2, 0, 400, 'lowpass', 1500); tone(r(70, 85), 0.7, 'sawtooth', 0.09, 0, null, 55, [7, 8]); },
+      hurt: () => { noise(0.3, 0.2, 0, 600); tone(110, 0.3, 'sawtooth', 0.08, 0, null, 70); },
+      death: () => { noise(1.2, 0.25, 0, 900, 'lowpass', 120); tone(90, 1.2, 'sawtooth', 0.08, 0, null, 30, [5, 10]); },
+    },
+    giant: {
+      step: () => { tone(r(42, 52), 0.25, 'sine', 0.25, 0, null, 30); noise(0.12, 0.2, 0, 200, 'lowpass'); },
+      voice: () => tone(r(70, 90), 0.5, 'sawtooth', 0.08, 0, null, 60, [4, 6]),
+      hurt: () => tone(100, 0.25, 'sawtooth', 0.08, 0, null, 65),
+      death: () => { tone(90, 0.8, 'sawtooth', 0.08, 0, null, 35); tone(38, 0.6, 'sine', 0.35, 0.5, null, 25); noise(0.5, 0.35, 0.55, 220); },
+    },
+    stone: {
+      step: () => { noise(0.12, 0.22, 0, 300, 'lowpass'); tone(48, 0.18, 'sine', 0.18, 0, null, 36); },
+      voice: () => { noise(0.5, 0.18, 0, 250, 'lowpass', 120); tone(60, 0.5, 'triangle', 0.1, 0, null, 45, [3, 4]); },
+      hurt: () => noise(0.18, 0.3, 0, 900, 'bandpass'),
+      death: () => { for (let i = 0; i < 5; i++) noise(0.12, 0.25, i * 0.07, r(300, 900)); tone(45, 0.6, 'sine', 0.25, 0, null, 30); },
+    },
+    machine: {
+      step: () => { for (let i = 0; i < 3; i++) noise(0.02, 0.18, i * 0.035, 3000, 'bandpass', null, 6); },
+      voice: () => { tone(880, 0.07, 'square', 0.04); tone(660, 0.07, 'square', 0.04, 0.08); tone(990, 0.1, 'square', 0.04, 0.16); },
+      hurt: () => { noise(0.1, 0.25, 0, 2500, 'bandpass'); tone(400, 0.12, 'square', 0.04, 0, null, 200); },
+      death: () => { noise(0.5, 0.4, 0, 1500, 'lowpass', 120); tone(300, 0.5, 'square', 0.04, 0, null, 50); for (let i = 0; i < 4; i++) tone(r(1500, 3000), 0.05, 'triangle', 0.03, 0.2 + i * 0.08); },
+    },
+    serpent: {
+      step: () => noise(0.25, 0.08, 0, 4500, 'highpass'),
+      voice: () => { noise(0.5, 0.12, 0, 5000, 'highpass'); tone(r(110, 130), 0.4, 'triangle', 0.04, 0, null, 90); },
+      hurt: () => noise(0.2, 0.15, 0, 4000, 'highpass'),
+      death: () => { noise(0.8, 0.15, 0, 5000, 'highpass', 1500); tone(150, 0.6, 'triangle', 0.05, 0, null, 50); },
+    },
+    spirit: {
+      step: () => tone(r(1300, 1700), 0.2, 'sine', 0.025, 0, null, r(1800, 2200)),
+      voice: () => [0, 4, 7].forEach((n, i) => tone(660 * Math.pow(2, n / 12), 0.6, 'sine', 0.04, i * 0.05)),
+      hurt: () => tone(990, 0.25, 'sine', 0.05, 0, null, 500),
+      death: () => { [12, 7, 4, 0].forEach((n, i) => tone(880 * Math.pow(2, n / 12), 0.5, 'sine', 0.04, i * 0.09)); noise(0.8, 0.06, 0, 6000, 'highpass'); },
+    },
+    wood: {
+      step: () => { noise(0.08, 0.16, 0, 500, 'lowpass'); tone(r(90, 120), 0.12, 'triangle', 0.08, 0, null, 70); },
+      voice: () => { tone(r(100, 130), 0.7, 'sawtooth', 0.04, 0, null, 160, [3, 15]); noise(0.3, 0.06, 0.1, 1500, 'bandpass'); },
+      hurt: () => { noise(0.1, 0.25, 0, 1300, 'bandpass'); tone(180, 0.12, 'triangle', 0.07, 0, null, 110); },
+      death: () => { noise(0.15, 0.4, 0, 2000, 'bandpass'); tone(140, 0.8, 'sawtooth', 0.05, 0.05, null, 50); noise(0.4, 0.3, 0.6, 300); },
+    },
+  };
+  // a unit sound: ev is step, voice, hurt, death, spawn, heal or promote
+  SL.unitSound = function (ev, fam, pan, vol) {
+    const F = UNIT[fam] || UNIT.foot;
+    let fn = F[ev];
+    if (ev === 'spawn') fn = () => { tone(420, 0.1, 'triangle', 0.08, 0, null, 840); noise(0.12, 0.1, 0, 2000, 'bandpass'); setTimeout(() => withBus(pan, (vol || 1) * 0.7, F.voice), 120); };
+    else if (ev === 'heal') fn = () => [784, 988, 1319].forEach((f, i) => tone(f, 0.25, 'sine', 0.05, i * 0.06));
+    else if (ev === 'promote') fn = () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, 'triangle', 0.08, i * 0.07)); setTimeout(() => withBus(pan, vol, F.voice), 300); };
+    play('u:' + fam + ':' + ev, fn, pan, vol, ev === 'step' ? 60 : 50);
+  };
+
+  // ---- ambience: a bed of wind, rain, waves and wildlife that follows what the camera looks at ----
+  const AMB = { wind: 0, rain: 0, waves: 0, birds: 0, crickets: 0, fire: 0 };
+  let ambNodes = null, ambTimer = null;
+  function ambStart() {
+    const a = ctx(); if (!a || ambNodes) return;
+    const mk = (type, freq, q) => { const s = a.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const f = a.createBiquadFilter(); f.type = type; f.frequency.value = freq; if (q) f.Q.value = q; const g = a.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); g.connect(master); s.start(0, Math.random()); return { s, f, g }; };
+    ambNodes = { wind: mk('bandpass', 500, 0.7), rain: mk('highpass', 2500), waves: mk('lowpass', 420), fire: mk('bandpass', 1800, 1.2) };
+    // gusts and swells: the wind filter and the wave level breathe slowly
+    ambTimer = setInterval(() => {
+      if (!ambNodes) return;
+      const t = a.currentTime, on = SL.settings.sound ? 1 : 0;
+      const gust = 0.6 + Math.sin(t * 0.37) * 0.3 + Math.sin(t * 1.1) * 0.1, swell = 0.55 + Math.sin(t * 0.8) * 0.45;
+      ambNodes.wind.g.gain.setTargetAtTime(AMB.wind * 0.09 * gust * on, t, 0.4); ambNodes.wind.f.frequency.setTargetAtTime(350 + gust * 500, t, 0.5);
+      ambNodes.rain.g.gain.setTargetAtTime(AMB.rain * 0.07 * on, t, 0.6);
+      ambNodes.waves.g.gain.setTargetAtTime(AMB.waves * 0.12 * swell * on, t, 0.3);
+      ambNodes.fire.g.gain.setTargetAtTime(AMB.fire * 0.03 * (0.7 + Math.random() * 0.6) * on, t, 0.05);
+      if (on && AMB.birds > 0 && Math.random() < AMB.birds * 0.12) { const f0 = r(2200, 3400); for (let i = 0; i < 2 + (Math.random() * 3 | 0); i++) tone(f0 * r(0.9, 1.1), 0.07, 'sine', 0.018, i * 0.11, null, f0 * 1.3); }
+      if (on && AMB.crickets > 0 && Math.random() < AMB.crickets * 0.3) for (let i = 0; i < 4; i++) tone(4400, 0.025, 'square', 0.006, i * 0.05);
+      if (on && AMB.rain > 0.3 && Math.random() < AMB.rain * 0.08) tone(r(2500, 4000), 0.03, 'sine', 0.012);
+    }, 250);
+  }
+  SL.ambience = {
+    set(levels) { Object.assign(AMB, levels); if (SL.settings.sound && Object.values(AMB).some(v => v > 0)) ambStart(); },
+    stop() { for (const k in AMB) AMB[k] = 0; },
+    levels: () => Object.assign({}, AMB),
   };
 
   // ---- music: one original theme per faction family, plus the ambient menu theme ----
