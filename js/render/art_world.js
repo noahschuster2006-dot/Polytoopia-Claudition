@@ -3,7 +3,7 @@
   'use strict';
   const U = SL.U, A = SL.Art;
   const P = A.poly, C = A.circ, D = (c, a) => U.shade(c, a);
-  const R = (ctx, x, y, w, h, f) => { ctx.fillStyle = f; ctx.fillRect(x, y, w, h); };
+  const R = (ctx, x, y, w, h, f) => A.rect(ctx, x, y, w, h, f);
   A.TW = 64; A.TH = 32; A.DEPTH = 11;
 
   // diamond top at center (cx,cy)
@@ -295,15 +295,27 @@
     // o: {style, level, primary, secondary, capital, walls, legendary, aura, t, name}
     const [shape, opt] = STYLE[o.style] || STYLE.hut;
     const t = o.t || 0;
-    // platform
-    P(ctx, A.diamond(cx, cy + 2 * s, A.TW * 0.42 * s, A.TH * 0.42 * s), D(o.ground || '#c8b890', -0.08));
-    const spots = [[0, 0], [-10, 3], [10, 3], [0, 7], [-6, -5], [7, -5], [-14, -1], [14, -1]];
+    // a raised stone plinth the town stands on
+    { const so = A.solid(0), g0 = D(o.ground || '#c8b890', -0.08), hw = A.TW * 0.43 * s, hh = A.TH * 0.43 * s, y0 = cy + 1 * s, th = 3 * s;
+      P(ctx, [cx - hw, y0, cx, y0 + hh, cx, y0 + hh + th, cx - hw, y0 + th], D(g0, -0.22)); P(ctx, [cx + hw, y0, cx, y0 + hh, cx, y0 + hh + th, cx + hw, y0 + th], D(g0, -0.38));
+      P(ctx, A.diamond(cx, y0, hw, hh), g0); P(ctx, A.diamond(cx, y0, hw * 0.8, hh * 0.8), D(g0, 0.05));
+      A.line(ctx, [cx - hw, y0, cx, y0 - hh, cx + hw, y0], D(g0, 0.25), 0.8 * s); A.solidRestore(so); }
+    // houses fill the plinth back to front; bigger towns build up as well as out
+    const spots = [[0, -2], [-11, 2], [11, 2], [0, 8], [-6, -7], [7, -7], [-15, -2], [15, -2]];
     const n = Math.min(spots.length, Math.max(1, o.level));
-    const order = spots.slice(0, n).sort((a, b) => a[1] - b[1]);
-    for (let i = 0; i < order.length; i++) {
-      const [dx, dy] = order[i];
-      const sc = (i === 0 && o.capital) ? 1.2 : 0.95;
-      building(ctx, shape, opt, cx + dx * s, cy + (dy + 4) * s, s * sc * (n > 4 ? 0.85 : 1), o.primary, o.secondary, t, i);
+    const order = spots.slice(0, n).map((p, i) => [p[0], p[1], i]).sort((a, b) => a[1] - b[1]);
+    const grow = 1.25 + Math.min(0.35, (o.level - 1) * 0.05);
+    for (const [dx, dy, i] of order) {
+      const sc = (i === 0 && o.capital) ? 1.25 : i === 0 ? 1.1 : 0.95;
+      const bs = s * sc * grow * (n > 4 ? 0.82 : 1);
+      const bx = cx + dx * s, by = cy + (dy + 4) * s;
+      // a second storey under the main building of larger towns
+      if (i === 0 && o.level >= 3 && ['gable', 'cone', 'dome', 'pagoda', 'stilt'].includes(shape)) {
+        const wall = opt.stone ? '#a8a8b0' : opt.mud ? '#c89a6a' : opt.white ? '#f4f0e8' : opt.dark ? '#4a4a52' : opt.ice ? '#d8f0ff' : opt.wood ? '#a0703a' : '#e6d6b4';
+        const w = 6 * bs, h = 5 * bs;
+        P(ctx, [bx - w, by, bx - w, by - h, bx + w, by - h, bx + w, by], wall); R(ctx, bx - 3.5 * bs, by - h * 0.7, 2 * bs, 2 * bs, '#3a2a1a'); R(ctx, bx + 1.5 * bs, by - h * 0.7, 2 * bs, 2 * bs, '#3a2a1a');
+        building(ctx, shape, opt, bx, by - h, bs * 0.95, o.primary, o.secondary, t, i);
+      } else building(ctx, shape, opt, bx, by, bs, o.primary, o.secondary, t, i);
     }
     if (o.walls) {
       const hw = A.TW * 0.46 * s, hh = A.TH * 0.46 * s, wy = cy + 2 * s;

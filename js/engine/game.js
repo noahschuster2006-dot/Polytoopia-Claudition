@@ -88,12 +88,28 @@
     const n = Object.keys(p.techs).length;
     if (p._fx && p._fxN === n) return p._fx;
     const fx = {};
-    for (const k in p.techs) { const T = SL.TECHS[k]; if (T && T.fx) for (const e in T.fx) fx[e] = (fx[e] || 0) + T.fx[e]; }
+    // numbers add up; grants collect; per-group tables merge
+    const merge = (into, from) => { for (const e in from) { const v = from[e]; if (typeof v === 'number') into[e] = (into[e] || 0) + v; else if (Array.isArray(v)) into[e] = (into[e] || []).concat(v); else merge(into[e] = into[e] || {}, v); } };
+    for (const k in p.techs) { const T = SL.TECHS[k]; if (T && T.fx) merge(fx, T.fx); }
     Object.defineProperty(p, '_fx', { value: fx, writable: true, configurable: true, enumerable: false });
     Object.defineProperty(p, '_fxN', { value: n, writable: true, configurable: true, enumerable: false });
     return fx;
   };
   G.mounted = def => !!(def.look && (def.look.mount || def.look.body === 'beast'));
+  // does a unit belong to an effect group (see the exclusive techs in trees.js)?
+  G.inGroup = function (def, u, grp) {
+    switch (grp) {
+      case 'all': return true;
+      case 'melee': return def.rng === 1 && !(u && u.boat);
+      case 'ranged': return def.rng >= 2 && !(u && u.boat);
+      case 'mounted': return G.mounted(def);
+      case 'naval': return !!(u && u.boat);
+      case 'flyer': return def.ab.includes('fly');
+      case 'machine': return !!(def.look && (def.look.body === 'machine' || def.look.body === 'construct'));
+      case 'sig': return !!def.unique;
+    }
+    return (def.baseType || def.id) === grp;
+  };
   G.isLand = t => t && (t.t === 'field' || t.t === 'forest' || t.t === 'mountain');
   G.isWater = t => t && (t.t === 'water' || t.t === 'ocean');
   G.enemy = (g, a, b) => a !== b && g.players[a].team !== g.players[b].team;
@@ -184,6 +200,8 @@
     const body = def.look && def.look.body;
     const fx = G.tfx(g, u.owner), mounted = G.mounted(def);
     if (fx.hp) s.maxHp += fx.hp;
+    if (fx.cls) for (const grp in fx.cls) if (G.inGroup(def, u, grp)) { const b = fx.cls[grp]; if (b.atk) s.atk += b.atk; if (b.def) s.def += b.def; if (b.hp) s.maxHp += b.hp; if (b.mv) s.mv += b.mv; if (b.rng && def.rng >= 2) s.rng += b.rng; }
+    if (fx.grant) for (const [grp, ab] of fx.grant) if (G.inGroup(def, u, grp)) s.ab.add(ab);
     if (fx.atk) s.atk += fx.atk;
     if (fx.vision) s.vision += fx.vision;
     if (mounted) { if (fx.mountAtk) s.atk += fx.mountAtk; if (fx.mountMv) s.mv += fx.mountMv; }
@@ -226,6 +244,7 @@
     if (tr === 'tinkerers' && (body === 'machine' || body === 'construct')) c -= 3;
     if (tr === 'swiftriders' && def.look && def.look.mount) c -= 1;
     if (G.tfx(g, pid).flyDisc && def.ab.includes('fly')) c -= G.tfx(g, pid).flyDisc;
+    { const ch = G.tfx(g, pid).cheap; if (ch) for (const grp in ch) if (G.inGroup(def, null, grp)) c -= ch[grp]; }
     return Math.max(1, c);
   };
   G.canBeInWater = function (g, u, t) {

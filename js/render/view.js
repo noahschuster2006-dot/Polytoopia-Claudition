@@ -710,7 +710,7 @@
       let c = this.sprites.get(key);
       if (!c) {
         const sc = 0.85 + size * 0.08, cc = dark ? U.shade(col, -0.06) : col;
-        c = A.popSprite(this.spriteScale, { OX: 20, OY: 44, W: 40, H: 50 }, (b, x, y) => A.drawTree(b, x, y, sc, kind, cc), { thick: 2, outline: 0.7, rim: 0.55 });
+        c = A.popSprite(this.spriteScale, { OX: 20, OY: 44, W: 40, H: 50 }, (b, x, y) => A.drawTree(b, x, y, sc, kind, cc), { thick: 2, outline: 0.7, rim: 0.55, solid: 6 });
         this.sprites.set(key, c);
       }
       return c;
@@ -718,7 +718,7 @@
     mountainSprite(col, seed) {
       const key = 'mtn|' + col + '|' + (seed % 2);
       let c = this.sprites.get(key);
-      if (!c) { c = A.popSprite(this.spriteScale, { OX: 26, OY: 30, W: 52, H: 40 }, (b, x, y) => A.drawMountain(b, x, y, 1, col, seed, true), { thick: 3, outline: 0.8, rim: 0.6 }); this.sprites.set(key, c); }
+      if (!c) { c = A.popSprite(this.spriteScale, { OX: 26, OY: 30, W: 52, H: 40 }, (b, x, y) => A.drawMountain(b, x, y, 1, col, seed, true), { thick: 3, outline: 0.8, rim: 0.6, solid: 0 }); this.sprites.set(key, c); }
       return c;
     }
     stamp(ctx, c, cx, cy) { ctx.drawImage(c, cx - c._ox, cy - c._oy, c._w, c._h); }

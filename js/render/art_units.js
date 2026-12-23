@@ -5,12 +5,65 @@
   const A = SL.Art = SL.Art || {};
   const D = (c, a) => U.shade(c, a);
 
+  // ---------------- solid mode ----------------
+  // Inside a pop-out piece every flat shape becomes a chunky solid: it is extruded back and up-right
+  // (into the screen), and each visible side face is shaded by which way it faces, lit tops and
+  // shaded right sides, so the whole piece reads as a low-poly 3D model rather than a cut-out.
+  // EXT is the extrusion depth in art units (0 = flat); KX mirrors it for units facing left.
+  let EXT = 0, KX = 1;
+  const SHC = new Map();
+  const shd = (c, a) => { const k = c + '|' + a; let v = SHC.get(k); if (v === undefined) { v = U.shade(c, a); if (SHC.size > 4000) SHC.clear(); SHC.set(k, v); } return v; };
+  A.solid = function (d, flip) { const o = [EXT, KX]; EXT = d || 0; if (flip != null) KX = flip ? -1 : 1; return o; };
+  A.solidRestore = o => { EXT = o[0]; KX = o[1]; };
+  A.solidDepth = () => EXT;
+  const SOX = 0.62, SOY = 0.5; // how far one unit of depth moves on screen
+  function extrude(ctx, pts, fill, dMax) {
+    const n = pts.length >> 1;
+    if (n < 3) return;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, area = 0;
+    for (let i = 0; i < n; i++) {
+      const x = pts[i * 2], y = pts[i * 2 + 1], j = (i + 1) % n;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      area += x * pts[j * 2 + 1] - pts[j * 2] * y;
+    }
+    const m = Math.min(x1 - x0, y1 - y0);
+    if (!(m >= 1.8)) return; // thin details stay as painted decals
+    const d = Math.min(dMax, m * 1.05); // blocks are about as deep as they are wide
+    if (d < 0.45) return;
+    const ox = KX * SOX * d, oy = -SOY * d, sg = area > 0 ? 1 : -1;
+    for (let i = 0; i < n; i++) {
+      const ax = pts[i * 2], ay = pts[i * 2 + 1], j = (i + 1) % n, bx = pts[j * 2], by = pts[j * 2 + 1];
+      const ex = bx - ax, ey = by - ay, len = Math.hypot(ex, ey);
+      if (len < 0.05) continue;
+      const nx = sg * ey / len, ny = -sg * ex / len;
+      if (nx * ox + ny * oy <= 0.02 * d) continue; // faces away from the camera
+      const sx = nx * KX; // which way it faces on screen
+      const a = Math.round((-ny * 0.3 - Math.max(0, sx) * 0.42 + Math.max(0, -sx) * 0.08) * 20) / 20 - 0.03;
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(bx + ox, by + oy); ctx.lineTo(ax + ox, ay + oy); ctx.closePath();
+      ctx.fillStyle = shd(fill, a); ctx.fill();
+    }
+  }
+  A.extrude = extrude;
+  // the edges where the front meets the lit top catch a bright highlight; the bottom gets a soft shade
+  function frontEdges(ctx, pts, fill) {
+    const n = pts.length >> 1; let area = 0, y0 = Infinity, y1 = -Infinity, x0 = Infinity, x1 = -Infinity;
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n, x = pts[i * 2], y = pts[i * 2 + 1]; area += x * pts[j * 2 + 1] - pts[j * 2] * y; if (y < y0) y0 = y; if (y > y1) y1 = y; if (x < x0) x0 = x; if (x > x1) x1 = x; }
+    if (Math.min(x1 - x0, y1 - y0) < 3) return;
+    const sg = area > 0 ? 1 : -1, hl = shd(fill, 0.3);
+    ctx.lineWidth = 0.55; ctx.lineCap = 'round'; ctx.strokeStyle = hl; ctx.beginPath();
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n, ax = pts[i * 2], ay = pts[i * 2 + 1], bx = pts[j * 2], by = pts[j * 2 + 1], len = Math.hypot(bx - ax, by - ay); if (len < 1) continue; const ny = -sg * (bx - ax) / len, nx = sg * (by - ay) / len; if (ny < -0.6 || nx * KX < -0.7) { ctx.moveTo(ax, ay); ctx.lineTo(bx, by); } }
+    ctx.stroke();
+    if (ctx.createLinearGradient && y1 - y0 > 6) { const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0.45, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,8,24,0.16)'); ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.closePath(); ctx.fillStyle = g; ctx.fill(); }
+  }
   A.poly = function (ctx, pts, fill, stroke) {
+    const solid = EXT > 0 && typeof fill === 'string' && fill.charCodeAt(0) === 35;
+    if (solid) extrude(ctx, pts, fill, EXT);
     ctx.beginPath(); ctx.moveTo(pts[0], pts[1]);
     for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
     ctx.closePath();
     if (fill) { ctx.fillStyle = fill; ctx.fill(); }
     if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+    if (solid) frontEdges(ctx, pts, fill);
   };
   const P = A.poly;
   A.circ = function (ctx, x, y, r, fill, n) {
@@ -20,8 +73,17 @@
   };
   const C = A.circ;
   A.ell = function (ctx, x, y, rx, ry, fill) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill(); };
-  const R = (ctx, x, y, w, h, f) => { ctx.fillStyle = f; ctx.fillRect(x, y, w, h); };
-  const line = (ctx, pts, col, w) => { ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.stroke(); };
+  const R = (ctx, x, y, w, h, f) => {
+    if (EXT > 0 && typeof f === 'string' && f.charCodeAt(0) === 35) { if (w < 0) { x += w; w = -w; } if (h < 0) { y += h; h = -h; } const q = [x, y, x + w, y, x + w, y + h, x, y + h]; extrude(ctx, q, f, EXT); ctx.fillStyle = f; ctx.fillRect(x, y, w, h); frontEdges(ctx, q, f); return; }
+    ctx.fillStyle = f; ctx.fillRect(x, y, w, h);
+  };
+  A.rect = R;
+  const line = (ctx, pts, col, w) => {
+    if (EXT > 0 && w >= 0.9 && typeof col === 'string' && col.charCodeAt(0) === 35) { // a rod: a shaded copy pushed back gives it thickness
+      const d = Math.min(EXT, w * 1.6), dk = shd(col, -0.36);
+      for (const k of [1, 0.5]) { ctx.beginPath(); ctx.moveTo(pts[0] + KX * SOX * d * k, pts[1] - SOY * d * k); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i] + KX * SOX * d * k, pts[i + 1] - SOY * d * k); ctx.strokeStyle = k === 1 ? dk : shd(col, -0.12); ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.stroke(); }
+    }
+    ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.stroke(); };
   A.line = line;
 
   const HEAD_DECO = new Set(['crown', 'halo', 'witch', 'skull', 'visor', 'goggles', 'wideHat', 'bandana', 'tricorn', 'helmetDive', 'masquerade', 'headband', 'feathercap', 'tiara', 'icecrown', 'dragonhat', 'dragonhelm', 'nemes', 'laurelGold', 'mask', 'foxmask', 'circlet', 'hood', 'leafy', 'beard', 'eyes', 'tentacles', 'pumpkin', 'pixel', 'flower', 'wraps']);
@@ -184,6 +246,7 @@
     if (kind === 'scorpion') return scorpion(ctx, col || '#b07a3a');
     if (['turtle', 'dolphin', 'seahorse', 'eel', 'broom', 'moth', 'bird', 'skimmer', 'mech', 'bat'].includes(kind)) return special(ctx, kind, col, L);
     const b = BEASTS[kind] || BEASTS.horse;
+    if (A.popEnabled !== false && EXT > 0) return isoBeast(ctx, kind, b, col, L, big);
     let [len, ht, leg, neck, hr, c0] = b;
     const f = new Set(b.slice(6));
     const c = col || c0, dk = D(c, -0.25), lt = D(c, 0.15);
@@ -226,6 +289,61 @@
     if (f.has('wings')) { const fl = Math.sin(POSE.t * 5) * 3; P(ctx, [-2, by - ht / 2, -10, by - ht / 2 - 10 + fl, 2, by - ht / 2 - 6 + fl * 0.5, 4, by - ht / 2], '#f0f0f0'); P(ctx, [-2, by - ht / 2, -6, by - ht / 2 - 7, 4, by - ht / 2], '#d8d8e8'); }
     return { saddleY: by - ht / 2 - 1, saddleX: -1 };
   };
+  // a four-legged animal built from boxes, facing the same way as the figures (toward the lower right)
+  function isoBeast(ctx, kind, b, col, L, big) {
+    const [len0, ht, leg, neck, hr, c0] = b, f = new Set(b.slice(6)), len = len0 * 1.3;
+    const c = col || c0, dk = D(c, -0.22), lt = D(c, 0.15), lg = Math.max(2.2, ht * 0.36);
+    const so = A.solid(0);
+    const w = Math.max(4.5, ht * 0.95), zb = leg, zt = leg + ht;
+    const ph = POSE.gaitPh, amp = POSE.gaitAmp;
+    const legAt = (lf, ll, i, cc) => { const sw = Math.sin(ph + i * Math.PI * 0.5 + (i > 1 ? Math.PI : 0)) * amp; box(ctx, lf + sw * 1.6, ll, Math.max(0, -sw) * 0.8, lg, lg, leg - Math.max(0, -sw) * 0.8 + 0.6, cc); box(ctx, lf + sw * 1.6, ll, 0, lg + 0.3, lg + 0.3, 1.2, D(cc, -0.35)); };
+    const fl = len / 2 - 1.6, ll = w / 2 - 1.2;
+    // wings and tail behind
+    const flap = Math.sin(POSE.t * 5) * 3;
+    const tw = Math.sin(POSE.t * 3.1) * 1.4 + Math.sin(ph) * 2 * amp;
+    if (f.has('wings')) { const X = PX(-1, -w / 2), Y = PY(-1, -w / 2, zt); P(ctx, [X - 3, Y, X + 6, Y - 13 + flap, X + 8, Y - 5 + flap * 0.5, X + 4, Y + 1], '#e4e4ee'); }
+    if (f.has('tail')) { box(ctx, -len / 2 - 2.5, 0, zt - 3 + tw * 0.3, 5, 1.6, 1.6, dk); }
+    if (f.has('flame')) { ctx.save(); ctx.globalAlpha *= 0.9; const X = PX(-len / 2, 0), Y = PY(-len / 2, 0, zt - 1); P(ctx, [X, Y, X - 5, Y - 6 + tw, X + 1, Y - 3], '#ff6a1a'); ctx.restore(); }
+    // far legs, body, near legs
+    legAt(-fl, -ll, 0, dk); legAt(fl, -ll, 2, dk);
+    box(ctx, 0, 0, zb, len, w, ht, c);
+    if (f.has('stripes')) for (let i = -len / 2 + 2; i < len / 2 - 1; i += 2.6) onSide(ctx, w / 2 + 0.02, i, i + 1, zb + 0.5, zt - 0.3, '#1a1a1a');
+    if (f.has('spots')) for (let i = -len / 2 + 2; i < len / 2 - 1; i += 2.6) onSide(ctx, w / 2 + 0.02, i, i + 1, zb + ht * 0.4 + (i % 2 ? 1 : 0), zb + ht * 0.4 + 1.1 + (i % 2 ? 1 : 0), '#3a2a1a');
+    if (f.has('hump')) box(ctx, -0.5, 0, zt, 4, w * 0.7, 3, c);
+    if (f.has('fluffy')) box(ctx, 0, 0, zt - 0.5, len - 1, w + 0.8, 1.8, lt);
+    if (f.has('crystal')) for (let i = -3; i <= 3; i += 3) { const X = PX(i, 0), Y = PY(i, 0, zt); P(ctx, [X - 1.5, Y, X, Y - 5, X + 1.5, Y], '#c8a0ff'); }
+    if (f.has('spikes')) for (let i = -len / 2 + 2; i < len / 2 - 2; i += 3) box(ctx, i, 0, zt, 1.2, 1.2, 2.4, '#e0a040');
+    legAt(-fl, ll, 1, c); legAt(fl, ll, 3, c);
+    // saddle for riders
+    if (!big && L) box(ctx, -1.5, 0, zt, 5, w + 0.6, 1, L.secondary || '#8a3a2a');
+    // neck and head (grazing nod / gallop bob)
+    const nod = Math.sin(POSE.t * 1.7) * 0.5 + Math.sin(ph * 2) * amp * 1;
+    const hs = hr * 1.6;
+    let hf, hz;
+    if (neck >= 3) { box(ctx, len / 2 - 0.5, 0, zt - 2, 3, Math.min(w * 0.6, 3.6), neck + 1.5 + nod, c); if (f.has('mane')) box(ctx, len / 2 - 1.8, 0, zt - 1, 1, 1.8, neck + 1.5 + nod, f.has('flame') ? '#ff6a1a' : dk); hf = len / 2 + hs * 0.45; hz = zt + neck - 1.5 + nod; }
+    else { hf = len / 2 + hs * 0.4; hz = zb + ht * 0.35 + nod; }
+    if (f.has('lionmane')) box(ctx, hf - hs * 0.4, 0, hz - 1.5, hs * 0.6, hs * 1.35, hs * 1.3, '#8a4a1a');
+    if (f.has('bigears')) { box(ctx, hf - hs * 0.55, -hs * 0.7, hz - hs * 0.1, 1, 1.6, hs * 1.1, dk); }
+    box(ctx, hf, 0, hz, hs * 1.15, hs * 0.85, hs * 0.85, c);
+    if (f.has('bigears')) box(ctx, hf - hs * 0.45, hs * 0.75, hz - hs * 0.1, 1, 1.6, hs * 1.1, D(c, -0.08));
+    const nf = hf + hs * 0.575 + 0.02; // the muzzle's front
+    onFront(ctx, nf, -hs * 0.2, hs * 0.2, hz + 0.3, hz + 1.2, D(c, -0.4));
+    const ec = L && L.glowEyes ? (L.aura || '#ff0') : '#111';
+    onSide(ctx, hs * 0.425 + 0.02, hf + hs * 0.05, hf + hs * 0.3, hz + hs * 0.45, hz + hs * 0.7, ec);
+    const topY = PY(hf, 0, hz + hs * 0.85), topX = PX(hf, 0);
+    if (f.has('ears')) { box(ctx, hf - hs * 0.3, -hs * 0.25, hz + hs * 0.85, 1, 1, 2.6, dk); box(ctx, hf - hs * 0.3, hs * 0.25, hz + hs * 0.85, 1, 1, 2.6, dk); }
+    if (f.has('roundears')) { box(ctx, hf - hs * 0.3, -hs * 0.35, hz + hs * 0.8, 1.2, 1.5, 1.6, dk); box(ctx, hf - hs * 0.3, hs * 0.35, hz + hs * 0.8, 1.2, 1.5, 1.6, dk); }
+    if (f.has('horn')) box(ctx, hf + hs * 0.2, 0, hz + hs * 0.85, 1, 1, 4.5, '#f2d060');
+    if (f.has('bullhorn')) { box(ctx, hf - hs * 0.1, -hs * 0.6, hz + hs * 0.6, 1.2, 2.6, 1.2, '#efe6cf'); box(ctx, hf - hs * 0.1, hs * 0.6, hz + hs * 0.6, 1.2, 2.6, 1.2, '#efe6cf'); box(ctx, hf - hs * 0.1, hs * 0.95, hz + hs * 0.6, 1.1, 1.1, 2.6, '#efe6cf'); }
+    if (f.has('antler')) { A.solid(EXT); line(ctx, [topX - 1, topY, topX - 3, topY - 7, topX - 6, topY - 8], '#d8c8a0', 1); line(ctx, [topX - 2.3, topY - 4, topX + 1, topY - 7], '#d8c8a0', 1); A.solid(0); }
+    if (f.has('curl')) { box(ctx, hf - hs * 0.2, hs * 0.5, hz + hs * 0.3, 2.2, 1, 2.2, '#c8b890'); }
+    if (f.has('tusk') || f.has('tusks2')) { box(ctx, nf + 0.8, hs * 0.3, hz - 0.5, 2.4, 0.8, 0.8, '#f5f0e0'); if (f.has('tusks2')) box(ctx, nf + 0.8, -hs * 0.3, hz - 0.5, 2.4, 0.8, 0.8, '#f5f0e0'); }
+    if (f.has('trunk')) { box(ctx, nf + 0.4, 0, hz - 4, 1.6, 1.6, 4.5, c); box(ctx, nf + 0.8, 0, hz - 5, 1.8, 1.6, 1.4, c); }
+    if (f.has('flame')) { ctx.save(); ctx.globalAlpha *= 0.9; P(ctx, [topX - 2, topY + 1, topX - 1, topY - 5, topX + 1, topY], '#ff8a1a'); ctx.restore(); }
+    if (f.has('wings')) { const X = PX(0, w / 2), Y = PY(0, w / 2, zt); P(ctx, [X + 3, Y, X - 8, Y - 12 + flap, X - 6, Y - 4 + flap * 0.5, X - 1, Y + 1], '#f6f6ff'); }
+    A.solidRestore(so);
+    return { saddleY: PY(-1.5, 0, zt) - 3.5, saddleX: PX(-1.5, 0) };
+  }
   function spider(ctx, c, L, big) {
     for (let i = 0; i < 4; i++) { line(ctx, [-2 + i * 2, -5, -6 + i * 3, -9, -9 + i * 4, 0], '#1a1a1a', 1); line(ctx, [-1 + i * 2, -5, 3 + i * 2.5, -9, 6 + i * 3, 0], '#2a2a2a', 1); }
     C(ctx, -4, -6, 4.5, c, 8); C(ctx, 3, -5.5, 3, D(c, 0.1), 8);
@@ -273,70 +391,112 @@
   }
 
   // ---------------- humanoid ----------------
+  // Built from real boxes in a small 3D space seen from the corner: f runs toward the viewer's
+  // lower right (the way the figure faces), l toward the lower left, z up. Every box shows its lit
+  // top, its front and its shaded side, like a little wooden toy.
+  const PA = 0.8, PB = 0.34;
+  const PX = (f, l) => (f - l) * PA, PY = (f, l, z) => (f + l) * PB - z;
+  function quad(ctx, a, col) { ctx.beginPath(); ctx.moveTo(a[0], a[1]); for (let i = 2; i < a.length; i += 2) ctx.lineTo(a[i], a[i + 1]); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); }
+  function box(ctx, f, l, z, sf, sl, sz, col, o) {
+    const f0 = f - sf / 2, f1 = f + sf / 2, l0 = l - sl / 2, l1 = l + sl / 2, z1 = z + sz;
+    const top = [PX(f0, l0), PY(f0, l0, z1), PX(f1, l0), PY(f1, l0, z1), PX(f1, l1), PY(f1, l1, z1), PX(f0, l1), PY(f0, l1, z1)];
+    const side = [PX(f0, l1), PY(f0, l1, z), PX(f1, l1), PY(f1, l1, z), PX(f1, l1), PY(f1, l1, z1), PX(f0, l1), PY(f0, l1, z1)];
+    const front = [PX(f1, l0), PY(f1, l0, z), PX(f1, l1), PY(f1, l1, z), PX(f1, l1), PY(f1, l1, z1), PX(f1, l0), PY(f1, l0, z1)];
+    quad(ctx, side, shd(col, -0.32)); quad(ctx, front, col);
+    if (!(o && o.noTop)) quad(ctx, top, shd(col, 0.24));
+    if (sz > 2.5 && ctx.createLinearGradient) { // a soft shade toward the bottom of the walls
+      const g = ctx.createLinearGradient(0, PY(f1, l1, z1), 0, PY(f1, l1, z)); g.addColorStop(0.4, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,8,24,0.18)');
+      quad(ctx, side, g); quad(ctx, front, g);
+    }
+    // crisp light on the top edges, darker crease down the near corner
+    ctx.lineWidth = 0.5; ctx.lineCap = 'round'; ctx.strokeStyle = shd(col, 0.42);
+    ctx.beginPath(); ctx.moveTo(front[6], front[7]); ctx.lineTo(front[4], front[5]); ctx.lineTo(side[6], side[7]); ctx.stroke();
+    ctx.strokeStyle = shd(col, -0.45); ctx.globalAlpha *= 0.5; ctx.beginPath(); ctx.moveTo(front[2], front[3]); ctx.lineTo(front[4], front[5]); ctx.stroke(); ctx.globalAlpha *= 2;
+  }
+  // a flat patch painted on the front face (f plane) or on the side face (l plane)
+  function onFront(ctx, f, l0, l1, z0, z1, col) { quad(ctx, [PX(f, l0), PY(f, l0, z0), PX(f, l1), PY(f, l1, z0), PX(f, l1), PY(f, l1, z1), PX(f, l0), PY(f, l0, z1)], col); }
+  function onSide(ctx, l, f0, f1, z0, z1, col) { quad(ctx, [PX(f0, l), PY(f0, l, z0), PX(f1, l), PY(f1, l, z0), PX(f1, l), PY(f1, l, z1), PX(f0, l), PY(f0, l, z1)], col); }
+  A.isoBox = box;
   function humanoid(ctx, L, mounted) {
     const p = L.primary, s = L.secondary, sk = L.skin;
-    if (L.cape) P(ctx, [-5, -20, 5, -20, 8, mounted ? -9 : -1, -8, mounted ? -9 : -1], D(L.legendary ? L.secondary : p, -0.35));
-    if (L.wings) { const wc = L.legendary ? (L.aura || '#fff') : '#f4f4f4'; P(ctx, [-3, -19, -17, -30, -16, -22, -14, -14], wc); P(ctx, [3, -19, 17, -30, 16, -22, 14, -14], D(wc, -0.1)); }
-    if (L.tail) P(ctx, [-3, -8, -11, -6, -12, -2, -4, -5], L.head === 'ratears' ? '#c09090' : D(p, -0.2));
+    const so = A.solid(EXT); // boxes shade themselves; the 2D extras keep the solid look
     const st = Math.sin(POSE.walkPh) * POSE.walkAmp;
-    if (!mounted && !L.robe) {
-      R(ctx, -4 + st * 2, -8 + Math.max(0, st) * 1.5, 3, 8 - Math.max(0, st) * 1.5, D(s, -0.45)); R(ctx, 1 - st * 2, -8 + Math.max(0, -st) * 1.5, 3, 8 - Math.max(0, -st) * 1.5, D(s, -0.55));
-      // chunky boots
-      R(ctx, -4.4 + st * 2, -2, 3.8, 2.2, '#3a2a20'); R(ctx, 0.6 - st * 2, -2, 3.8, 2.2, '#2e2018');
-    }
-    ctx.save(); ctx.translate(0, POSE.bob);
-    if (L.robe) { P(ctx, [-6, -20, 6, -20, 8, mounted ? -8 : 0, -8, mounted ? -8 : 0], p); P(ctx, [0, -20, 6, -20, 8, mounted ? -8 : 0, 0, mounted ? -8 : 0], D(p, -0.15)); }
-    else { P(ctx, [-6, -20, 6, -20, 5, -8, -5, -8], p); P(ctx, [0, -20, 6, -20, 5, -8, 0, -8], D(p, -0.15)); }
-    // the lit edge of the torso and the faction's emblem on the chest
-    P(ctx, [-6, -20, -4.2, -20, -3.6, -8, -5, -8], D(p, 0.2));
-    if (!L.armor && !L.robe) { P(ctx, [0, -18, 1.8, -16, 0, -14, -1.8, -16], s); P(ctx, [0, -18, 1.8, -16, 0, -14], D(s, -0.2)); }
-    if (L.pelt) for (const [x, y] of [[-3, -16], [2, -13], [-1, -11], [3, -18]]) C(ctx, x, y, 0.9, '#3a2a1a', 4);
-    if (L.paint) { R(ctx, -5, -17, 10, 1.2, '#2a4ab0'); }
-    if (L.armor) { P(ctx, [-5, -19, 5, -19, 4.5, -12, -4.5, -12], U.mix(p, '#c8d0d8', 0.6)); P(ctx, [0, -19, 5, -19, 4.5, -12, 0, -12], U.mix(p, '#a0a8b0', 0.6)); }
-    R(ctx, -5, -11, 10, 2, L.gold ? '#f2c230' : s); R(ctx, -1, -11.2, 2, 2.4, '#e6c35c');
-    if (L.gold) { R(ctx, -6, -20, 12, 1.2, '#f2c230'); }
-    if (L.runes) { ctx.save(); ctx.shadowColor = L.aura || '#8af'; ctx.shadowBlur = 5; R(ctx, -1, -18, 2, 4, L.aura || '#8af'); ctx.restore(); }
-    if (L.deco.has('gears')) { C(ctx, 2.5, -15, 2, '#c9a227', 6); C(ctx, 2.5, -15, 0.8, D(p, -0.2), 6); }
-    if (L.deco.has('spikes') && L.head !== 'spikes') { P(ctx, [-6, -20, -9, -24, -4, -20], '#3a3a3a'); P(ctx, [6, -20, 9, -24, 4, -20], '#3a3a3a'); }
-    if (L.lava) { ctx.save(); ctx.shadowColor = '#ff6a00'; ctx.shadowBlur = 4; line(ctx, [-3, -18, -1, -14, -3, -10], '#ff7a1a', 0.8); ctx.restore(); }
+    // things behind the body
+    if (L.wings) { const wc = L.legendary ? (L.aura || '#fff') : '#f4f4f4'; P(ctx, [2, -18, 16, -32, 16, -23, 12, -14], D(wc, -0.1)); }
+    if (L.cape) box(ctx, -3.3, 0, mounted ? 4 : 1, 1, 9.5, mounted ? 13 : 16, D(L.legendary ? L.secondary : p, -0.3));
+    if (L.tail) P(ctx, [-3, -6, -11, -4, -12, 0, -4, -3], L.head === 'ratears' ? '#c09090' : D(p, -0.2));
     if (L.banner) { // a tall banner pole carried behind the shoulder
-      line(ctx, [-7, -2, -7, -34], '#5a3a1a', 1.3);
+      line(ctx, [5, -2, 5, -36], '#5a3a1a', 1.3);
       const wv = Math.sin(POSE.t * 3) * 1.2;
-      P(ctx, [-7, -34, 3, -32 + wv, 2, -25 + wv, -7, -26], L.primary); P(ctx, [-7, -30, 2.5, -28.5 + wv, 2.3, -27 + wv, -7, -28.5], L.secondary);
-      C(ctx, -7, -35, 1.2, '#e6c35c', 6);
+      P(ctx, [5, -36, 15, -34 + wv, 14, -27 + wv, 5, -28], L.primary); P(ctx, [5, -32, 14.5, -30.5 + wv, 14.3, -29 + wv, 5, -30.5], L.secondary);
+      C(ctx, 5, -37, 1.2, '#e6c35c', 6);
     }
-    if (L.drum) { C(ctx, -6, -11, 3, '#a0602a', 8); R(ctx, -9, -12, 6, 1, '#f0e0c0'); }
-    // arms
-    { const sw = -st * 0.35; ctx.save(); ctx.translate(-6.8, -18); ctx.rotate(sw); R(ctx, -1.2, -1, 2.5, 8, D(p, -0.25)); C(ctx, 0, 7, 1.4, sk, 5); ctx.restore(); }
-    // head
-    const hx = 0, hy = -25;
+    if (L.deco.has('banner')) { line(ctx, [6, -8, 6, -38], '#6a4a2a', 1); P(ctx, [6, -38, 15, -35, 6, -31], L.secondary); }
+    if (L.plumes) P(ctx, [0, -18, 6, -30, 3, -17], '#1fbf8f');
+    A.solid(0);
+    ctx.save(); ctx.translate(0, POSE.bob);
+    // legs and chunky boots
+    const zt = L.robe ? 0 : 7; // where the torso starts
+    if (!mounted && !L.robe) {
+      const legC = D(s, -0.45);
+      box(ctx, -st * 1.6, -2.1, 0, 3, 3, 7, D(legC, -0.06)); box(ctx, -st * 1.6 + 0.3, -2.1, 0, 3.6, 3.4, 2.2, '#2e2018');
+      box(ctx, st * 1.6, 2.1, 0, 3, 3, 7, legC); box(ctx, st * 1.6 + 0.3, 2.1, 0, 3.6, 3.4, 2.2, '#3a2a20');
+    }
+    // the far arm swings behind the body
+    box(ctx, st * 0.8, -5.6, 9.5, 2.4, 2.2, 7, D(p, -0.25));
+    // torso
+    const tb = mounted ? 7 : zt, th = 17 - tb;
+    if (L.robe) { box(ctx, 0, 0, mounted ? 6 : 0, 6.5, 10.5, mounted ? 4 : 9, D(p, -0.08), { noTop: true }); box(ctx, 0, 0, mounted ? 10 : 9, 5.5, 9, mounted ? 7 : 8, p); }
+    else box(ctx, 0, 0, tb, 5, 9, th, p);
+    // chest emblem, trims and markings, painted on the faces
+    const F = 2.52;
+    if (!L.armor && !L.robe) { onFront(ctx, F, -1, 1, 12.6, 15.4, s); onFront(ctx, F, -0.4, 1, 13, 14.2, D(s, 0.25)); }
+    if (L.pelt) for (const [l, z] of [[-3, 14], [2, 11.5], [-0.5, 10], [3, 15.5]]) onFront(ctx, F, l - 0.6, l + 0.6, z - 0.6, z + 0.6, '#3a2a1a');
+    if (L.paint) { onFront(ctx, F, -4.5, 4.5, 14.5, 15.6, '#2a4ab0'); onSide(ctx, 4.52, -2.5, 2.5, 14.5, 15.6, '#2a4ab0'); }
+    if (L.armor) { const ac = U.mix(p, '#c8d0d8', 0.6); box(ctx, 0.2, 0, 11.5, 5.4, 9.4, 5.6, ac); onFront(ctx, 2.92, -0.5, 0.5, 12, 16.5, D(ac, -0.18)); }
+    // belt with a buckle
+    box(ctx, 0, 0, 9.2, 5.3, 9.3, 1.5, L.gold ? '#f2c230' : s, { noTop: true }); onFront(ctx, 2.67, -0.8, 0.8, 9.1, 10.9, '#e6c35c');
+    if (L.gold) box(ctx, 0, 0, 16.2, 5.4, 9.4, 1, '#f2c230');
+    if (L.runes) { ctx.save(); ctx.shadowColor = L.aura || '#8af'; ctx.shadowBlur = 5; onFront(ctx, F, -0.5, 0.5, 11.5, 15.5, L.aura || '#8af'); ctx.restore(); }
+    if (L.deco.has('gears')) { onFront(ctx, F, 1.5, 3.5, 12, 14, '#c9a227'); onFront(ctx, F, 2.2, 2.8, 12.7, 13.3, D(p, -0.2)); }
+    if (L.deco.has('spikes') && L.head !== 'spikes') { box(ctx, 0, -4.6, 17, 1.4, 1.4, 3, '#3a3a3a'); box(ctx, 0, 4.6, 17, 1.4, 1.4, 3, '#3a3a3a'); }
+    if (L.lava) { ctx.save(); ctx.shadowColor = '#ff6a00'; ctx.shadowBlur = 4; onFront(ctx, F, -2, -1.2, 10.5, 15, '#ff7a1a'); onFront(ctx, F, 1, 1.8, 12, 16, '#ff7a1a'); ctx.restore(); }
+    if (L.drum) { box(ctx, 1.5, 4.5, 8, 4.5, 3, 4, '#a0602a'); onSide(ctx, 6.02, -0.5, 3.5, 11.4, 12, '#f0e0c0'); }
+    // head: a chunky block with a face on its front
+    const hz = 17, HS = 8.4, hf = HS / 2 + 0.02;
+    const hx = 0, hy = -21; // where hats sit (the old round head's centre)
     if (L.ghost) ctx.globalAlpha *= 0.85;
-    const covered = headgear.call ? null : null;
     if (!['pumpkin', 'pixel', 'helmetDive'].includes(L.head)) {
-      C(ctx, hx, hy, 5, sk, 8); P(ctx, [hx, hy - 5, hx + 5, hy, hx, hy + 5], D(sk, -0.1));
-      A.ell(ctx, hx - 2, hy - 2.6, 1.6, 1, 'rgba(255,255,255,0.28)'); C(ctx, hx - 3.3, hy + 1.6, 0.9, 'rgba(255,120,110,0.25)', 5);
+      box(ctx, 0, 0, hz - 0.5, 4.2, 4.2, 1.2, D(sk, -0.15)); // neck
+      box(ctx, 0, 0, hz, HS, HS, HS, sk);
       if (L.head !== 'greathelm' && L.head !== 'skull' && L.head !== 'visor') {
         const ec = L.glowEyes ? (L.aura || '#ffe680') : '#1a1a1a';
         if (L.glowEyes) { ctx.save(); ctx.shadowColor = ec; ctx.shadowBlur = 5; }
-        R(ctx, hx - 2.5, hy - 1, 1.4, 1.4, ec); R(ctx, hx + 1.2, hy - 1, 1.4, 1.4, ec);
+        onFront(ctx, hf, -3.3, -1.7, hz + 3.6, hz + 5.6, '#fff'); onFront(ctx, hf, 0.2, 1.8, hz + 3.6, hz + 5.6, '#fff');
+        onFront(ctx, hf, -3.3, -2.3, hz + 3.6, hz + 5.2, ec); onFront(ctx, hf, 0.2, 1.2, hz + 3.6, hz + 5.2, ec);
         if (L.glowEyes) ctx.restore();
+        onFront(ctx, hf, -3.9, -2.9, hz + 2, hz + 2.8, 'rgba(255,120,110,0.35)'); onFront(ctx, hf, 1.6, 2.6, hz + 2, hz + 2.8, 'rgba(255,120,110,0.35)');
       }
     }
-    if (L.deco.has('mane') && L.head !== 'lionmane') { /* legendary mane */ C(ctx, hx, hy, 7, '#a0601a', 9); C(ctx, hx, hy, 5, sk, 8); R(ctx, hx - 2.5, hy - 1, 1.4, 1.4, '#1a1a1a'); R(ctx, hx + 1.2, hy - 1, 1.4, 1.4, '#1a1a1a'); }
-    if (L.beard && L.head !== 'beard') P(ctx, [hx - 4.5, hy + 1, hx + 4.5, hy + 1, hx + 3, hy + 8, hx - 3, hy + 8], '#a0602a');
+    if (L.deco.has('mane') && L.head !== 'lionmane') { box(ctx, -1, 0, hz - 1, HS + 1, HS + 2, HS + 2, '#a0601a'); box(ctx, 0.6, 0, hz, HS - 1, HS, HS, sk); onFront(ctx, HS / 2 + 0.62, -3, -1.6, hz + 3.6, hz + 5.2, '#1a1a1a'); onFront(ctx, HS / 2 + 0.62, 0.3, 1.7, hz + 3.6, hz + 5.2, '#1a1a1a'); }
+    if (L.beard && L.head !== 'beard') box(ctx, hf - 0.6, 0, hz - 3.5, 1.6, HS - 1.5, 5.5, '#a0602a');
+    A.solid(so[0]);
     headgear(ctx, L.head, L, hx, hy);
-    if (L.deco.has('banner')) { line(ctx, [-8, -10, -8, -36], '#6a4a2a', 1); P(ctx, [-8, -36, 2, -33, -8, -29], L.secondary); }
-    if (L.plumes) P(ctx, [-4, -20, -12, -28, -6, -18], '#1fbf8f');
-    if (L.horn) P(ctx, [-8, -15, -13, -19, -12, -14], '#e0d0a0');
+    if (L.horn) P(ctx, [-6, -14, -11, -18, -10, -13], '#e0d0a0');
     if (L.rocket) { line(ctx, [9, -14, 12, -22], '#d03a2a', 1.8); }
-    if (L.pet === 'hawk' || L.pet === 'raven') P(ctx, [-9, -22, -13, -24, -11, -20, -7, -20], L.pet === 'raven' ? '#1a1a1a' : '#8a5a3a');
-    if (L.shield) { const sc = L.secondary; P(ctx, [-11, -18, -5, -18, -5, -10, -8, -7, -11, -10], sc); P(ctx, [-8, -18, -5, -18, -5, -10, -8, -7], D(sc, -0.2)); C(ctx, -8, -13, 1.2, L.gold ? '#f2c230' : p, 4); }
-    // weapon arm: rotates around the shoulder for idle sway, swings and draws
-    ctx.save(); ctx.translate(6.8, -18); ctx.rotate(POSE.arm + st * 0.3 + Math.sin(POSE.t * 1.9) * 0.05); ctx.translate(-6.8, 18);
-    R(ctx, 5.5, -19, 2.5, 8, D(p, -0.3)); C(ctx, 6.8, -11, 1.4, sk, 5);
-    weapon(ctx, L.weapon, L, 7, -12);
+    if (L.pet === 'hawk' || L.pet === 'raven') P(ctx, [-8, -27, -12, -29, -10, -25, -6, -25], L.pet === 'raven' ? '#1a1a1a' : '#8a5a3a');
+    // the near arm, with the shield on it
+    A.solid(0);
+    box(ctx, -st * 0.8, 5.6, 9.5, 2.4, 2.2, 7, D(p, -0.12)); box(ctx, -st * 0.8 + 0.2, 5.6, 8.4, 2.2, 2.2, 1.8, sk);
+    A.solid(so[0]);
+    if (L.shield) { const sc = L.secondary; P(ctx, [-11, -15, -4.5, -13, -4.5, -6, -7.5, -3, -11, -7], sc); P(ctx, [-7.5, -14, -4.5, -13, -4.5, -6, -7.5, -3], D(sc, -0.2)); C(ctx, -8, -9.5, 1.2, L.gold ? '#f2c230' : p, 4); }
+    // weapon arm: the far hand holds the weapon out to the side; it sways, swings and draws
+    ctx.save(); ctx.translate(4.5, -16); ctx.rotate(POSE.arm + st * 0.3 + Math.sin(POSE.t * 1.9) * 0.05); ctx.translate(-4.5, 16);
+    A.solid(0); box(ctx, 0.6, -6.4, 8.6, 2.2, 2.2, 1.8, sk); A.solid(so[0]);
+    weapon(ctx, L.weapon, L, 6, -10);
     ctx.restore();
     ctx.restore();
+    A.solidRestore(so);
   }
 
   // ---------------- special bodies ----------------
@@ -510,6 +670,10 @@
     // o: {type, faction, skin, boat, t, flip, alpha, owner}
     const L = o.L || A.resolve(o.type, o.faction, o.skin);
     const t = o.t || 0, ps = o.pose || NOPOSE;
+    const sold = A.solid(EXT, !!o.flip);
+    try { drawUnitBody(ctx, gx, gy, s, o, L, t, ps); } finally { A.solidRestore(sold); }
+  };
+  function drawUnitBody(ctx, gx, gy, s, o, L, t, ps) {
     ctx.save();
     ctx.translate(gx, gy);
     // shadow stays on the ground and shrinks while hopping
@@ -557,7 +721,7 @@
       if (L.mount) {
         const mc = L.legendary ? U.mix(BEASTS[L.mount] ? BEASTS[L.mount][5] : '#8a5a3a', L.secondary, 0.3) : null;
         const seat = A.drawBeast(ctx, L.mount, mc, L) || { saddleY: -12, saddleX: 0 };
-        if (BEASTS[L.mount]) P(ctx, [-4, seat.saddleY - 1, 4, seat.saddleY - 1, 3, seat.saddleY + 2, -3, seat.saddleY + 2], L.secondary);
+        if (BEASTS[L.mount] && !(EXT > 0)) P(ctx, [-4, seat.saddleY - 1, 4, seat.saddleY - 1, 3, seat.saddleY + 2, -3, seat.saddleY + 2], L.secondary);
         ctx.save(); ctx.translate(seat.saddleX, seat.saddleY + 9 + Math.sin(POSE.gaitPh * 2) * POSE.gaitAmp * 1.2); ctx.scale(0.85, 0.85);
         const wa = POSE.walkAmp; POSE.walkAmp = 0;
         humanoid(ctx, L, true); POSE.walkAmp = wa; ctx.restore();
@@ -567,7 +731,7 @@
       }
     }
     ctx.restore();
-  };
+  }
 
   // ---------------- pop-out compositor ----------------
   // Draws a piece as a chunky toy: it is rendered once into a small buffer, then stamped as
@@ -592,7 +756,7 @@
     const a = bufA._x, sh = bufS._x, dk = bufD._x, lt = bufL._x, f = bufF._x;
     for (const c of [a, sh, dk, lt, f]) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(0, 0, W + 1, H + 1); }
     a.setTransform(sc, 0, 0, sc, pad, pad);
-    draw(a, box.OX, box.OY);
+    { const so = A.solid(opt.solid == null ? 9 : opt.solid, false); try { draw(a, box.OX, box.OY); } finally { A.solidRestore(so); } }
     a.setTransform(1, 0, 0, 1, 0, 0); a.globalAlpha = 1; if (a.filter && a.filter !== 'none') a.filter = 'none';
     sh.drawImage(bufA, 0, 0); sh.globalCompositeOperation = 'source-in'; sh.fillStyle = opt.ink || 'rgba(10,16,28,0.9)'; sh.fillRect(0, 0, W, H);
     dk.drawImage(bufA, 0, 0); dk.globalCompositeOperation = 'source-atop'; dk.fillStyle = 'rgba(8,14,26,0.5)'; dk.fillRect(0, 0, W, H);
@@ -605,7 +769,7 @@
       for (const [hx, hy] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 1.6], [2.2, 1.6]]) f.drawImage(bufL, hx * px, hy * px);
     }
     f.globalAlpha = 1;
-    const T = opt.thick == null ? 3 : opt.thick;
+    const T = opt.thick == null ? 1 : Math.min(1, opt.thick);
     for (let k = T; k >= 1; k--) f.drawImage(bufD, k * 0.55 * px, k * 0.75 * px);
     const ow = (opt.outline == null ? 0.9 : opt.outline) * px;
     if (ow > 0) for (const [ax, ay] of [[-ow, 0], [ow, 0], [0, -ow], [0, ow]]) f.drawImage(bufS, ax, ay);

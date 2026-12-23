@@ -216,6 +216,72 @@
     meleeHp: [{ meleeHp: 3 }, 'Melee land units +3 maximum health.'],
     meleeDefBig: [{ meleeDef: 0.5, meleeHp: 2 }, 'Melee land units +0.5 defence and +2 maximum health.'],
   };
+  // two more exclusive techs per faction, added to its tree after a generic tech: [after, name, effects, description]
+  // effects: cls {group: {atk, def, hp, mv, rng}}, grant [[group, ability]], cheap {group: stars}, plus the scalar effects above.
+  // groups: a base class (warrior, archer...), melee, ranged, mounted, naval, flyer, machine, sig (the faction's own units) or all
+  const EX2 = {
+    valdren: [['sailing', 'Raider Oars', { cls: { naval: { mv: 1 } }, grant: [['melee', 'escape']] }, 'Boats +1 move; melee units can move after attacking.'], ['warcraft', 'Shield Maidens', { cls: { defender: { atk: 1 }, spearman: { hp: 3 } } }, 'Defenders +1 attack; Spearmen +3 health.']],
+    ashkari: [['roads', 'Caravanserai', { cityStar: 1, cheap: { mounted: 1 } }, '+1★ per city (up to 4); mounted units cost 1 less.'], ['tracking', 'Mirage Riders', { grant: [['mounted', 'sneak']] }, 'Mounted units ignore enemy zones of control.']],
+    tenmori: [['archery', 'Silent Arrows', { grant: [['archer', 'stealth']] }, 'Archers stay hidden unless an enemy is adjacent.'], ['tactics', 'Ronin Code', { cls: { swordsman: { atk: 0.5, mv: 1 } } }, 'Swordsmen +0.5 attack and +1 move.']],
+    quilloa: [['mining', 'Mountain Paths', { grant: [['warrior', 'creep'], ['skirmisher', 'creep']] }, 'Warriors and Skirmishers ignore terrain movement costs.'], ['engineering', 'Sun Terraces', { cityPop: 2, cityStar: 1 }, 'Every city gains 2 population now; +1★ per city (up to 4).']],
+    marovia: [['bronzework', 'Phalanx Drill', { cls: { defender: { def: 0.5 }, spearman: { def: 0.5 } }, grant: [['spearman', 'guard']] }, 'Spearmen guard adjacent allies; Defenders and Spearmen +0.5 defence.'], ['harbors', 'Trireme Fleet', { boatAtk: 1, boatHp: 3 }, 'Boats +1 attack and +3 health.']],
+    zambaru: [['husbandry', 'Elephant Lords', { cls: { warbeast: { hp: 4 } }, cheap: { warbeast: 2 } }, 'War Beasts +4 health and cost 2 less.'], ['archery', 'Savanna Runners', { cls: { warrior: { mv: 1 }, skirmisher: { mv: 1 } } }, 'Warriors and Skirmishers +1 move.']],
+    hollenvar: [['mechanics', 'Pike Square', { cls: { spearman: { atk: 1 } }, grant: [['defender', 'brace']] }, 'Spearmen +1 attack; Defenders brace against riders.'], ['siegecraft', 'Great Engines', { cls: { catapult: { rng: 1 }, ballista: { hp: 3 } } }, 'Catapults +1 range; Ballistae +3 health.']],
+    ixtaca: [['archery', 'Poison Darts', { grant: [['ranged', 'poison']] }, 'Ranged units poison their targets.'], ['theology', 'Jaguar Cult', { cls: { sig: { atk: 0.5 } }, grant: [['sig', 'pounce']] }, 'Signature units +0.5 attack and take no retaliation after moving.']],
+    seluun: [['tracking', 'Parthian Shot', { grant: [['ranged', 'escape']] }, 'Ranged units can move after attacking.'], ['husbandry', 'Endless Herds', { cheap: { mounted: 1 }, cls: { mounted: { hp: 2 } } }, 'Mounted units cost 1 less and +2 health.']],
+    koralai: [['aquaculture', 'Reef Diving', { grant: [['melee', 'swim']] }, 'Melee units walk into shallow water.'], ['navigation', 'Outrigger Hulls', { boatMv: 1, waterVision: 1 }, 'Boats +1 move; +1 vision on water.']],
+    dravik: [['mining', 'Rich Seams', { cityStar: 1 }, '+1★ per city (up to 4).'], ['steelworking', 'Runed Hammers', { grant: [['swordsman', 'pierce']], cls: { swordsman: { hp: 2 } } }, 'Swordsmen ignore defence bonuses and +2 health.']],
+    lumeri: [['sailing', 'Lantern Boats', { boatDef: 1, waterVision: 1 }, 'Boats +1 defence; +1 vision on water.'], ['mysticism', 'Rune Choir', { cls: { mystic: { hp: 4 } }, grant: [['mystic', 'guard']] }, 'Mystics +4 health and guard adjacent allies.']],
+    ombasi: [['farming', 'Flood Farming', { cityPop: 1, cityStar: 1 }, 'Every city gains 1 population now; +1★ per city (up to 4).'], ['husbandry', 'Hippo Wranglers', { grant: [['warbeast', 'swim'], ['sig', 'swim']] }, 'War Beasts and signature units wade into shallow water.']],
+    tsurai: [['husbandry', 'Reindeer Herds', { cls: { mounted: { mv: 1 } } }, 'Mounted units +1 move.'], ['tracking', 'Snow Blind', { grant: [['skirmisher', 'freeze']] }, 'Skirmishers freeze their targets.']],
+    velloran: [['cartography', 'Condotta Contracts', { cheap: { swordsman: 2, crossbowman: 2 } }, 'Swordsmen and Crossbowmen cost 2 less.'], ['mechanics', 'Clockwork Bolts', { cls: { crossbowman: { atk: 1 }, ballista: { rng: 1 } } }, 'Crossbowmen +1 attack; Ballistae +1 range.']],
+    kethari: [['masonry', 'Eyrie Watch', { vision: 1, grant: [['defender', 'guard']] }, 'All units +1 vision; Defenders guard adjacent allies.'], ['tracking', 'Hawk Masters', { grant: [['sig', 'scout']], cls: { ranged: { atk: 0.25 } } }, 'Signature units see 2 tiles; ranged units +0.25 attack.']],
+    pandrel: [['herbalism', 'Bamboo Medicine', { heal: 2, grant: [['mystic', 'regen']] }, 'Units heal 2 extra in your borders; Mystics regenerate.'], ['tactics', 'Staff Forms', { cls: { warrior: { def: 1 } }, grant: [['warrior', 'pounce']] }, 'Warriors +1 defence and take no retaliation after moving.']],
+    oruvan: [['husbandry', 'Mahout Schools', { cls: { warbeast: { atk: 1 } }, grant: [['warbeast', 'pierce']] }, 'War Beasts +1 attack and ignore defence bonuses.'], ['milling', 'Monsoon Rice', { cityPop: 2, lvlStar: 1 }, 'Every city gains 2 population now; +1★ per city of level 4+.']],
+    brakka: [['tracking', 'Reed Cover', { grant: [['ranged', 'stealth']] }, 'Ranged units stay hidden unless an enemy is adjacent.'], ['aquaculture', 'Newt Riders', { cls: { mounted: { def: 1 } }, grant: [['mounted', 'swim']] }, 'Mounted units +1 defence and wade into shallow water.']],
+    gemmora: [['smithing', 'Gem Armour', { cls: { defender: { def: 1 }, spearman: { def: 0.5 } } }, 'Defenders +1 defence; Spearmen +0.5.'], ['cartography', 'Gem Bazaar', { marketStar: 1, cityStar: 1 }, '+1★ per Market and per city (up to 4).']],
+    haldune: [['roads', 'Desert Scouts', { grant: [['scout', 'creep'], ['mounted', 'scout']] }, 'Scouts ignore terrain; mounted units see 2 tiles.'], ['navigation', 'Star Charts', { vision: 1, boatMv: 1 }, 'All units +1 vision; boats +1 move.']],
+    ilvak: [['sailing', 'Kayak Hunters', { boatAtk: 0.5, killStar: 1 }, 'Boats +0.5 attack; +1★ per kill.'], ['tracking', 'Ice Floes', { waterDef: 1, grant: [['melee', 'swim']] }, 'Melee units wade into shallow water; units in water +1 defence.']],
+    arrinmar: [['harbors', 'Customs Houses', { portStar: 2 }, '+2★ per city with a Port (up to 4).'], ['smithing', 'Rifled Barrels', { cls: { crossbowman: { rng: 1 }, sig: { atk: 0.5 } } }, 'Crossbowmen +1 range; signature units +0.5 attack.']],
+    teokan: [['mysticism', 'Sun Priesthood', { shrineStar: 1, cls: { mystic: { hp: 3 } } }, '+1★ per city with a Shrine (up to 4); Mystics +3 health.'], ['archery', 'Solar Arrows', { grant: [['archer', 'pierce']], cls: { archer: { atk: 0.5 } } }, 'Archers +0.5 attack and ignore defence bonuses.']],
+    mossgarde: [['forestry', 'Hidden Groves', { forestDef: 0.5, grant: [['sig', 'stealth'], ['archer', 'stealth']] }, 'Archers and signature units stay hidden; +0.5 defence in forests.'], ['carpentry', 'Longbow Yew', { cls: { archer: { rng: 1 } } }, 'Archers +1 range.']],
+    rhunvale: [['bronzework', 'Woad Fury', { cls: { warrior: { atk: 0.5 } }, grant: [['warrior', 'berserk']] }, 'Warriors +0.5 attack and fight harder when wounded.'], ['herbalism', 'Druid Circles', { heal: 2, grant: [['mystic', 'regen']] }, 'Units heal 2 extra in your borders; Mystics regenerate.']],
+    kaskara: [['mining', 'Magma Forges', { cls: { sig: { atk: 1 } } }, 'Signature units +1 attack.'], ['warcraft', 'Ash Walkers', { grant: [['berserker', 'regen']], cls: { berserker: { hp: 3 } } }, 'Berserkers +3 health and regenerate.']],
+    yunari: [['roads', 'Kite Messengers', { vision: 1, cheap: { glider: 2 } }, 'All units +1 vision; Gliders cost 2 less.'], ['husbandry', 'Camel Trains', { cls: { mounted: { hp: 3 } }, cityStar: 1 }, 'Mounted units +3 health; +1★ per city (up to 4).']],
+    bellacor: [['masonry', 'Cathedral Guard', { cityDef: 1, cls: { defender: { hp: 3 } } }, 'Units in your cities +1 defence; Defenders +3 health.'], ['leadership', 'Holy Bells', { grant: [['herald', 'heal']], cls: { herald: { def: 1 } } }, 'Heralds can heal and +1 defence.']],
+    tamberu: [['husbandry', 'Boar Stampede', { grant: [['mounted', 'trample']] }, 'Mounted units trample enemies they pass.'], ['leadership', 'Talking Drums', { vision: 1, cls: { herald: { mv: 1 } }, grant: [['herald', 'guard']] }, 'All units +1 vision; Heralds +1 move and guard allies.']],
+    aetherion: [['aeronautics', 'Thunderbolts', { grant: [['flyer', 'pierce']], cls: { flyer: { atk: 0.5 } } }, 'Flyers +0.5 attack and ignore defence bonuses.'], ['mysticism', 'Olympian Oracles', { cls: { mystic: { hp: 3 } }, vision: 1, techDisc: 1 }, 'Mystics +3 health; all units +1 vision; techs cost 1 less.']],
+    skaldheim: [['tracking', 'Wolf Kin', { cls: { mounted: { atk: 0.5 } }, grant: [['mounted', 'persist']] }, 'Mounted units +0.5 attack and strike again after a kill.'], ['smithing', 'Rune Axes', { cls: { berserker: { atk: 0.5 }, warrior: { atk: 0.5 } } }, 'Warriors and Berserkers +0.5 attack.']],
+    khemetra: [['masonry', 'Sacred Mummies', { grant: [['defender', 'regen']], cls: { defender: { hp: 2 } } }, 'Defenders +2 health and regenerate.'], ['mysticism', 'Scarab Blessing', { heal: 2, shrineStar: 1 }, 'Units heal 2 extra in your borders; +1★ per city with a Shrine.']],
+    longwei: [['alchemy', 'Rocket Arrows', { grant: [['archer', 'splash']] }, 'Archers splash damage onto neighbours.'], ['husbandry', 'Celestial Qilin', { cls: { mounted: { def: 1 } }, grant: [['mounted', 'regen']] }, 'Mounted units +1 defence and regenerate.']],
+    xochital: [['tactics', 'Eagle Warriors', { cls: { sig: { mv: 1 } }, grant: [['sig', 'dash']] }, 'Signature units +1 move and can attack after moving.'], ['farming', 'Floating Gardens', { cityPop: 2, cityStar: 1 }, 'Every city gains 2 population now; +1★ per city (up to 4).']],
+    tuathan: [['archery', 'Moon Arrows', { cls: { archer: { atk: 0.5 } }, grant: [['archer', 'sneak']] }, 'Archers +0.5 attack and ignore zones of control.'], ['husbandry', 'Stag Lords', { cls: { mounted: { mv: 1, hp: 2 } } }, 'Mounted units +1 move and +2 health.']],
+    garudan: [['archery', 'Sky Hunters', { grant: [['ranged', 'skyshot']], cls: { ranged: { atk: 0.25 } } }, 'Ranged units +0.25 attack and deal double damage to flyers.'], ['tracking', 'Wind Scouts', { vision: 1, cls: { scout: { mv: 1 } } }, 'All units +1 vision; Scouts +1 move.']],
+    atlantar: [['shipwright', 'Coral Hulls', { boatDef: 1, boatHp: 4 }, 'Boats +1 defence and +4 health.'], ['aquaculture', 'Tide Guard', { grant: [['melee', 'tidal']] }, 'Melee units +1 attack and +1 move in water.']],
+    titanforge: [['smithing', 'Titan Forges', { cls: { swordsman: { hp: 4 }, sig: { hp: 3 } } }, 'Swordsmen +4 health; signature units +3.'], ['engineering', 'Bronze Giants', { cls: { all: { def: 0.25 } } }, 'All units +0.25 defence.']],
+    kitsuneya: [['mysticism', 'Fox Fire', { cls: { ranged: { atk: 0.5 } } }, 'Ranged units +0.5 attack.'], ['tracking', 'Illusions', { grant: [['sig', 'stealth'], ['assassin', 'escape']] }, 'Signature units stay hidden; Assassins can move after attacking.']],
+    necrovar: [['mysticism', 'Bone Legions', { cls: { warrior: { hp: 3 } }, cheap: { warrior: 1 } }, 'Skeletons +3 health and cost 1 less.'], ['theology', 'Death Knights', { cls: { knight: { hp: 4 } }, grant: [['knight', 'lifesteal']] }, 'Knights +4 health and heal from the damage they deal.']],
+    infernus: [['archery', 'Hellfire', { grant: [['archer', 'splash']] }, 'Archers splash damage onto neighbours.'], ['husbandry', 'Hound Packs', { cls: { mounted: { atk: 0.5 } }, cheap: { mounted: 1 } }, 'Mounted units +0.5 attack and cost 1 less.']],
+    vorgoth: [['bronzework', 'Grunt Hordes', { cheap: { warrior: 1, spearman: 1 } }, 'Warriors and Spearmen cost 1 less.'], ['siegecraft', 'Ram Engines', { cls: { catapult: { hp: 4 } }, grant: [['catapult', 'siege']] }, 'Catapults +4 health and deal double damage to cities.']],
+    sanguine: [['tracking', 'Blood Moon', { cls: { all: { atk: 0.25 } }, killStar: 1 }, 'All units +0.25 attack; +1★ per kill.'], ['espionage', 'Dark Charm', { grant: [['assassin', 'convert']] }, 'Assassins turn their victims to your side.']],
+    blightspawn: [['milling', 'Rat Warrens', { cheap: { warrior: 1 }, cityPop: 1 }, 'Every city gains 1 population now; Plague Rats cost 1 less.'], ['alchemy', 'Plague Bombs', { grant: [['sapper', 'poison'], ['catapult', 'poison']] }, 'Sappers and Catapults poison what they hit.']],
+    hexmire: [['mysticism', 'Hexes', { grant: [['sig', 'poison']], cls: { sig: { atk: 0.5 } } }, 'Signature units +0.5 attack and poison their targets.'], ['tracking', 'Toad Familiars', { vision: 1, waterDef: 0.5, heal: 1 }, 'All units +1 vision, +0.5 defence in water, heal 1 extra.']],
+    gloomreach: [['archery', 'Venom Webs', { grant: [['archer', 'poison']] }, 'Web Spinners poison their targets.'], ['espionage', 'Lightless Paths', { grant: [['all', 'sneak']] }, 'All units ignore enemy zones of control.']],
+    dreadforge: [['steelworking', 'Iron Legions', { cls: { melee: { def: 0.5 } } }, 'Melee units +0.5 defence.'], ['alchemy', 'Powder Shells', { cls: { catapult: { atk: 1 }, ballista: { atk: 1 } } }, 'Catapults and Ballistae +1 attack.']],
+    abyssal: [['aquaculture', 'Drowned Crews', { grant: [['melee', 'tidal']] }, 'Melee units +1 attack and +1 move in water.'], ['navigation', 'Abyssal Raids', { killStar: 1, boatAtk: 0.5 }, '+1★ per kill; boats +0.5 attack.']],
+    voidborn: [['mysticism', 'Rift Walk', { grant: [['sig', 'sneak'], ['mystic', 'escape']] }, 'Signature units ignore zones of control; Mystics can move after acting.'], ['theology', 'Null Shields', { cls: { all: { hp: 2 } } }, 'All units +2 health.']],
+    sylvanari: [['tracking', 'Swift Rangers', { cls: { archer: { mv: 1 } } }, 'Archers +1 move.'], ['husbandry', 'Silver Steeds', { cls: { mounted: { def: 0.5, hp: 2 } }, grant: [['mounted', 'sneak']] }, 'Mounted units +0.5 defence, +2 health and ignore zones of control.']],
+    durgrim: [['smithing', 'Mithral Mail', { cls: { melee: { hp: 3 } } }, 'Melee units +3 health.'], ['siegecraft', 'Cannon Foundries', { cls: { sig: { atk: 1 } }, cheap: { catapult: 2 } }, 'Signature units +1 attack; Catapults cost 2 less.']],
+    faelight: [['mysticism', 'Pixie Dust', { grant: [['flyer', 'stealth']] }, 'Flyers stay hidden unless an enemy is adjacent.'], ['festivals', 'Moon Revels', { lvlStar: 1, cityPop: 1 }, 'Every city gains 1 population now; +1★ per city of level 4+.']],
+    drakmoor: [['husbandry', 'Drake Hatcheries', { cheap: { warbeast: 2, mounted: 1 } }, 'War Beasts cost 2 less; mounted units 1 less.'], ['aeronautics', 'Wyvern Aces', { cls: { flyer: { atk: 0.5, mv: 1 } } }, 'Flyers +0.5 attack and +1 move.']],
+    cogsprocket: [['engineering', 'Steam Boilers', { cls: { machine: { mv: 1 } } }, 'Machines +1 move.'], ['aeronautics', 'Gyro Squadrons', { cls: { glider: { atk: 1, hp: 3 } }, cheap: { glider: 1 } }, 'Gliders +1 attack, +3 health and cost 1 less.']],
+    merrowyn: [['aquaculture', 'Coral Song', { heal: 2, waterDef: 0.5 }, 'Units heal 2 extra in your borders; +0.5 defence in water.'], ['navigation', 'Dolphin Pods', { grant: [['mounted', 'tidal']] }, 'Mounted units +1 attack and +1 move in water.']],
+    rimehold: [['tracking', 'Frostbite', { grant: [['warrior', 'freeze']] }, 'Frost Raiders freeze their targets.'], ['husbandry', 'Bear Cavalry', { cls: { mounted: { hp: 4, atk: 0.5 } } }, 'Mounted units +4 health and +0.5 attack.']],
+    oakenkin: [['forestry', 'Ironbark', { cls: { all: { def: 0.25 } }, forestDef: 0.5 }, 'All units +0.25 defence, +0.5 more in forests.'], ['carpentry', 'Sap Healing', { grant: [['defender', 'regen'], ['sig', 'regen']] }, 'Defenders and signature units regenerate.']],
+    prismari: [['mining', 'Shard Lances', { grant: [['spearman', 'pierce']], cls: { spearman: { atk: 0.5 } } }, 'Spearmen +0.5 attack and ignore defence bonuses.'], ['mysticism', 'Refraction', { grant: [['sig', 'splash']] }, 'Signature units splash damage onto neighbours.']],
+    burrowmere: [['farming', 'Burrow Pantries', { cityPop: 1, heal: 1 }, 'Every city gains 1 population now; units heal 1 extra.'], ['tracking', 'Pebble Slings', { cls: { ranged: { atk: 0.5 } }, grant: [['ranged', 'sneak']] }, 'Ranged units +0.5 attack and ignore zones of control.']],
+  };
+  SL.EXCLUSIVE2 = EX2;
   // drastic differences: some techs are simply not open to some factions
   function locksFor(f) {
     const L = new Set();
@@ -255,6 +321,18 @@
         T.hidden.add(rep); T.locked.delete(rep);
         T.exclusive = id;
       }
+      // the two extra exclusives hang off a generic tech (or the faction's own if that one was replaced)
+      T.exclusives = T.exclusive ? [T.exclusive] : [];
+      (EX2[f.id] || []).forEach(([after, name, fx, desc], k) => {
+        let req = after;
+        if (T.hidden.has(req)) req = T.exclusive;
+        while (req && T.locked.has(req)) req = SL.TECHS[req].req; // never hang off a locked path
+        const R = SL.TECHS[req] || SL.TECHS[f.tech];
+        const id = f.id + '_x' + (k + 1);
+        SL.TECHS[id] = { name, tier: Math.min(5, R.tier + 1), branch: R.branch, req: req || f.tech, desc: '✦ ' + desc, fx, faction: f.id };
+        T.names[id] = name; T.cost[id] = T.cost[req] || 1;
+        T.exclusives.push(id);
+      });
       TREES[f.id] = T;
     }
   };
