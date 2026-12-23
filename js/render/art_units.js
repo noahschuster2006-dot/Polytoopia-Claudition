@@ -417,6 +417,32 @@
   function onFront(ctx, f, l0, l1, z0, z1, col) { quad(ctx, [PX(f, l0), PY(f, l0, z0), PX(f, l1), PY(f, l1, z0), PX(f, l1), PY(f, l1, z1), PX(f, l0), PY(f, l0, z1)], col); }
   function onSide(ctx, l, f0, f1, z0, z1, col) { quad(ctx, [PX(f0, l), PY(f0, l, z0), PX(f1, l), PY(f1, l, z0), PX(f1, l), PY(f1, l, z1), PX(f0, l), PY(f0, l, z1)], col); }
   A.isoBox = box;
+  // the block head with its face, mane and beard (hats go on top at (0, -21))
+  function headBlock(ctx, L) {
+    const sk = L.skin;
+    // head: a chunky block with a face on its front
+    const hz = 17, HS = 8.4, hf = HS / 2 + 0.02;
+    if (!['pumpkin', 'pixel', 'helmetDive'].includes(L.head)) {
+      box(ctx, 0, 0, hz - 0.5, 4.2, 4.2, 1.2, D(sk, -0.15)); // neck
+      box(ctx, 0, 0, hz, HS, HS, HS, sk);
+      if (L.head !== 'greathelm' && L.head !== 'skull' && L.head !== 'visor') {
+        const ec = L.glowEyes ? (L.aura || '#ffe680') : '#1a1a1a';
+        if (L.glowEyes) { ctx.save(); ctx.shadowColor = ec; ctx.shadowBlur = 5; }
+        onFront(ctx, hf, -3.3, -1.7, hz + 3.6, hz + 5.6, '#fff'); onFront(ctx, hf, 0.2, 1.8, hz + 3.6, hz + 5.6, '#fff');
+        onFront(ctx, hf, -3.3, -2.3, hz + 3.6, hz + 5.2, ec); onFront(ctx, hf, 0.2, 1.2, hz + 3.6, hz + 5.2, ec);
+        if (L.glowEyes) ctx.restore();
+        onFront(ctx, hf, -3.9, -2.9, hz + 2, hz + 2.8, 'rgba(255,120,110,0.35)'); onFront(ctx, hf, 1.6, 2.6, hz + 2, hz + 2.8, 'rgba(255,120,110,0.35)');
+      }
+    }
+    if (L.deco.has('mane') && L.head !== 'lionmane') { box(ctx, -1, 0, hz - 1, HS + 1, HS + 2, HS + 2, '#a0601a'); box(ctx, 0.6, 0, hz, HS - 1, HS, HS, sk); onFront(ctx, HS / 2 + 0.62, -3, -1.6, hz + 3.6, hz + 5.2, '#1a1a1a'); onFront(ctx, HS / 2 + 0.62, 0.3, 1.7, hz + 3.6, hz + 5.2, '#1a1a1a'); }
+    if (L.beard && L.head !== 'beard') box(ctx, hf - 0.6, 0, hz - 3.5, 1.6, HS - 1.5, 5.5, '#a0602a');
+  }
+  // a faction's head on its own, as a badge portrait: (x, y) is the middle of the head
+  A.drawHead = function (ctx, x, y, s, fid, skinIdx, scale) {
+    const L = A.resolve('warrior', fid, SL.getSkin(fid, skinIdx || 0));
+    POSE.t = 0; POSE.walkAmp = 0; POSE.arm = 0; POSE.bob = 0;
+    A.pop(ctx, x, y + 22 * s, s, scale || 1, { OX: 26, OY: 48, W: 52, H: 50 }, (b, ox, oy) => { b.save(); b.translate(ox, oy); const so = A.solid(0); headBlock(b, L); A.solidRestore(so); headgear(b, L.head, L, 0, -21); b.restore(); }, { thick: 1, rim: 0.6 });
+  };
   function humanoid(ctx, L, mounted) {
     const p = L.primary, s = L.secondary, sk = L.skin;
     const so = A.solid(EXT); // boxes shade themselves; the 2D extras keep the solid look
@@ -462,24 +488,9 @@
     if (L.deco.has('spikes') && L.head !== 'spikes') { box(ctx, 0, -4.6, 17, 1.4, 1.4, 3, '#3a3a3a'); box(ctx, 0, 4.6, 17, 1.4, 1.4, 3, '#3a3a3a'); }
     if (L.lava) { ctx.save(); ctx.shadowColor = '#ff6a00'; ctx.shadowBlur = 4; onFront(ctx, F, -2, -1.2, 10.5, 15, '#ff7a1a'); onFront(ctx, F, 1, 1.8, 12, 16, '#ff7a1a'); ctx.restore(); }
     if (L.drum) { box(ctx, 1.5, 4.5, 8, 4.5, 3, 4, '#a0602a'); onSide(ctx, 6.02, -0.5, 3.5, 11.4, 12, '#f0e0c0'); }
-    // head: a chunky block with a face on its front
-    const hz = 17, HS = 8.4, hf = HS / 2 + 0.02;
     const hx = 0, hy = -21; // where hats sit (the old round head's centre)
     if (L.ghost) ctx.globalAlpha *= 0.85;
-    if (!['pumpkin', 'pixel', 'helmetDive'].includes(L.head)) {
-      box(ctx, 0, 0, hz - 0.5, 4.2, 4.2, 1.2, D(sk, -0.15)); // neck
-      box(ctx, 0, 0, hz, HS, HS, HS, sk);
-      if (L.head !== 'greathelm' && L.head !== 'skull' && L.head !== 'visor') {
-        const ec = L.glowEyes ? (L.aura || '#ffe680') : '#1a1a1a';
-        if (L.glowEyes) { ctx.save(); ctx.shadowColor = ec; ctx.shadowBlur = 5; }
-        onFront(ctx, hf, -3.3, -1.7, hz + 3.6, hz + 5.6, '#fff'); onFront(ctx, hf, 0.2, 1.8, hz + 3.6, hz + 5.6, '#fff');
-        onFront(ctx, hf, -3.3, -2.3, hz + 3.6, hz + 5.2, ec); onFront(ctx, hf, 0.2, 1.2, hz + 3.6, hz + 5.2, ec);
-        if (L.glowEyes) ctx.restore();
-        onFront(ctx, hf, -3.9, -2.9, hz + 2, hz + 2.8, 'rgba(255,120,110,0.35)'); onFront(ctx, hf, 1.6, 2.6, hz + 2, hz + 2.8, 'rgba(255,120,110,0.35)');
-      }
-    }
-    if (L.deco.has('mane') && L.head !== 'lionmane') { box(ctx, -1, 0, hz - 1, HS + 1, HS + 2, HS + 2, '#a0601a'); box(ctx, 0.6, 0, hz, HS - 1, HS, HS, sk); onFront(ctx, HS / 2 + 0.62, -3, -1.6, hz + 3.6, hz + 5.2, '#1a1a1a'); onFront(ctx, HS / 2 + 0.62, 0.3, 1.7, hz + 3.6, hz + 5.2, '#1a1a1a'); }
-    if (L.beard && L.head !== 'beard') box(ctx, hf - 0.6, 0, hz - 3.5, 1.6, HS - 1.5, 5.5, '#a0602a');
+    headBlock(ctx, L);
     A.solid(so[0]);
     headgear(ctx, L.head, L, hx, hy);
     if (L.horn) P(ctx, [-6, -14, -11, -18, -10, -13], '#e0d0a0');
@@ -750,7 +761,7 @@
   // draw(bctx, ox, oy): draws the piece at (ox, oy) at size 1
   A.pop = function (ctx, gx, gy, s, scale, box, draw, opt) {
     opt = opt || {};
-    const sc = Math.max(0.75, Math.min(6, scale * s)), pad = Math.ceil(PADU * sc);
+    const sc = Math.max(0.75, Math.min(10, scale * s)), pad = Math.ceil(PADU * sc);
     const W = Math.ceil(box.W * sc) + pad * 2, H = Math.ceil(box.H * sc) + pad * 2;
     bufA = fit(bufA, W, H); bufS = fit(bufS, W, H); bufD = fit(bufD, W, H); bufL = fit(bufL, W, H); bufF = fit(bufF, W, H);
     const a = bufA._x, sh = bufS._x, dk = bufD._x, lt = bufL._x, f = bufF._x;

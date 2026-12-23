@@ -10,6 +10,7 @@
 
   main.setMode = function (m) {
     main.mode = m;
+    document.body.classList.toggle('menumode', m === 'menu' || m === 'splash');
     document.getElementById('hud').classList.toggle('hidden', m !== 'game' && m !== 'editor');
     if (m === 'menu' || m === 'splash') startDemo();
     else demo = null;

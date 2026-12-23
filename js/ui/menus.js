@@ -93,8 +93,7 @@
   M.newGame = function (hotseat) {
     const cfg = { mode: 'perfection', difficulty: 'normal', size: 'normal', mapType: 'continents', opponents: 3, faction: null, skin: 0, turnLimit: 30, winRule: 'domination', oppFactions: [], hotseat, humans: 2, wilds: true, weather: true, diplomacy: true, fog: true };
     const step1 = () => {
-      const fg = factionGrid(cfg.faction, fid => { cfg.faction = fid; cfg.skin = 0; step2(); }, { skinOf: () => 0 });
-      W.show(page(hotseat ? 'Hotseat — choose Player 1\'s faction' : 'Choose your faction', M.main, fg.el));
+      SL.Tribes.screen({ title: hotseat ? 'Player 1, pick your faction' : 'Pick your faction', back: M.main, onPick: fid => { cfg.faction = fid; cfg.skin = 0; step2(); } });
     };
     const step2 = () => {
       const f = SL.FACTIONS[cfg.faction];
@@ -189,8 +188,8 @@
 
   // ---------- codex ----------
   M.codex = function (back) {
-    const fg = factionGrid(null, fid => M.faction(fid, () => M.codex(back)), { skinOf: fid => bestSkin(fid) });
-    W.show(page('Faction Codex', back || M.main, fg.el));
+    const o = { title: 'The sixty factions', back: back || M.main, codex: true, action: 'OPEN', onPick: fid => M.faction(fid, () => M.codex(back)) };
+    SL.Tribes.screen(o);
   };
   M.faction = function (fid, back) {
     const f = SL.FACTIONS[fid];
