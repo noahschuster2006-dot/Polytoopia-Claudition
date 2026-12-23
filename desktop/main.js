@@ -49,6 +49,8 @@ function createWindow() {
   // the game never leaves its own pages; any web link opens in the normal browser
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/i.test(url)) shell.openExternal(url);
+    // the wiki's ↗ button: open the game's own wiki page in the system browser
+    else if (/^file:/i.test(url) && /\/game\/wiki\.html(#|$)/i.test(url)) shell.openExternal(url.split('#')[0]);
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => {

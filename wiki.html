@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10243a">
+<title>Shardlands Wiki</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="screen"></div>
+<div id="modal" class="hidden"></div>
+<div id="toasts"></div>
+
+<!-- The wiki reads the game's own data files, so it always matches the rules. -->
+<script src="js/util.js"></script>
+<script src="js/data/techs.js"></script>
+<script src="js/data/units.js"></script>
+<script src="js/data/traits.js"></script>
+<script src="js/data/factions.js"></script>
+<script src="js/data/trees.js"></script>
+<script src="js/data/skins.js"></script>
+<script src="js/data/world_data.js"></script>
+<script src="js/data/names.js"></script>
+<script src="js/engine/map.js"></script>
+<script src="js/engine/game.js"></script>
+<script src="js/engine/world.js"></script>
+<script src="js/render/art_units.js"></script>
+<script src="js/render/art_world.js"></script>
+<script src="js/ui/profile.js"></script>
+<script src="js/ui/audio.js"></script>
+<script src="js/ui/widgets.js"></script>
+<script src="js/ui/extras.js"></script>
+<script src="js/ui/wiki.js"></script>
+<script>
+  if (SL.Art) SL.Art.popEnabled = SL.settings.pop !== false;
+  if (SL.applyA11y) SL.applyA11y();
+  SL.Wiki.page();
+</script>
+</body>
+</html>

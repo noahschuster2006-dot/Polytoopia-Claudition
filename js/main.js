@@ -75,9 +75,12 @@
   let lastT = performance.now();
   function frame(now) {
     const dt = (now - lastT) / 1000; lastT = now;
-    autoRes(dt, now);
-    if (main.mode === 'menu') demoStep(dt);
-    view.render(now); // also under the splash screen, so the menu's sprites are baked before it shows
+    // the wiki covers the whole screen: the map underneath waits until it closes
+    if (!(SL.Wiki && SL.Wiki.isOpen())) {
+      autoRes(dt, now);
+      if (main.mode === 'menu') demoStep(dt);
+      view.render(now); // also under the splash screen, so the menu's sprites are baked before it shows
+    }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -118,7 +121,11 @@
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', e => { e.preventDefault(); if (main.mode === 'splash') return; view.zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
-  window.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return; if (main.mode === 'game') SL.GameUI.key(e); });
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (main.mode === 'game') SL.GameUI.key(e);
+    else if (e.key === 'F1' && SL.Wiki && main.mode !== 'splash') { e.preventDefault(); SL.Wiki.open(); }
+  });
   document.addEventListener('pointerdown', () => { if (SL.settings.music && main.mode !== 'splash') SL.music.start(); }, { once: false });
 
   SL.Menus.splash();

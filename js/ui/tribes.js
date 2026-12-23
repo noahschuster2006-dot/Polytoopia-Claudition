@@ -124,7 +124,8 @@
           ex.length ? h('div', { class: 'pills' }, h('b', null, 'Exclusive techs: '), ex.map(n => h('span', { class: 'pill excl' }, '✦ ', n))) : null),
         h('div', { class: 'scbtns' },
           opts.onPick ? h('button', { class: 'randbtn', onclick: () => { close(); opts.onPick(fid); } }, (opts.action || 'PLAY AS') + ' ' + f.name.toUpperCase()) : null,
-          SL.Menus && SL.Menus.faction && !opts.codex ? h('button', { class: 'btn small', onclick: () => { close(); SL.Menus.faction(fid, () => T.screen(opts)); } }, '📜 Details') : null)));
+          SL.Menus && SL.Menus.faction && !opts.codex ? h('button', { class: 'btn small', onclick: () => { close(); SL.Menus.faction(fid, () => T.screen(opts)); } }, '📜 Details') : null,
+          SL.Wiki ? h('button', { class: 'btn small', title: 'Everything about this faction', onclick: () => SL.Wiki.open('faction', fid) }, '📖 Wiki') : null)));
     document.body.append(el);
     // stars, gems, the hero and two companions, all animated while the pop-up is open
     const stars = []; const r = U.makeRng(idx * 13 + 5);

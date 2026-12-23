@@ -50,7 +50,7 @@
         h('div', { class: 'stat' }, h('div', { class: 'k' }, 'Turn'), h('div', { class: 'v', id: 'h-turn' }, '1')),
         h('div', { class: 'stat stars' }, h('div', { class: 'k' }, 'Stars'), h('div', { class: 'v', id: 'h-stars' }, '5')),
         g.flags.weather ? h('div', { class: 'stat season', id: 'h-season', title: '' }, h('div', { class: 'k' }, 'Season'), h('div', { class: 'v' }, '')) : null),
-      h('div', { class: 'corner r' }, g.flags.diplomacy ? h('button', { class: 'iconbtn', id: 'h-diplo', title: 'Diplomacy (D)', onclick: openDiplomacy }, '🤝') : null, h('button', { class: 'iconbtn', title: 'Tech tree (T)', onclick: openTech }, '🔬'), h('button', { class: 'iconbtn', title: 'Zoom in', onclick: () => view.zoomAt(1.2, view.W / 2, view.H / 2) }, '+'), h('button', { class: 'iconbtn', title: 'Zoom out', onclick: () => view.zoomAt(1 / 1.2, view.W / 2, view.H / 2) }, '−')),
+      h('div', { class: 'corner r' }, g.flags.diplomacy ? h('button', { class: 'iconbtn', id: 'h-diplo', title: 'Diplomacy (D)', onclick: openDiplomacy }, '🤝') : null, h('button', { class: 'iconbtn', title: 'Tech tree (T)', onclick: openTech }, '🔬'), SL.Wiki ? h('button', { class: 'iconbtn', title: 'Game wiki (F1)', onclick: openWiki }, '📖') : null, h('button', { class: 'iconbtn', title: 'Zoom in', onclick: () => view.zoomAt(1.2, view.W / 2, view.H / 2) }, '+'), h('button', { class: 'iconbtn', title: 'Zoom out', onclick: () => view.zoomAt(1 / 1.2, view.W / 2, view.H / 2) }, '−')),
       h('div', { id: 'h-info', class: 'infopanel panel hidden' }),
       h('button', { class: 'btn nextunit small', id: 'h-next', onclick: nextUnit }, 'Next unit ⟳'),
       h('button', { class: 'btn primary endturn', id: 'h-end', onclick: endTurnClick }, 'End Turn'),
@@ -163,7 +163,7 @@
     const own = u.owner === g.current && mine;
     box.append(W.unitPreview(u.type, p.faction, p.skin, 92, 92, { boat: u.boat, live: true }));
     const body = h('div', { class: 'body' });
-    body.append(h('div', { class: 'title' }, s.name, u.boat ? h('span', { class: 'dim', style: 'font-size:12px' }, '(' + def.name + ')') : null, def.unique ? h('span', { class: 'chip' }, 'Unique') : null, def.super ? h('span', { class: 'chip r-Legendary' }, 'Super') : null, ownerTag(u.owner)));
+    body.append(h('div', { class: 'title' }, s.name, SL.Wiki ? h('button', { class: 'wkbtn', title: 'Read about this unit in the wiki', onclick: () => SL.Wiki.open('unit', u.type) }, '📖') : null, u.boat ? h('span', { class: 'dim', style: 'font-size:12px' }, '(' + def.name + ')') : null, def.unique ? h('span', { class: 'chip' }, 'Unique') : null, def.super ? h('span', { class: 'chip r-Legendary' }, 'Super') : null, ownerTag(u.owner)));
     body.append(h('div', { class: 'stats' }, 'HP ', h('b', null, u.hp + '/' + s.maxHp), ' · ATK ', h('b', null, +s.atk.toFixed(1)), ' · DEF ', h('b', null, +s.def.toFixed(1)), ' · MOVE ', h('b', null, s.mv), ' · RANGE ', h('b', null, s.rng), ' · XP ', h('b', null, u.xp + (u.promos.length < 3 ? '/' + SL.PROMO_XP[u.promos.length] : '')),
       u.promos.length ? [' · ', h('span', { class: 'gold' }, u.promos.map(k => SL.PROMOTIONS[k].name).join(', '))] : null,
       u.frozen ? h('span', { class: 'chip' }, '❄ Frozen') : null, u.poison ? h('span', { class: 'chip' }, '☠ Poisoned') : null));
@@ -384,6 +384,7 @@
       h('button', { class: 'btn', onclick: () => { W.closeModal(); SL.Menus.loadGame(() => { W.show(null); }); } }, 'Load Game'),
       h('button', { class: 'btn', onclick: () => W.modal(h('div', { class: 'mbox panel' }, h('h2', null, 'Settings'), SL.Menus.settingsBody(), h('button', { class: 'btn', onclick: openMenu }, 'Back'))) }, '⚙ Settings'),
       h('button', { class: 'btn', onclick: () => W.modal(h('div', { class: 'mbox panel wide' }, h('h2', null, 'How to Play'), h('div', { class: 'scroll', style: 'max-height:65vh' }, SL.Menus.helpBody()), h('button', { class: 'btn', onclick: openMenu }, 'Back'))) }, '❓ How to Play'),
+      SL.Wiki ? h('button', { class: 'btn', onclick: () => { W.closeModal(); SL.Wiki.open(); } }, '📖 Game Wiki') : null,
       h('button', { class: 'btn', onclick: () => W.confirm('Restart with a new map?', restart) }, '⟲ Restart'),
       h('button', { class: 'btn danger', onclick: () => { W.closeModal(); W.confirm('Quit to main menu? (Progress is autosaved)', GUI.quit); } }, 'Quit to Menu'));
     W.modal(menu);
@@ -419,7 +420,14 @@
     else if ((k === 'd' || k === 'D') && g.flags.diplomacy) openDiplomacy();
     else if (k === '+' || k === '=') view.zoomAt(1.2, view.W / 2, view.H / 2);
     else if (k === '-') view.zoomAt(1 / 1.2, view.W / 2, view.H / 2);
+    else if (k === 'F1' && SL.Wiki) { e.preventDefault(); openWiki(); }
   };
+  // the wiki opens on whatever is selected: a unit's page, or the faction you play
+  function openWiki() {
+    const u = sel && sel.kind === 'unit' ? G.unit(g, sel.uid) : null;
+    if (u) return SL.Wiki.open('unit', u.type);
+    SL.Wiki.open();
+  }
   function visible(x, y) { return G.explored(g, humanView, x, y) && G.tileVisible(g, humanView, x, y); }
   async function runWilds() {
     if (!g.wildsDue) return;

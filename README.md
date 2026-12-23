@@ -4,6 +4,10 @@ An original turn-based, low-poly 4X strategy game for the browser. Explore a fog
 
 There is no build step and nothing to install: open `index.html` in a modern browser (it also works from `file://`). It runs on desktop and on phones.
 
+### Game wiki
+
+Every rule, unit, tech and faction is explained in the in-game wiki: press **📖 Game Wiki** on the main menu, the 📖 button in a match, or `F1`. It can also be read on its own by opening `wiki.html`. Its tables are built from the game's data files, so they always match the rules. It has search, a damage calculator and a page for each of the 60 factions and every unit.
+
 ### Windows app
 
 `desktop/` wraps the game in a small Electron shell so it runs as a standalone, offline `Shardlands.exe` in its own window (F11 toggles full screen; saves go to `%APPDATA%\Shardlands`). To build the portable Windows zip:
@@ -119,18 +123,21 @@ The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`: unzip it and doub
 | Tech tree | `T`. |
 | Diplomacy | `D`. |
 | Menu | `Esc`. |
+| Game wiki | `F1`. |
 
 ## Project layout
 
 ```
 index.html          entry point
+wiki.html           the game wiki as a page of its own
 css/style.css       UI styling
 js/util.js          RNG, math, colour helpers
 js/data/            techs, units & abilities, traits, factions, skins, names
 js/engine/          map generation, game rules, AI (DOM-free)
 js/render/          procedural unit/world art and the isometric view
 js/ui/              profile/storage, audio, menus, in-game UI, editor,
-                    extras (achievements, daily, replays, tutorial, map codes, accessibility)
+                    extras (achievements, daily, replays, tutorial, map codes, accessibility),
+                    wiki (the searchable game guide, built from the data files)
 tools/              Node scripts (engine loader, balance simulator, difficulty ladder)
 desktop/            Windows app shell (Electron) and its build script
 ```

@@ -355,7 +355,8 @@
   };
 
   // =================== hooks into the match ===================
-  const GUI = SL.GameUI;
+  // (the wiki page loads this file without the match screen)
+  const GUI = SL.GameUI || {};
   GUI.onGameOver = function (g, pid, won, score) {
     if (g.tag === 'daily') { const r = Daily.record(g, won, score); if (r) setTimeout(() => W.toast(r.best ? '📅 New best for today: ' + score.toLocaleString() + '!' : '📅 Daily run #' + r.rank + ' on today\'s board'), 1200); }
   };

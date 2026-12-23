@@ -56,6 +56,7 @@
         SL.Replays ? h('button', { class: 'btn', onclick: () => SL.Replays.screen() }, '🎬 Replays') : null,
         h('button', { class: 'btn', onclick: () => M.settings() }, '⚙ Settings'),
         h('button', { class: 'btn', onclick: () => M.help() }, '❓ How to Play'),
+        SL.Wiki ? h('button', { class: 'btn', title: 'Every rule, unit, tech and faction (F1)', onclick: () => SL.Wiki.open() }, '📖 Game Wiki') : null,
       ),
       h('div', { class: 'version' }, 'Shardlands v1.1 · an original strategy game')));
   };
@@ -290,6 +291,7 @@
   M.helpBody = function () {
     const sec = (t, ...p) => h('div', null, h('h3', null, t), ...p.map(x => h('p', { class: 'dim', style: 'margin:4px 0' }, x)));
     return h('div', { class: 'col' },
+      SL.Wiki ? h('div', { class: 'row', style: 'justify-content:space-between;padding:8px 12px;border-radius:12px;background:rgba(255,210,63,.1)' }, h('span', null, 'Want every number and every faction in detail?'), h('button', { class: 'btn gold small', onclick: () => SL.Wiki.open() }, '📖 Open the Game Wiki')) : null,
       sec('The goal', 'Lead your faction from a single capital to rule the Shardlands. In Score Rush you have 30 turns to earn the highest score; in Conquest you must eliminate every rival; in Renown the first to 10,000 points wins; Custom lets you set the rules.'),
       sec('Stars', 'Stars (★) are your currency. Every city produces stars each turn equal to its level (+1 for your capital, plus Workshops, Markets and more). Spend them on technologies, units, buildings and harvesting.'),
       sec('Cities', 'Harvest resources and build on tiles inside your borders to grow population. When the population bar fills, the city levels up and you choose a reward — Workshops, Walls, Border Growth, Parks, Academies, Citadels or your faction\'s own Super Unit. Cities also buy upgrades like Barracks, Bastions, Shipyards and Sanctums.'),

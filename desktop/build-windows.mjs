@@ -24,7 +24,7 @@ fs.writeFileSync(path.join(stage, 'package.json'), JSON.stringify({
   name: pkg.name, productName: pkg.productName, version: pkg.version, description: pkg.description, main: 'main.js',
 }, null, 2));
 for (const f of ['main.js', 'shortcuts.js', 'icon.png']) fs.copyFileSync(path.join(here, f), path.join(stage, f));
-fs.copyFileSync(path.join(root, 'index.html'), path.join(stage, 'game', 'index.html'));
+for (const f of ['index.html', 'wiki.html']) fs.copyFileSync(path.join(root, f), path.join(stage, 'game', f));
 for (const d of ['css', 'js']) fs.cpSync(path.join(root, d), path.join(stage, 'game', d), { recursive: true });
 
 const [appDir] = await packager({
@@ -54,6 +54,11 @@ fs.writeFileSync(path.join(appDir, 'Play in browser.html'),
   '<!DOCTYPE html><meta charset="utf-8"><title>Shardlands</title>' +
   '<meta http-equiv="refresh" content="0; url=resources/app/game/index.html">' +
   '<p>Opening Shardlands&hellip; <a href="resources/app/game/index.html">click here</a> if nothing happens.</p>\n');
+// the game wiki, readable in the browser without starting the game
+fs.writeFileSync(path.join(appDir, 'Game Wiki.html'),
+  '<!DOCTYPE html><meta charset="utf-8"><title>Shardlands Wiki</title>' +
+  '<meta http-equiv="refresh" content="0; url=resources/app/game/wiki.html">' +
+  '<p>Opening the Shardlands wiki&hellip; <a href="resources/app/game/wiki.html">click here</a> if nothing happens.</p>\n');
 fs.writeFileSync(path.join(appDir, 'README.txt'), [
   'SHARDLANDS for Windows',
   '======================',
@@ -73,6 +78,10 @@ fs.writeFileSync(path.join(appDir, 'README.txt'), [
   'First launch',
   '  Windows may show "Windows protected your PC", because the game is not from a',
   '  registered publisher. Click "More info", then "Run anyway". It only asks once.',
+  '',
+  'Game wiki',
+  '  Every rule, unit, tech and faction is explained in the wiki. Press F1 or the',
+  '  book button in the game, or open "Game Wiki.html" in this folder.',
   '',
   'Tips',
   '  F11 switches full screen on and off.',
