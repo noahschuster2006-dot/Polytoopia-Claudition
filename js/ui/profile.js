@@ -12,18 +12,23 @@
 
   const P = SL.profile = Object.assign({ unlocked: {}, wins: {}, plays: {}, games: 0, totalWins: 0, best: {}, history: [], feats: {}, daily: {}, tutorial: false }, store.get('sl_profile', {}));
   P.save = () => { const { save, ...rest } = P; store.set('sl_profile', rest); };
+  // skins went from 11 to 10 per faction: the old achievement skin 9 is folded away and the second Legendary moves to 9
+  if ((P.skinVer || 1) < 2) {
+    for (const fid in P.unlocked) { const a = P.unlocked[fid] || []; const had10 = a.includes(10); P.unlocked[fid] = a.filter(i => i < 9).concat(had10 ? [9] : []); }
+    P.skinVer = 2; P.save();
+  }
   P.isUnlocked = (fid, idx) => idx === 0 || (P.unlocked[fid] || []).includes(idx);
   P.unlockCount = fid => 1 + (P.unlocked[fid] || []).length;
   P.unlock = (fid, idx) => { const a = P.unlocked[fid] = P.unlocked[fid] || []; if (!a.includes(idx)) { a.push(idx); return true; } return false; };
   P.legendaryRule = 'Win a Hard or Crazy match with this faction after unlocking 2 of its skins, or any win once all 4 regular skins are unlocked.';
-  P.legendary2Rule = 'Earn all four achievement skins of this faction, or win a Crazy match with it.';
-  P.skinRule = idx => idx === 0 ? 'Always available.' : idx === 5 ? P.legendaryRule : idx === 10 ? P.legendary2Rule
+  P.legendary2Rule = 'Earn all three achievement skins of this faction, or win a Crazy match with it.';
+  P.skinRule = idx => idx === 0 ? 'Always available.' : idx === 5 ? P.legendaryRule : idx === 9 ? P.legendary2Rule
     : idx >= 6 ? 'Earn an achievement while playing this faction (each achievement counts once per faction), or win it on the Daily Spin.' : 'Win a match with this faction (unlocks skins in order), or win it on the Daily Spin.';
   // the second Legendary follows from the achievement set, or a Crazy win
   P.checkLegendary2 = function (fid, crazyWin) {
     const owned = P.unlocked[fid] || [];
-    if (owned.includes(10)) return null;
-    if (crazyWin || SL.ACHIEVE_SKINS.every(i => owned.includes(i))) { P.unlock(fid, 10); return { fid, idx: 10 }; }
+    if (owned.includes(9)) return null;
+    if (crazyWin || SL.ACHIEVE_SKINS.every(i => owned.includes(i))) { P.unlock(fid, 9); return { fid, idx: 9 }; }
     return null;
   };
   // an achievement unlocks the next achievement skin of the faction played (or a win skin once those run out)

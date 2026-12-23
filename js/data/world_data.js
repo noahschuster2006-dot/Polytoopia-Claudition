@@ -79,14 +79,26 @@
     skeleton:   M('Restless Bones', 8, 2, 1, 1, 1, ['dash'], { weapon: 'sword', bone: true, head: 'skull' }, { bounty: 2 }),
     wraith:     M('Barrow Wraith', 12, 3, 1, 2, 1, ['lifesteal', 'fly'], { body: 'spirit', tint: '#9ad0c0' }, { bounty: 5 }),
   });
-  SL.WILD_TYPES = ['wolf', 'marauder', 'troll', 'serpent', 'drake', 'bandit', 'pirate', 'cavebear', 'goblin', 'gobbomber', 'cultist', 'shade', 'frostraider', 'icewolf', 'sandraider', 'scorpion', 'witch', 'boglurker', 'ogre', 'skeleton', 'wraith'];
+  // sea monsters: they keep to the water and rise from the deep through the game
+  Object.assign(SL.UNITS, {
+    kraken:    M('Kraken', 20, 3, 2, 1, 1, ['swim', 'hook'], { body: 'beast', kind: 'kraken', big: true, tint: '#8a3a5a' }, { bounty: 7, water: true, sea: true }),
+    seawhale:  M('Leviathan', 26, 3.5, 2.5, 1, 1, ['swim', 'trample'], { body: 'whale', tint: '#3a5a7a', big: true }, { bounty: 9, water: true, sea: true }),
+    giantcrab: M('Giant Crab', 14, 2.5, 3, 1, 1, ['swim', 'fortify'], { body: 'crab', tint: '#d0502a' }, { bounty: 4, water: true, sea: true }),
+    siren:     M('Siren', 9, 2, 1, 2, 2, ['swim', 'terror'], { head: 'fins', weapon: 'kantele', robe: true, tint: '#2ab0a0', glow: '#9affe8' }, { bounty: 4, water: true, sea: true }),
+    ghostship: M('Ghost Ship', 16, 3, 1.5, 2, 2, ['swim', 'lifesteal'], { body: 'ghostship', tint: '#9ad0c0', big: true }, { bounty: 8, water: true, sea: true }),
+    jellyfish: M('Giant Jellyfish', 10, 2, 1, 1, 1, ['swim', 'poison'], { body: 'jelly', tint: '#d08aff' }, { bounty: 3, water: true, sea: true }),
+  });
+  SL.UNITS.serpent.sea = true;
+  // [type, weight, from turn]
+  SL.SEA_MONSTERS = [['serpent', 4, 0], ['jellyfish', 4, 0], ['giantcrab', 3, 0], ['siren', 3, 4], ['kraken', 2, 8], ['ghostship', 2, 10], ['seawhale', 1, 14]];
+  SL.WILD_TYPES = ['wolf', 'marauder', 'troll', 'serpent', 'drake', 'bandit', 'pirate', 'cavebear', 'goblin', 'gobbomber', 'cultist', 'shade', 'frostraider', 'icewolf', 'sandraider', 'scorpion', 'witch', 'boglurker', 'ogre', 'skeleton', 'wraith', 'kraken', 'seawhale', 'giantcrab', 'siren', 'ghostship', 'jellyfish'];
   SL.CAMP_BOUNTY = 6;
   // Camp types. guard: who holds it. raid: [unit, from turn] called every few rounds.
   // where: the land it likes (climate of the biome or terrain). loot: what razing it gives on top of stars.
   SL.CAMPS = {
     marauder: { name: 'Marauder Camp', guard: ['marauder', 'wolf'], raid: [['marauder', 0], ['wolf', 0], ['troll', 8], ['drake', 16]], bounty: 6, where: 'any', loot: null },
     bandit:   { name: 'Bandit Hideout', guard: ['bandit'], raid: [['bandit', 0], ['marauder', 6]], bounty: 7, where: 'forest', loot: 'stars' },
-    pirate:   { name: 'Pirate Cove', guard: ['pirate'], raid: [['pirate', 0], ['serpent', 10]], bounty: 8, where: 'coast', loot: 'stars' },
+    pirate:   { name: 'Pirate Cove', guard: ['pirate'], raid: [['pirate', 0], ['serpent', 8], ['ghostship', 14]], bounty: 8, where: 'coast', loot: 'stars' },
     den:      { name: 'Beast Den', guard: ['cavebear', 'wolf'], raid: [['wolf', 0], ['cavebear', 6]], bounty: 5, where: 'forest', loot: 'pop' },
     troll:    { name: 'Troll Cave', guard: ['troll'], raid: [['troll', 0], ['ogre', 12]], bounty: 9, where: 'mountain', loot: 'stars' },
     goblin:   { name: 'Goblin Warren', guard: ['goblin', 'gobbomber'], raid: [['goblin', 0], ['gobbomber', 4]], bounty: 5, where: 'any', loot: 'stars' },

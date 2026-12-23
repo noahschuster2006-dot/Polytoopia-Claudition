@@ -64,7 +64,7 @@
     // editor-placed extra cities/units
     if (opt.map && opt.map.extraCities) for (const ec of opt.map.extraCities) if (g.players[ec.owner]) { const c = G.makeCity(g, ec.x, ec.y, ec.owner, false); c.level = ec.level || 1; }
     if (opt.map && opt.map.extraUnits) for (const eu of opt.map.extraUnits) if (g.players[eu.owner] && SL.UNITS[eu.type]) G.spawn(g, eu.type, eu.owner, eu.x, eu.y, null);
-    if (g.flags.wilds && SL.G.initWilds) G.initWilds(g);
+    if (g.flags.wilds && SL.G.initWilds) { g.wildSkin = SL.WILD_SKINS ? (opt.wildSkin != null ? opt.wildSkin : U.hash('wilds:' + seed) % SL.WILD_SKINS.length) : 0; G.initWilds(g); }
     G.startTurn(g, 0, true);
     return g;
   };
@@ -183,11 +183,17 @@
     return true;
   };
 
+  // what a unit is called: its owner's skin renames it
+  G.uName = function (g, type, pid) {
+    if (pid == null || !SL.skinUnitName) return SL.UNITS[type].name;
+    if (pid < 0) return SL.wildUnitName ? SL.wildUnitName(type, g.wildSkin) : SL.UNITS[type].name;
+    const p = g.players[pid]; return p ? SL.skinUnitName(type, p.faction, p.skin || 0) : SL.UNITS[type].name;
+  };
   // ---------- stats ----------
   G.stats = function (g, u) {
     const def = SL.UNITS[u.type];
     const tr = u.owner >= 0 ? G.trait(g, u.owner) : null;
-    const s = { name: def.name, maxHp: def.hp, atk: def.atk, def: def.def, mv: def.mv, rng: def.rng, ab: new Set(def.ab), vision: 1, boat: null, def0: def };
+    const s = { name: G.uName(g, u.type, u.owner), maxHp: def.hp, atk: def.atk, def: def.def, mv: def.mv, rng: def.rng, ab: new Set(def.ab), vision: 1, boat: null, def0: def };
     if (tr === 'ironhide') s.maxHp += 2;
     for (const p of u.promos) {
       if (p === 'veteran') s.maxHp += 5;
@@ -307,6 +313,7 @@
           if (!creep && !t.road && G.snowy(g, t) && !G.frostHardy(g, u.owner)) stop = true;
           if ((from.road || from.city >= 0) && (t.road || t.city >= 0) && G.isLand(t) && G.has(g, u.owner, 'roads')) { c = 0.5; stop = false; }
         }
+        if (t.wall != null && t.wall !== u.owner && G.isLand(t)) stop = true; // a wall halts anyone but its builder
         if (!G.explored(g, u.owner, nx, ny)) stop = true;
         if (u.owner < 0 && SL.UNITS[u.type].water && G.isLand(t)) continue;
         if (rem < c - 1e-9) continue;
@@ -377,6 +384,7 @@
       if (c.walls && ds.ab.has('fortify')) b = Math.max(b, (tr === 'fortress' ? 3.5 : 3) + (G.tfx(g, d.owner).wall || 0));
       else if (ds.ab.has('fortify')) b = Math.max(b, 1.5);
     }
+    if (t.wall === d.owner && G.isLand(t)) b = Math.max(b, 2 + (G.tfx(g, d.owner).wall || 0));
     if (t.t === 'forest' && (G.has(g, d.owner, 'archery') || tr === 'forestwalk')) b = Math.max(b, 1.5);
     if (t.t === 'mountain' && G.canClimb(g, d.owner)) b = Math.max(b, 1.5);
     if (G.isWater(t) && G.has(g, d.owner, 'aquaculture')) b = Math.max(b, 1.5);
@@ -416,7 +424,7 @@
     const tot = af + df || 1;
     let dmg = Math.round(af / tot * atk * 4.5);
     const dt = G.T(g, d.x, d.y);
-    if (as.ab.has('siege') && dt.city >= 0) dmg *= 2;
+    if (as.ab.has('siege') && (dt.city >= 0 || dt.wall != null)) dmg *= 2;
     if (as.ab.has('skyshot') && ds.ab.has('fly')) dmg *= 2;
     if (ds.ab.has('unyielding')) dmg = Math.min(dmg, 5);
     const canRet = !ds.ab.has('stiff') && !(as.ab.has('pounce') && a.moved) && U.dist(a.x, a.y, d.x, d.y) <= ds.rng && !d.frozen && ds.def > 0;
@@ -437,7 +445,7 @@
       aSnap: { type: a.type, owner: a.owner, boat: a.boat, x: a.x, y: a.y }, dSnap: { type: d.type, owner: d.owner, boat: d.boat, x: d.x, y: d.y } };
     a.attacked = true;
     if (as.ab.has('convert')) {
-      res.converted = true;
+      res.converted = true; g.players[a.owner].stats.converts = (g.players[a.owner].stats.converts || 0) + 1;
       d.owner = a.owner; d.home = null; d.moved = d.attacked = true;
       if (G.trait(g, a.owner) === 'zealots') d.hp = G.stats(g, d).maxHp;
       G.msg(g, `${as.name} converted an enemy ${G.stats(g, d).name}!`, a.owner);
@@ -463,6 +471,10 @@
         const sd = Math.max(1, Math.round(f.dmg / 2)); o.hp -= sd; res.splash.push({ id: o.id, x: o.x, y: o.y, dmg: sd });
         if (o.hp <= 0) G.kill(g, o, a);
       }
+    }
+    { // siege engines and sappers knock down the wall the target stands on
+      const wt = G.T(g, d.x, d.y), cls = SL.UNITS[a.type].baseType || a.type;
+      if (wt.wall != null && wt.wall !== a.owner && (as.ab.has('siege') || cls === 'catapult' || cls === 'ballista')) { delete wt.wall; res.breached = true; }
     }
     if (d.hp <= 0) {
       res.killed = true;
@@ -504,7 +516,7 @@
         G.event(g, { type: 'death', x: victim.x, y: victim.y, owner: victim.owner, utype: victim.type, reborn: true });
         victim.reborn = true; victim.x = home[0]; victim.y = home[1]; victim.hp = vs.maxHp; victim.moved = victim.attacked = true;
         victim.poison = victim.burn = victim.frozen = victim.pinned = victim.shaken = 0; victim.boat = null;
-        G.msg(g, `${vdef.name} rises again!`, victim.owner);
+        G.msg(g, `${G.uName(g, victim.type, victim.owner)} rises again!`, victim.owner);
         G.event(g, { type: 'rebirth', id: victim.id, x: home[0], y: home[1], owner: victim.owner, utype: victim.type });
         return;
       }
@@ -527,6 +539,12 @@
     kp.kills++;
     killer.kills++; killer.xp++;
     const ks = G.stats(g, killer), tr = G.trait(g, killer.owner);
+    { // tallies for champion oaths
+      const st = kp.stats, kd = SL.UNITS[killer.type], kcls = kd.baseType || killer.type;
+      if (killer.boat || victim.boat || (kd.look && kd.look.body === 'ship')) st.navalKills = (st.navalKills || 0) + 1;
+      if (!killer.boat && ((kd.look && kd.look.mount) || ['rider', 'knight', 'beast'].includes(kcls))) st.mountedKills = (st.mountedKills || 0) + 1;
+      if (ks.rng >= 2) st.rangedKills = (st.rangedKills || 0) + 1;
+    }
     if (ks.ab.has('zealous')) killer.hp = Math.min(ks.maxHp, killer.hp + 4);
     if (tr === 'bloodlust') { killer.hp = Math.min(ks.maxHp, killer.hp + 5); killer.bonusMv = 1; }
     if (tr === 'berserkers') killer.hp = Math.min(ks.maxHp, killer.hp + 3);
@@ -534,12 +552,12 @@
     if (G.tfx(g, killer.owner).killStar) kp.stars += G.tfx(g, killer.owner).killStar;
     if (tr === 'raise' && !kp._raised && !G.unitAt(g, victim.x, victim.y) && G.isLand(G.T(g, victim.x, victim.y))) {
       kp._raised = true;
-      G.spawn(g, 'thrall', killer.owner, victim.x, victim.y, null);
+      G.spawn(g, 'thrall', killer.owner, victim.x, victim.y, null); kp.stats.converts = (kp.stats.converts || 0) + 1;
     }
     if (ks.ab.has('plunder')) kp.stars += 3;
     if (ks.ab.has('raise') && killer._raisedT !== g.turn && !G.unitAt(g, victim.x, victim.y) && G.isLand(G.T(g, victim.x, victim.y))) {
       killer._raisedT = g.turn;
-      G.spawn(g, 'thrall', killer.owner, victim.x, victim.y, null);
+      G.spawn(g, 'thrall', killer.owner, victim.x, victim.y, null); kp.stats.converts = (kp.stats.converts || 0) + 1;
     }
     if (ks.ab.has('inspire')) for (const o of g.units) if (o !== killer && o.owner === killer.owner && U.dist(o.x, o.y, killer.x, killer.y) === 1) o.hp = Math.min(G.stats(g, o).maxHp, o.hp + 3);
   };
@@ -642,9 +660,48 @@
   G.championBlock = function (g, c) {
     const p = g.players[c.owner];
     if (G.championOf(g, c.owner)) return 'Your champion is already in the field.';
+    if (!G.oathDone(g, c.owner)) { const o = SL.oathIn(g, p.faction); return 'Oath: ' + o.text + ' (' + Math.min(o.goal, G.oathValue(g, c.owner, o.kind)) + '/' + o.goal + ').'; }
     if (c.level < SL.CHAMP_LEVEL) return 'Needs a city of level ' + SL.CHAMP_LEVEL + '.';
     if (p.champFell != null && g.turn < p.champFell + SL.CHAMP_WAIT) return 'Mourning: ready again on turn ' + (p.champFell + SL.CHAMP_WAIT) + '.';
     return null;
+  };
+  // ---- champion oaths: what the faction has done towards its leader's oath ----
+  G.oathValue = function (g, pid, kind) {
+    const p = g.players[pid], st = p.stats || {}, mine = g.cities.filter(c => c.owner === pid);
+    const ownTiles = () => g.map.tiles.filter(t => t.terr >= 0 && G.terrOwner(g, t) === pid);
+    switch (kind) {
+      case 'kills': return p.kills || 0;
+      case 'wildKills': return p.monsters || 0;
+      case 'camps': return p.camps || 0;
+      case 'captured': return st.captured || 0;
+      case 'navalKills': case 'mountedKills': case 'rangedKills': case 'converts': case 'ruins': return st[kind] || 0;
+      case 'cities': return mine.length;
+      case 'level': return mine.reduce((m, c) => Math.max(m, c.level), 0);
+      case 'pop': return mine.reduce((n, c) => n + c.pop + (c.level - 1) * (c.level + 2) / 2, 0);
+      case 'techs': return Object.keys(p.techs).filter(k => p.techs[k] && SL.TECHS[k]).length;
+      case 'explore': { let n = 0; for (let i = 0; i < p.explored.length; i++) if (p.explored[i]) n++; return Math.floor(n * 100 / p.explored.length); }
+      case 'shrines': return ownTiles().filter(t => t.imp === 'shrine').length;
+      case 'farms': return ownTiles().filter(t => t.imp === 'farm').length;
+      case 'mines': return ownTiles().filter(t => t.imp === 'mine').length;
+      case 'ports': return ownTiles().filter(t => t.imp === 'port').length;
+      case 'forests': return ownTiles().filter(t => t.t === 'forest').length;
+      case 'roads': return g.map.tiles.filter(t => t.road && G.terrOwner(g, t) === pid).length;
+      case 'walls': return g.map.tiles.filter(t => t.wall === pid).length;
+      case 'stars': return p.stars;
+      case 'income': return G.income(g, pid);
+      case 'army': return g.units.filter(u => u.owner === pid).length;
+      case 'buildings': return mine.reduce((n, c) => n + G.cityBuildings(c).length, 0);
+      case 'treaties': return g.players.filter(q => q.id !== pid && q.alive && ['peace', 'ally'].includes(G.relState(g, pid, q.id))).length;
+    }
+    return 0;
+  };
+  // an oath, once fulfilled, stays fulfilled
+  G.oathDone = function (g, pid) {
+    const p = g.players[pid];
+    if (p.oath != null) return true;
+    const o = SL.oathIn && SL.oathIn(g, p.faction);
+    if (!o || G.oathValue(g, pid, o.kind) >= o.goal) { p.oath = g.turn; if (o) { G.msg(g, `${p.name} fulfilled their oath: ${o.text.split(':')[0]}. ${SL.FACTIONS[p.faction].champion ? SL.FACTIONS[p.faction].champion.name + ' will answer the call!' : ''}`, pid); G.event(g, { type: 'oath', owner: pid }); } return true; }
+    return false;
   };
   G.canTrainAt = (g, c) => !G.unitAt(g, c.x, c.y) && G.supported(g, c) < G.unitCap(g, c);
   G.train = function (g, cid, type) {
@@ -654,7 +711,7 @@
     p.stars -= opt.cost;
     // a champion answers the call without taking one of the city's unit places
     const u = G.spawn(g, type, c.owner, c.x, c.y, opt.champion ? null : c.id);
-    if (opt.champion) { p.champs = (p.champs || 0) + 1; G.msg(g, `${SL.UNITS[type].name} answers the call of ${c.name}!`, c.owner); G.event(g, { type: 'champion', x: c.x, y: c.y, owner: c.owner, utype: type }); }
+    if (opt.champion) { p.champs = (p.champs || 0) + 1; G.msg(g, `${G.uName(g, type, c.owner)} answers the call of ${c.name}!`, c.owner); G.event(g, { type: 'champion', x: c.x, y: c.y, owner: c.owner, utype: type }); }
     if (c.upgrades.barracks) u.xp = 2;
     if (G.wonderBonus(g, c.owner, 'muster')) u.xp += 1;
     p.stats.trained++;
@@ -755,6 +812,7 @@
       // the old owner's own halls are torn down; the new owner keeps the common buildings
       for (const k of Object.keys(c.upgrades)) if ((k.startsWith('fb:') || k.startsWith('sig:')) && k.slice(k.indexOf(':') + 1) !== p.faction) delete c.upgrades[k];
       for (const o of g.units) if (o.home === c.id && o.owner === prev) o.home = null;
+      for (const tt of g.map.tiles) if (tt.terr === c.id && tt.wall === prev) tt.wall = u.owner;
       if (G.trait(g, u.owner) === 'plunder') p.stars += 5;
       G.msg(g, `${p.name} captured ${c.name}!`, u.owner);
       G.event(g, { type: 'capture', city: c.id, owner: u.owner, prev });
@@ -870,7 +928,8 @@
         if (t.t === 'field' && !t.res) add('grow', 'Grow Forest', 5, 'carpentry');
       }
     }
-    if (G.isLand(t) && !t.road && t.city < 0 && (own || G.terrOwner(g, t) === -1)) add('road', 'Build Road', 3, 'roads');
+    if (G.roadOk(g, pid, x, y)) add('road', 'Build Road', 3, 'roads');
+    if (G.wallOk(g, pid, x, y)) add('wall', 'Build Wall', G.WALL_COST, 'wallcraft');
     if (t.res === 'leviathan' && !own) {
       const u = G.unitAt(g, x, y);
       if (u && u.owner === pid) add('harvest', SL.HARVEST.leviathan.name, SL.HARVEST.leviathan.cost, 'aquaculture');
@@ -892,6 +951,7 @@
     } else if (id === 'clear') { t.t = 'field'; p.stars += 2; }
     else if (id === 'grow') { t.t = 'forest'; }
     else if (id === 'road') { t.road = true; }
+    else if (id === 'wall') { t.wall = pid; }
     else {
       const d = SL.BUILDINGS[id];
       t.imp = id;
@@ -920,6 +980,7 @@
     if (G.canCapture(g, u)) out.push({ id: 'capture', name: t.village ? 'Capture Village' : 'Capture City', cost: 0, ok: true });
     if (t.ruin && !u.attacked && !u.frozen) out.push({ id: 'ruin', name: 'Examine Ruins', cost: 0, ok: true });
     if (t.camp && !u.attacked && !u.frozen && !u.boat) out.push({ id: 'raze', name: 'Raze ' + G.campInfo(t).name + ' (+' + G.campInfo(t).bounty + '★)', cost: 0, ok: true });
+    if (t.wall != null && t.wall !== u.owner && (t.wall < 0 || G.enemy(g, t.wall, u.owner)) && !u.attacked && !u.frozen && !u.boat) out.push({ id: 'breach', name: 'Tear Down Wall', cost: 0, ok: true });
     if (s.ab.has('heal') && fresh) out.push({ id: 'heal', name: 'Heal Others', cost: 0, ok: true });
     if (s.ab.has('explode') && !u.attacked && !u.frozen) out.push({ id: 'explode', name: 'Explode', cost: 0, ok: true });
     if (s.ab.has('builder') && fresh && !u.boat && G.roadSpots(g, u).length) out.push({ id: 'build', name: 'Lay Roads', cost: 0, ok: true });
@@ -939,13 +1000,25 @@
     return out;
   };
   G.foundCost = (g, pid) => 5 + 2 * (g.players[pid].founded || 0);
-  // where a builder can lay road: its own tile and its neighbours, on land inside its borders (or no one's)
+  // roads go inside your borders and at most one tile beyond them (an unclaimed tile touching your land)
+  G.touchesOwn = (g, pid, x, y) => U.neighbors(x, y, g.map.w, g.map.h).some(([a, b]) => G.terrOwner(g, G.T(g, a, b)) === pid);
+  G.roadOk = function (g, pid, x, y) {
+    const t = G.T(g, x, y), o = G.terrOwner(g, t);
+    if (!G.isLand(t) || t.road || t.city >= 0) return false;
+    return o === pid || (o === -1 && G.touchesOwn(g, pid, x, y));
+  };
+  // walls stand on your border tiles or on unclaimed land one tile outside them
+  G.wallOk = function (g, pid, x, y) {
+    const t = G.T(g, x, y), o = G.terrOwner(g, t);
+    if (!G.isLand(t) || t.city >= 0 || t.wall != null || t.village || t.ruin || t.camp) return false;
+    if (o === pid) return U.neighbors(x, y, g.map.w, g.map.h).some(([a, b]) => G.terrOwner(g, G.T(g, a, b)) !== pid);
+    return o === -1 && G.touchesOwn(g, pid, x, y);
+  };
+  G.WALL_COST = 4;
+  // where a builder can lay road: its own tile and its neighbours, wherever roads may go
   G.roadSpots = function (g, u) {
     const out = [];
-    for (const [x, y] of U.area(u.x, u.y, 1, g.map.w, g.map.h)) {
-      const t = G.T(g, x, y), o = G.terrOwner(g, t);
-      if (G.isLand(t) && !t.road && t.city < 0 && (o === u.owner || o === -1)) out.push([x, y]);
-    }
+    for (const [x, y] of U.area(u.x, u.y, 1, g.map.w, g.map.h)) if (G.roadOk(g, u.owner, x, y)) out.push([x, y]);
     return out;
   };
   G.canFound = function (g, u) {
@@ -961,7 +1034,8 @@
     p.stars -= a.cost;
     const res = { id };
     if (id === 'capture') res.city = G.capture(g, u);
-    else if (id === 'ruin') { t.ruin = false; u.moved = u.attacked = true; res.reward = G.ruinReward(g, u); }
+    else if (id === 'ruin') { t.ruin = false; u.moved = u.attacked = true; p.stats.ruins = (p.stats.ruins || 0) + 1; res.reward = G.ruinReward(g, u); }
+    else if (id === 'breach') { const was = t.wall; delete t.wall; u.moved = u.attacked = true; res.breached = was; G.event(g, { type: 'breach', x: u.x, y: u.y, owner: u.owner, prev: was }); }
     else if (id === 'raze') {
       const C = G.campInfo(t); t.camp = false; u.moved = u.attacked = true; u.xp++; p.stars += C.bounty; p.camps = (p.camps || 0) + 1;
       let extra = '';
@@ -1001,7 +1075,7 @@
     }
     if (k === 'unit') {
       const pos = G.freeNear(g, u.x, u.y);
-      if (pos) { const f = G.F(g, u.owner); const ty = SL.kitUnit(f.id, 'swordsman'); const n = G.spawn(g, ty, u.owner, pos[0], pos[1], null); return 'A lost ' + SL.UNITS[n.type].name + ' joins you!'; }
+      if (pos) { const f = G.F(g, u.owner); const ty = SL.kitUnit(f.id, 'swordsman'); const n = G.spawn(g, ty, u.owner, pos[0], pos[1], null); return 'A lost ' + G.uName(g, n.type, n.owner) + ' joins you!'; }
       p.stars += 10; return 'Found a treasure chest: +10 stars!';
     }
     if (k === 'explore') { G.reveal(g, u.owner, u.x, u.y, 4); return 'From the tower top you see far and wide.'; }
@@ -1016,6 +1090,7 @@
     p._raised = false;
     if (G.beginTurnWorld) G.beginTurnWorld(g, pid);
     if (!first) p.stars += G.income(g, pid);
+    if (p.oath == null && pid >= 0) G.oathDone(g, pid);
     const tr = G.trait(g, pid);
     for (const u of g.units) {
       if (u.owner !== pid) continue;

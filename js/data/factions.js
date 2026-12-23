@@ -98,7 +98,7 @@
     c: ['#e05a2a', '#2b2b2b', '#5a3420'], head: 'wrap', city: 'mudbrick', mount: 'hippo', b: ['#a7c46a', 'baobab', '#6f8f3a', '#b78a5c', .2, .12, .05],
     tech: 'gathering', trait: 'harvest', ai: [.5, .4, .7],
     A: ['warrior', 'Drum Warrior', {}, ['+rally'], { weapon: 'club', drum: true }],
-    B: ['warrior', 'Hippo Rider', { hp: 14, atk: 2.5 }, ['+swim'], { weapon: 'spear', mount: 'hippo' }, 'riding'],
+    B: ['warrior', 'Hippo Rider', { hp: 13, atk: 2.5, cost: 5 }, ['+swim'], { weapon: 'spear', mount: 'hippo' }, 'riding'],
     S: ['River Colossus', {}, ['+swim', '+trample'], { body: 'beast', kind: 'hippo' }],
     L: ['Afro-Future Skyline', '#1b1b3a', '#9b4dff', '#c7a0ff', 'sparkle', ['visor', 'gold', 'cape']] },
   { id: 'tsurai', n: 'Tsurai', cat: 'tribe', lore: 'Tundra herders wrapped in reindeer hide, tougher than the permafrost.',

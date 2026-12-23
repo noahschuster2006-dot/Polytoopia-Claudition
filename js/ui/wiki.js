@@ -327,9 +327,10 @@
       return Object.assign([B(b.name), techLink(b.tech), star(b.cost), where, fx], { _id: 'b-' + k });
     })),
     P('Building next to a Mill, Sawmill or Smelter later still counts: the booster gains population as new producers appear around it. Industrious factions get +1 population from each Smelter, and Harvest factions +1 from each Farm.'),
-    H3('Roads and forests'),
+    H3('Roads, walls and forests', 'roads-and-forests'),
     UL([
-      'Roads (Roads tech, ' + star(3) + '): moving between road and city tiles costs half a move. Roads also let units walk through forests without stopping. You can build them in your territory or in unclaimed land.',
+      'Roads (Roads tech, ' + star(3) + '): moving between road and city tiles costs half a move. Roads also let units walk through forests without stopping. You can build them inside your borders and on unclaimed land up to 1 tile beyond them.',
+      'Walls (Wallcraft tech, ' + star(SL.G.WALL_COST || 4) + '): raised on land along your borders, or on unclaimed land up to 1 tile outside them. Your units standing on a wall defend ×2 (more with Fortification), and enemy units must stop when they reach one. Walls follow their tiles: capture a city and its walls are yours. Siege engines smash walls they hit, and any enemy unit standing on a wall can spend its turn tearing it down.',
       'Clear Forest (Forestry): turns a forest into a field and gives +2★.',
       'Grow Forest (Carpentry, ' + star(5) + '): turns an empty field into a forest.',
     ])));
@@ -466,11 +467,12 @@
       H3('Champions', 'champions'),
       P('Every faction has one champion: a named hero with its own weapon and way to fight. Rules:'),
       UL([
+        'First the faction must fulfil its leader\'s oath: a deed that suits it (win battles, raise shrines, chart the map, build walls, grow a great city...). Every oath can be done within about 30 turns. The oath is shown on the champion\'s button in the city menu, and on each faction page.',
         'Called from any of your cities of level ' + SL.CHAMP_LEVEL + ' or more with an empty city tile, for ' + SL.CHAMP_COST + '★. It does not count against the city\'s unit limit.',
         'Only one champion can be in the field at a time. If it falls, your people mourn for ' + SL.CHAMP_WAIT + ' turns before another can be called.',
         'Champions have the Heroic ability: they cannot be converted, frozen or pinned, and their death is announced to every player.',
       ]),
-      table(['', 'Faction', 'Champion', ...STAT_HEAD, 'Abilities', 'Legend'], SL.FACTION_LIST.map(f => { const u = f.champion; return [portrait(u.id, f.id, 0, 48), flink(f.id), unitLink(u.id), ...statCells(u), h('div', null, abChips(u.ab)), h('span', { class: 'dim' }, u.blurb || '')]; }), { sort: true }),
+      table(['', 'Faction', 'Champion', ...STAT_HEAD, 'Abilities', 'Oath', 'Legend'], SL.FACTION_LIST.map(f => { const u = f.champion; return [portrait(u.id, f.id, 0, 48), flink(f.id), unitLink(u.id), ...statCells(u), h('div', null, abChips(u.ab)), SL.oathOf ? SL.oathOf(f.id).icon + ' ' + SL.oathOf(f.id).text : '', h('span', { class: 'dim' }, u.blurb || '')]; }), { sort: true }),
       H3('Super units'),
       P('Super units are worth 250 score, cannot be disbanded and do not count against a city\'s unit limit. The base template is the ', unitLink('colossus'), ':'),
       table(['', 'Unit', ...STAT_HEAD], [[portrait('colossus', null, 0, 52), unitLink('colossus'), ...statCells(SL.UNITS.colossus)]]),
@@ -649,6 +651,7 @@
         ['Home climate', SL.climateOf(fid)[0].toUpperCase() + SL.climateOf(fid).slice(1) + (SL.climateOf(fid) === 'cold' ? ' (not slowed by winter snow)' : '')],
         ['Playstyle', style.join(', ')],
         ['Wonder', wd ? [B(wd.name), ' — ', wb ? wb.name + ': ' + wb.desc : ''] : '—'],
+        ['Leader\'s oath', SL.oathOf ? [SL.oathOf(fid).icon + ' ', SL.oathOf(fid).text, h('span', { class: 'dim' }, ' (unlocks the champion ' + (f.champion ? f.champion.name : '') + ')')] : '—'],
       ], { cls: 'wk-facts' }),
       h('div', { class: 'wk-bars' }, bar(f.ai.agg, 'Aggression'), bar(f.ai.naval, 'Seafaring'), bar(f.ai.exp, 'Expansion')),
       H3('Unique units'),
@@ -676,7 +679,7 @@
       H3('Skins', 'skins'),
       h('div', { class: 'wk-skins' }, [...Array(SL.SKIN_COUNT).keys()].map(i => {
         const sk = SL.getSkin(fid, i), have = P0 && P0.isUnlocked(fid, i);
-        return h('div', { class: 'wk-skin r-' + sk.rarity + (have ? ' have' : '') }, portrait(uA.id, fid, i, 84), h('b', null, sk.name), h('span', { class: 'wk-rar' }, sk.rarity), h('span', { class: 'dim wk-small' }, P0 ? P0.skinRule(i) : ''), have ? h('span', { class: 'good wk-small' }, '✓ Unlocked') : null);
+        return h('div', { class: 'wk-skin r-' + sk.rarity + (have ? ' have' : '') }, portrait(uA.id, fid, i, 84), h('b', null, sk.name), h('span', { class: 'wk-rar' }, sk.rarity), h('span', { class: 'wk-small' }, SL.skinBlurb(fid, i)), h('span', { class: 'dim wk-small' }, P0 ? P0.skinRule(i) : ''), have ? h('span', { class: 'good wk-small' }, '✓ Unlocked') : null);
       })));
     return out;
   }
@@ -703,7 +706,7 @@
       'Allies share their maps with each other.',
     ]),
     H3('Ruins'),
-    P('Move a unit onto a ruin and Examine it (this ends the unit\'s turn). Each ruin gives one of:'),
+    P('Ruins come in many kinds: on land, colonnades, arches, broken towers, toppled statues, obelisks, temple mounds, stone circles, giant bones and fallen stars; at sea, shipwrecks, sunken pillars, atolls, stone heads and coral-grown arches. Move a unit onto a ruin and Examine it (this ends the unit\'s turn). Each ruin gives one of:'),
     UL(['A treasure chest: +10★.', 'Ancient scrolls: a free technology (the cheapest one you can learn).', 'A lost warrior joins you: a free Swordsman-class unit.', 'A lookout: reveals a large area around the ruin.', 'Refugees: +3 population in your capital.']),
     note('Marauder camps are often built next to ruins to guard them. See ', link('The Wilds', 'wilds'), '.')));
 
@@ -727,8 +730,10 @@
         'Marauder camps sit next to ruins. From turn 4, every 4 turns each camp sends out a raider while it has fewer than 2 out.',
         'Later raiders appear as the game goes on: tougher monsters join each camp after a certain turn (see below).',
         'Raiders pillage buildings in your territory, so keep an army near camps.',
-        'Sea serpents and other water monsters prowl the deep ocean.',
+        'Sea monsters prowl the deep ocean: serpents, giant jellyfish and giant crabs from the start, then sirens, krakens, ghost ships and finally the Leviathan as the game goes on. Every 5 rounds a new one may rise from the deep, far from any city, while the sea has room.',
       ]),
+      H3('Marauder looks'),
+      P('At the start of every game the marauders take one of ' + SL.WILD_SKINS.length + ' looks, with their own colours, headgear, shots and names: ' + SL.WILD_SKINS.map(w => w.name).join(', ') + '.'),
       H3('Razing camps'),
       P('Move a unit onto a camp and choose Raze. You get the camp\'s bounty, the unit gets +1 experience, and some camps hold extra loot. Razing 3 camps in a match earns the Camp Breaker achievement.'),
       table(['Camp', 'Found in', 'Guards', 'Sends raiders', 'Bounty', 'Loot'], Object.entries(SL.CAMPS).map(([k, c]) => Object.assign([B(c.name), WHERE[c.where] || c.where, h('div', null, join(c.guard.map(unitLink))), h('div', null, join(c.raid.map(([t, n]) => [unitLink(t), n ? h('span', { class: 'dim' }, ' (turn ' + n + '+)') : null]))), { v: c.bounty, c: star(c.bounty) }, c.loot ? LOOT[c.loot] || c.loot : h('span', { class: 'dim' }, '—')], { _id: 'camp-' + k })), { sort: true }),
@@ -757,10 +762,12 @@
 
   page('diplomacy', 'World', '🤝', 'Diplomacy', () => art(
     H2('Diplomacy'),
-    lead('Open 🤝 Diplomacy (or press D) to see every faction you have met and your relation with each.'),
+    lead('Open 🤝 Diplomacy (or press D) to see every faction you have met and your relation with each. Pick one to meet its leader (the faction\'s champion) face to face, standing before their capital. Leaders greet you according to their mood and personality, and answer everything you say.'),
+    H3('Leaders come to you'),
+    UL(['On first contact, the other leader introduces themself.', 'Peace and alliance offers, and demands for tribute, are made in person: accept, refuse, pay or stand firm.', 'A leader who declares war on you tells you so to your face.']),
     table(['Relation', 'Meaning'], [
       [chip('War', 'rel-war'), 'Units fight on sight. Every relation starts here.'],
-      [chip('Truce', 'rel-cease'), 'Meeting a faction for the first time starts a ' + SL.DIPLO.CEASE + '-turn truce. When it runs out you are at war again, unless you make peace.'],
+      [chip('Truce', 'rel-cease'), 'Meeting a faction for the first time starts a ' + SL.DIPLO.CEASE + '-turn truce. When it runs out it settles into peace, unless someone declares war first.'],
       [chip('Peace', 'rel-peace'), 'Neither side can attack the other.'],
       [chip('Alliance', 'rel-ally'), 'Allies share their maps and defend each other. If every faction left is allied, the allies win together.'],
     ]),
@@ -772,7 +779,9 @@
       'An unanswered offer lapses when its sender\'s next turn begins.',
     ]),
     H3('Tribute and attitude'),
-    P('Send tribute to any faction you have met. Each faction remembers how you treat it: gifts raise its attitude toward you, refused offers and wars lower it.'),
+    P('Send a gift of stars to any faction you have met. Each faction remembers how you treat it: gifts raise its attitude toward you, refused offers and wars lower it.'),
+    P('In peace or a truce you can also demand tribute (★5 or ★10). A weaker, more timid faction may pay; a proud one refuses and resents you for it. Strong, warlike AI factions make such demands of their neighbours too.'),
+    P('A truce that settled into peace on its own is an informal peace: breaking it marks you treacherous for 3 turns instead of ' + SL.DIPLO.TREACHERY + '. Breaking a signed peace or an alliance costs the full ' + SL.DIPLO.TREACHERY + ' turns.'),
     H3('Breaking treaties'),
     UL([
       'Declaring war on a faction you have peace or an alliance with marks you as treacherous for ' + SL.DIPLO.TREACHERY + ' turns (5 turns for breaking a truce). Nobody will sign with you meanwhile.',
@@ -796,23 +805,23 @@
     const owned = P0 ? SL.FACTION_LIST.reduce((a, f) => a + P0.unlockCount(f.id), 0) : null;
     return art(
       H2('Skins'),
-      lead('Every faction has ' + SL.SKIN_COUNT + ' looks: the default, 8 themed skins and 2 Legendary skins. Skins are purely cosmetic and never change balance. Pick a skin when you choose your faction.'),
+      lead('Every faction has ' + SL.SKIN_COUNT + ' looks: the default, 7 themed skins and 2 Legendary skins. A skin rebuilds the faction\'s cities in its own style, re-dresses its troops (helmets, outfits, mounts), renames its units, changes the look of its shots and blows, and recolours its home land. Skins never change balance. Pick a skin when you choose your faction.'),
       owned != null ? note('Your collection: ', B(owned + ' / ' + total), ' skins. Browse them all in ', B('🎨 Skin Collection'), ' on the main menu.') : null,
       table(['Slot', 'Rarity', 'How to unlock'], [...Array(SL.SKIN_COUNT).keys()].map(i => [String(i), h('span', { class: 'wk-rar r-' + SL.RARITY[i] }, SL.RARITY[i]), P0 ? P0.skinRule(i) : ''])),
       H3('Unlocking'),
       UL([
         'Winning a match unlocks the next themed skin (slots 1–4) of the faction you played, in order.',
-        'Each achievement, the first time you earn it with a faction, unlocks the next achievement skin (slots 6–9) of that faction.',
+        'Each achievement, the first time you earn it with a faction, unlocks the next achievement skin (slots 6–8) of that faction.',
         'The first Legendary (slot 5): win on Hard or Crazy with 2 of the faction\'s win skins, or win at all once you have all 4.',
-        'The second Legendary (slot 10): earn all 4 achievement skins of the faction, or win a Crazy match with it.',
+        'The Legendary homage (slot 9): earn all 3 achievement skins of the faction, or win a Crazy match with it.',
         'Winning on Hard or Crazy (or when nothing is left for your faction) also gives a bonus skin from a random faction.',
         'The 🎡 Daily Spin on the main menu gives one free skin a day from any faction. Every slot on the wheel is a skin you do not own yet; it lands on Common 46%, Rare 32%, Epic 16% or Legendary 6% of the time. The next spin is ready at midnight, your local time.',
       ]),
       H3('Legendary skins'),
-      P('Legendary skins add a glowing aura, special effects and their own decorations to units and cities. Each faction\'s Legendary skins have their own names: see its ', link('faction page', 'factions'), '.'),
+      P('Legendary skins add a glowing aura, special effects and their own decorations to units and cities. The second Legendary of every faction is a homage: a nod to a famous story, film or game that suits the faction, with its own original unit names (a dragon-taming isle for the Valdren, knights of a coconut grail for Bellacor, a riverbank motoring club for Burrowmere...). See each ', link('faction page', 'factions'), '.'),
       H3('Themes'),
-      P('Themed skins recolour units, cities and the faction\'s home land. There are ' + SL.SKIN_THEMES.length + ' themes:'),
-      h('div', { class: 'wk-themes' }, SL.SKIN_THEMES.map(t => h('span', { class: 'wk-theme' }, h('i', { style: 'background:' + t.p }), h('i', { style: 'background:' + t.s }), t.n))));
+      P('Each themed skin is one of ' + SL.SKIN_THEMES.length + ' themes. A theme sets the city style, the troops\' headgear, outfits and mounts, the unit names, and the shots (arrows become lightning bolts, fire, harpoons, cannonballs...):'),
+      h('div', { class: 'wk-themes' }, SL.SKIN_THEMES.map(t => h('span', { class: 'wk-theme', title: t.names.slice(0, 8).join(', ') + '…' }, h('i', { style: 'background:' + t.p }), h('i', { style: 'background:' + t.s }), t.n.replace('{F}', '').replace(/\s+/g, ' ').trim()))));
   });
 
   page('achievements', 'Collection', '🏅', 'Achievements', () => {

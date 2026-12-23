@@ -137,9 +137,10 @@
   const COVERS = new Set(['hood', 'hood2', 'masked', 'gasmask', 'veil', 'closed', 'corinth', 'greathelm', 'darkhelm', 'bearhead', 'jaguar', 'eagle']);
   const HELM_ALIAS = { winged: 'wingedhelm', great: 'greathelm', cowl: 'hood', crown: 'crown', wrap: 'wrap', fur: 'fur' };
   const TORSO_ALIAS = { deel: 'robecoat', wrapper: 'sash', gown: 'silk', woad: 'bare', bearskin: 'furs', pelt: 'furs', waistcoat: 'vest', gems: 'gems', coral: 'scale', void: 'void' };
-  function outfitOf(def, f, look, head, type) {
+  const HEAVY_ROLE = new Set(['closed', 'great', 'crest', 'kettle']);
+  function outfitOf(def, f, look, head, type, skin) {
     if (look.body && look.body !== 'humanoid') return null;
-    const cls = def.baseType || type, fam = FAM_OF[f.id] || 'west';
+    const cls = def.baseType || type, fam = (skin && skin.fam) || FAM_OF[f.id] || 'west';
     const kit = KIT[cls] || (def.wild ? null : KIT.warrior);
     const o = { fam, metal: METAL[fam], hair: HAIR[f.id] || HAIR_FAM[fam], torso: null, legs: null, arms: null, back: null, head, helm2: null };
     if (kit) {
@@ -148,6 +149,7 @@
       if (role && head === f.head && !look.head && !look.jackal && !look.horns && !look.hooded && !look.gills && !look.tusks) {
         const key = (HELMS[fam] || {})[role] || HELMS.west[role];
         if (SPECIES.has(head)) o.helm2 = TOPPER[role] || null;
+        else if (skin && skin.head && !HEAVY_ROLE.has(role)) o.head = skin.head; // a theme's headgear on all but the heavy troops
         else o.head = key;
       }
     }
@@ -166,22 +168,25 @@
     return o;
   }
   A.resolve = function (type, fid, skin) {
-    const def = SL.UNITS[type], f = SL.FACTIONS[fid];
+    const def = SL.UNITS[type]; let f = SL.FACTIONS[fid];
     skin = skin || SL.getSkin(fid, 0);
     const look = Object.assign({}, def.look || {});
     const deco = new Set(skin.deco || []);
+    // a themed skin dresses everyone in its own headgear, unless the people's heads are their own (beaks, ears, skulls...)
+    if (skin.head && !SPECIES.has(f.head) && f.head !== skin.head) f = Object.assign(Object.create(f), { head: skin.head });
     let head = f.head;
     for (const d of skin.deco || []) if (HEAD_DECO.has(d) && d !== 'flower' || (d === 'flower' && !skin.legendary)) { head = d; break; }
     if (look.jackal) head = 'jackal';
     if (look.horns) head = 'bullhorns';
-    if (look.hooded) head = 'hood';
+    if (look.hooded) head = skin.wild && skin.head ? skin.head : 'hood';
     if (look.gills) head = 'fins';
     if (look.tusks) head = 'tusks';
     if (look.head) head = look.head;
-    const out = outfitOf(def, f, look, head, type);
+    const out = outfitOf(def, f, look, head, type, skin);
     if (out) head = out.head;
     let mount = look.mount;
-    if (mount === 'horse') mount = f.mount && !['turtle', 'broom', 'mech', 'dolphin', 'seahorse', 'eel', 'moth', 'bird'].includes(f.mount) ? f.mount : 'horse';
+    if (mount === 'horse' && skin.mount) mount = skin.mount;
+    else if (mount === 'horse') mount = f.mount && !['turtle', 'broom', 'mech', 'dolphin', 'seahorse', 'eel', 'moth', 'bird'].includes(f.mount) ? f.mount : 'horse';
     if (look.light && mount) mount = mount;
     return {
       primary: look.tint && !look.body ? look.tint : skin.primary, secondary: skin.secondary, skin: look.bone ? '#e8e4d0' : (skin.ghost ? '#cfe8f0' : skin.skinTone),
@@ -891,6 +896,60 @@
     });
     ctx.restore();
   }
+  // ---- sea monsters ----
+  function ripple(ctx, r, t) { ctx.save(); ctx.globalAlpha *= 0.55; ctx.strokeStyle = '#e8fbff'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.ellipse(0, 0, r * (1 + Math.sin(t * 2) * 0.05), r * 0.38, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+  function whale(ctx, L, t) {
+    const c = L.tint || '#3a5a7a', belly = '#d8dce0', bob = Math.sin(t * 1.2) * 0.8;
+    ripple(ctx, 18, t);
+    Q(() => {
+      const fl = Math.sin(t * 1.6) * 1.5; // the fluke beats
+      box(ctx, -15, 0, 3 + fl, 3, 9, 1.2, D(c, -0.15)); box(ctx, -12, 0, 1 + bob, 5, 4, 4, D(c, -0.08));
+      for (let i = 0; i < 4; i++) { const f = -8 + i * 4.6, w = 7 + i * 0.9, h = 6 + i * 0.8; box(ctx, f, 0, bob, 4.8, w, h, i % 2 ? c : D(c, 0.05)); onSide(ctx, w / 2 + 0.02, f - 2.3, f + 2.3, bob, bob + 2.2, belly); }
+      box(ctx, 10, 0, bob, 6, 9, 8.5, D(c, 0.04)); onSide(ctx, 4.52, 7, 13, bob, bob + 2.4, belly); onFront(ctx, 13.02, -4.4, 4.4, bob + 1.6, bob + 2.2, '#1a2a3a');
+      onSide(ctx, 4.53, 10.5, 11.6, bob + 5, bob + 6.1, '#111'); box(ctx, 2, 5.5, bob + 1.4, 4, 2.4, 0.8, D(c, -0.1));
+    });
+    // the spout
+    const ph = (t * 0.6) % 1; if (ph < 0.5) { ctx.save(); ctx.globalAlpha *= 1 - ph * 2; for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.arc(PX(9, 0) + k * 1.6 * ph * 4, PY(9, 0, 13 + ph * 12) + Math.abs(k) * 1.5, 1.2, 0, Math.PI * 2); ctx.fillStyle = '#e8fbff'; ctx.fill(); } ctx.restore(); }
+  }
+  function crab(ctx, L, t) {
+    const c = L.tint || '#d0502a', sn = Math.max(0, Math.sin(t * 3)) * 1.4;
+    ripple(ctx, 12, t);
+    Q(() => {
+      for (const sg of [-1, 1]) for (let i = 0; i < 3; i++) { const f = -3 + i * 2.6; box(ctx, f, sg * 5.5, 0, 0.9, 3.4, 0.9, D(c, -0.25)); box(ctx, f, sg * 7, 0, 0.8, 0.8, 2.4, D(c, -0.3)); }
+      box(ctx, 0, 0, 2, 10, 10, 4, c); box(ctx, 0, 0, 6, 7.6, 7.6, 1.4, D(c, 0.08));
+      for (const sg of [-1, 1]) { box(ctx, 5.5, sg * 3.6, 3, 3, 1.6, 1.6, D(c, -0.1)); box(ctx, 8, sg * 4.2, 3.4, 3.6, 3, 3, c); box(ctx, 10.4, sg * 4.6, 3.2 + sn * (sg > 0 ? 1 : 0.6), 2.4, 1.2, 1.2, D(c, 0.1)); box(ctx, 10.4, sg * 3.6, 4.8, 2.4, 1.2, 1.2, D(c, 0.1)); }
+      for (const sg of [-1, 1]) { box(ctx, 4.4, sg * 1.6, 7, 0.6, 0.6, 2.4, D(c, -0.2)); box(ctx, 4.4, sg * 1.6, 9.4, 1.2, 1.2, 1.2, '#111'); }
+    });
+  }
+  function jelly(ctx, L, t) {
+    const c = L.tint || '#d08aff', z = 6 + Math.sin(t * 1.4) * 1.4, x = PX(0, 0), y = PY(0, 0, z);
+    ripple(ctx, 9, t);
+    ctx.save(); ctx.strokeStyle = U.rgba(c, 0.75); ctx.lineWidth = 0.9;
+    for (let k = -3; k <= 3; k++) { ctx.beginPath(); ctx.moveTo(x + k * 1.6, y); for (let j = 1; j <= 5; j++) ctx.lineTo(x + k * 1.6 + Math.sin(t * 3 + j + k) * 1.2, y + j * 1.8); ctx.stroke(); }
+    ctx.shadowColor = c; ctx.shadowBlur = 8; ctx.globalAlpha *= 0.85;
+    ctx.beginPath(); ctx.ellipse(x, y, 8, 7, 0, Math.PI, Math.PI * 2); ctx.ellipse(x, y, 8, 2.4, 0, 0, Math.PI); ctx.closePath();
+    const gr = ctx.createLinearGradient(x - 8, y - 7, x + 8, y); gr.addColorStop(0, U.shade(c, 0.3)); gr.addColorStop(1, U.shade(c, -0.2)); ctx.fillStyle = gr; ctx.fill();
+    ctx.shadowBlur = 0; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.ellipse(x - 2.4, y - 4.2, 2, 1.2, -0.4, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 1.6, y - 2.6, 0.9, 0, Math.PI * 2); ctx.arc(x + 4.4, y - 2.6, 0.9, 0, Math.PI * 2); ctx.fillStyle = '#2a1040'; ctx.fill();
+    ctx.restore();
+  }
+  function ghostship(ctx, L, t) {
+    const c = L.tint || '#9ad0c0', hull = '#3a4a48', roll = Math.sin(t * 1.3) * 0.6;
+    ripple(ctx, 17, t);
+    ctx.save(); ctx.globalAlpha *= 0.88;
+    Q(() => {
+      box(ctx, 0, 0, 0, 20, 8, 4, hull); pyr(ctx, 11.5, 0, 0, 3.5, 8, 4, D(hull, 0.05)); box(ctx, -8.5, 0, 4, 4, 8, 3.2, D(hull, 0.06));
+      onSide(ctx, 4.02, -9, 9, 2.2, 2.9, D(c, -0.2)); for (let i = -7; i <= 7; i += 3.5) onSide(ctx, 4.03, i, i + 1, 1, 2, '#0a1414');
+      for (const [f, h] of [[-2, 16], [5, 13]]) {
+        box(ctx, f, 0, 4, 0.9, 0.9, h, '#2a2a28');
+        const sw = Math.sin(t * 2 + f) * 0.8 + roll;
+        ctx.save(); ctx.globalAlpha *= 0.75; quadP(ctx, [PX(f + 0.5, -4.4), PY(f + 0.5, -4.4, 4 + h - 1), PX(f + 0.5, 4.4), PY(f + 0.5, 4.4, 4 + h - 1), PX(f + 1.4 + sw, 3.8), PY(f + 1.4 + sw, 3.8, 7), PX(f + 0.8 + sw, -1), PY(f + 0.8 + sw, -1, 8.6), PX(f + 1.4 + sw, -3.8), PY(f + 1.4 + sw, -3.8, 7)], c); ctx.restore();
+      }
+    });
+    ctx.save(); ctx.shadowColor = '#7affc0'; ctx.shadowBlur = 8; ctx.beginPath(); ctx.arc(PX(-10, 0), PY(-10, 0, 9 + Math.sin(t * 3)), 1.3, 0, Math.PI * 2); ctx.fillStyle = '#b0ffd8'; ctx.fill(); ctx.restore();
+    ctx.restore();
+  }
+  function quadP(ctx, a, col) { ctx.beginPath(); ctx.moveTo(a[0], a[1]); for (let i = 2; i < a.length; i += 2) ctx.lineTo(a[i], a[i + 1]); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); }
   function serpent(ctx, L, t) {
     const c = L.tint || L.primary, dk = D(c, -0.2);
     const fw = sg => { const fl = Math.sin(t * 4) * 0.8; for (let i = 0; i < 4; i++) box(ctx, 2 - i * 0.4, sg * (2.6 + i * 2.2), 7 + i * 1.8 + fl * i * 0.3, 3.4 - i * 0.4, 2.2, 4.6 - i * 0.5, i % 2 ? (sg > 0 ? '#e83f6f' : '#c8305a') : (sg > 0 ? '#1fbf8f' : '#18a078')); };
@@ -1038,7 +1097,15 @@
   const NOPOSE = {};
   const FILTER = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in CanvasRenderingContext2D.prototype;
   // what a unit shoots, for projectile animations
+  const PERSONAL = new Set(['arrow', 'dart', 'bullet', 'stone', 'javelin', 'magic', 'zap', 'thorn']), SIEGE = new Set(['rock', 'ball', 'shell', 'bombshell']);
   A.projectileFor = function (type, fid, skin, boat) {
+    const k = baseProjectile(type, fid, skin, boat);
+    if (!skin || boat) return k;
+    if (skin.proj && PERSONAL.has(k)) return skin.proj;
+    if (skin.siege && SIEGE.has(k)) return skin.siege;
+    return k;
+  };
+  function baseProjectile(type, fid, skin, boat) {
     if (boat) return boat === 'mortar' ? 'shell' : boat === 'skiff' ? 'arrow' : 'ball';
     const L = A.resolve(type, fid, skin);
     if (L.body === 'machine' && L.weapon === 'ballista') return 'arrow';
@@ -1097,6 +1164,10 @@
     if (b === 'golem') golem(ctx, L);
     else if (b === 'spirit') spirit(ctx, L, t);
     else if (b === 'serpent') serpent(ctx, L, t);
+    else if (b === 'whale') whale(ctx, L, t);
+    else if (b === 'crab') crab(ctx, L, t);
+    else if (b === 'jelly') jelly(ctx, L, t);
+    else if (b === 'ghostship') ghostship(ctx, L, t);
     else if (b === 'dragon') dragon(ctx, L, t);
     else if (b === 'treant') { treant(ctx, L, t); }
     else if (b === 'construct') construct(ctx, L, t);
@@ -1234,7 +1305,7 @@
     const fid = d.faction, f = fid && SL.FACTIONS[fid];
     if (d.champion) return { men: 1, n: 5, shape: 'hero', sc: 0.6, guard: 24, what: 'champion' };
     if (L.super || L.body === 'giant' || L.body === 'dragon' && !L.small || d.super) return { men: 1, n: 1, shape: 'one', sc: 0.72 };
-    if (L.body === 'serpent' || L.body === 'kraken') { men = 1; n = 1; shape = 'one'; sc = 0.62; }
+    if (['serpent', 'kraken', 'whale', 'crab', 'jelly', 'ghostship'].includes(L.body) || (L.kind === 'kraken')) { men = 1; n = 1; shape = 'one'; sc = 0.62; }
     else if (L.body === 'beast' && !L.mount) { if (L.swarm) { men = 400; n = 9; shape = 'loose'; sc = 0.42; what = 'rats'; } else { men = cls === 'warbeast' ? 4 : 3; n = Math.min(n, 3); shape = n === 2 ? 'pair' : 'tri'; sc = 0.5; what = 'beasts'; } }
     else if (L.body === 'golem') { men = 6; n = 3; shape = 'tri'; sc = 0.5; }
     else if (L.body === 'treant') { men = 4; n = 2; shape = 'pair'; sc = 0.56; }

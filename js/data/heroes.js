@@ -13,7 +13,7 @@
   'use strict';
   SL.CHAMP_COST = 12;
   SL.CHAMP_WAIT = 5;
-  SL.CHAMP_LEVEL = 3;
+  SL.CHAMP_LEVEL = 2;
   SL.FB_COST = 6;   // a faction building
   SL.SIG_COST = 4;  // a signature unit's own hall
 

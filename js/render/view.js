@@ -100,7 +100,7 @@
     screenToIso(sx, sy) { return [(sx - this.W / 2) / this.cam.z + this.cam.x, (sy - this.H / 2) / this.cam.z + this.cam.y]; }
     pan(dx, dy) { this.cam.x -= dx / this.cam.z; this.cam.y -= dy / this.cam.z; this.camTarget = null; if (this.zoomGoal) { this.zoomGoal.sx += dx; this.zoomGoal.sy += dy; } }
 
-    skinOf(pid) { if (pid < 0) return this._wild || (this._wild = SL.getSkin('wilds', 0)); const p = this.g.players[pid]; return SL.getSkin(p.faction, p.skin); }
+    skinOf(pid) { if (pid < 0) { const wi = (this.g && this.g.wildSkin) | 0; if (!this._wild || this._wildI !== wi) { this._wild = SL.wildSkin(wi); this._wildI = wi; } return this._wild; } const p = this.g.players[pid]; return SL.getSkin(p.faction, p.skin); }
     fid(pid) { return pid < 0 ? 'wilds' : this.g.players[pid].faction; }
     // seasonal recolouring of a biome: snow in winter, gold in autumn, fresh green in spring
     seasonLook(bl, fid, snowy) {
@@ -322,7 +322,7 @@
       this.uf(a.aKey).flip = flipA; this.uf(a.dKey).flip = flipD;
       // ---- one-shot events ----
       const F = a.fired, sk = this.skinOf(r.aSnap.owner);
-      const pcol = sk.aura || U.shade(sk.secondary, 0.2);
+      const pcol = sk.pcol || sk.aura || U.shade(sk.secondary, 0.2);
       if (a.ranged && !F.rel && e >= a.wind) { F.rel = true; this.launch(a.proj, r.ax, r.ay, r.dx, r.dy, a.flight, pcol); }
       if (!F.imp && e >= a.impact) {
         F.imp = true;
@@ -333,7 +333,7 @@
         } else {
           this.burst(r.dx, r.dy, '#ff5040', '-' + r.dmg);
           if (a.ranged) this.impactFx(a.proj, dsx, dsy, pcol, dirx);
-          else { this.add({ kind: 'slash', x: dsx, y: dsy - 14, life: 0.25, color: '#ffffff', dir: dirx || 1 }); this.sparks(dsx, dsy - 12, '#fff2c0', 6, dirx); if (this.sound && SL.sfxMelee) { const [pn, vl] = this.sndAt(dsx, dsy); SL.sfxMelee(r.aSnap.type, this.fid(r.aSnap.owner), r.dmg, pn, vl); } }
+          else { this.add({ kind: 'slash', x: dsx, y: dsy - 14, life: 0.25, color: sk.hit || '#ffffff', dir: dirx || 1 }); this.sparks(dsx, dsy - 12, sk.hit ? U.shade(sk.hit, 0.25) : '#fff2c0', 6, dirx); if (this.sound && SL.sfxMelee) { const [pn, vl] = this.sndAt(dsx, dsy); SL.sfxMelee(r.aSnap.type, this.fid(r.aSnap.owner), r.dmg, pn, vl); } }
           this.uSound(r.killed ? 'death' : 'hurt', r.dSnap.type, r.dSnap.owner, r.dSnap.boat, r.dx, r.dy, r.killed ? 1 : 0.7);
           this.shake = Math.max(this.shake, Math.min(6, 1 + r.dmg * 0.45));
           for (const s of r.splash || []) { this.burst(s.x, s.y, '#ff8040', '-' + s.dmg); this.ring(s.x, s.y, 'rgba(255,170,80,0.9)', 2); }
@@ -343,12 +343,12 @@
       }
       if (a.retRanged && !F.rrel && a.retStart != null && e >= a.retStart + a.retWind) {
         F.rrel = true; const sd = this.skinOf(r.dSnap.owner);
-        this.launch(a.retProj, r.dx, r.dy, r.ax, r.ay, a.retFlight, sd.aura || U.shade(sd.secondary, 0.2));
+        this.launch(a.retProj, r.dx, r.dy, r.ax, r.ay, a.retFlight, sd.pcol || sd.aura || U.shade(sd.secondary, 0.2));
       }
       if (a.retImpact != null && !F.rimp && e >= a.retImpact) {
         F.rimp = true; this.burst(r.ax, r.ay, '#ffb040', '-' + r.ret);
         if (a.retRanged) this.impactFx(a.retProj, asx, asy, '#ffffff', -dirx);
-        else { this.add({ kind: 'slash', x: asx, y: asy - 14, life: 0.25, color: '#ffe0b0', dir: -dirx || -1 }); this.sparks(asx, asy - 12, '#fff2c0', 5, -dirx); if (this.sound && SL.sfxMelee) { const [pn, vl] = this.sndAt(asx, asy); SL.sfxMelee(r.dSnap.type, this.fid(r.dSnap.owner), r.ret, pn, vl); } }
+        else { const sdk = this.skinOf(r.dSnap.owner); this.add({ kind: 'slash', x: asx, y: asy - 14, life: 0.25, color: sdk.hit || '#ffe0b0', dir: -dirx || -1 }); this.sparks(asx, asy - 12, sdk.hit ? U.shade(sdk.hit, 0.25) : '#fff2c0', 5, -dirx); if (this.sound && SL.sfxMelee) { const [pn, vl] = this.sndAt(asx, asy); SL.sfxMelee(r.dSnap.type, this.fid(r.dSnap.owner), r.ret, pn, vl); } }
         this.uSound(r.died ? 'death' : 'hurt', r.aSnap.type, r.aSnap.owner, r.aSnap.boat, r.ax, r.ay, r.died ? 1 : 0.7);
         this.shake = Math.max(this.shake, Math.min(5, 1 + r.ret * 0.4));
         if (r.died) { this.soul(asx, asy, this.skinOf(r.aSnap.owner).aura); this.dust(r.ax, r.ay, 8); }
@@ -403,7 +403,7 @@
       const T = g.map.tiles, n = T.length, w = g.map.w;
       const vp = this.viewer != null && this.viewer >= 0 ? g.players[this.viewer] : null;
       if (first || S.n !== n) {
-        S.n = n; S.bio = T.map(x => x.biome); S.imp = T.map(x => x.imp || ''); S.res = T.map(x => x.res || ''); S.road = T.map(x => !!x.road); S.ruin = T.map(x => !!x.ruin); S.camp = T.map(x => !!x.camp);
+        S.n = n; S.bio = T.map(x => x.biome); S.imp = T.map(x => x.imp || ''); S.res = T.map(x => x.res || ''); S.road = T.map(x => !!x.road); S.wall = T.map(x => x.wall != null ? x.wall : -9); S.ruin = T.map(x => !!x.ruin); S.camp = T.map(x => !!x.camp);
         S.exp = vp ? T.map((_, i) => !!vp.explored[i]) : null;
         return;
       }
@@ -414,6 +414,7 @@
         const res = tl.res || '';
         if (res !== S.res[i]) { if (!res && S.res[i] && this.canSee(x, y)) { this.wSound('harvest', x, y); this.sparkles(x, y, '#c8ff8a', 12); this.ring(x, y, 'rgba(200,255,160,0.9)', 2); } S.res[i] = res; }
         if (!!tl.road !== S.road[i]) { if (tl.road && this.canSee(x, y)) { this.dust(x, y, 6); this.wSound('road', x, y); } S.road[i] = !!tl.road; }
+        { const wv = tl.wall != null ? tl.wall : -9; if (wv !== S.wall[i]) { if (this.canSee(x, y)) { if (wv === -9) { this.wSound('raze', x, y); this.dust(x, y, 14); this.burst(x, y, '#e0d0b0', 'Breached!'); } else { this.impFx.set(i, t); this.dust(x, y, 10); this.wSound('build', x, y); } } S.wall[i] = wv; } }
         if (!!tl.camp !== S.camp[i]) { if (!tl.camp && this.canSee(x, y)) { this.wSound('raze', x, y); this.explosion(...this.wp(x, y), false); this.dust(x, y, 12); } S.camp[i] = !!tl.camp; }
         if (!!tl.ruin !== S.ruin[i]) { if (!tl.ruin && this.canSee(x, y)) { this.wSound('ruin', x, y); this.dust(x, y, 12); this.sparkles(x, y, '#ffe680', 16); } S.ruin[i] = !!tl.ruin; }
         // land changing hands remakes itself in a wave that rolls out from the city
@@ -803,7 +804,7 @@
       }
       const lod = this.cam.z * this.dpr >= 1.1; // fine details only when they are big enough to see
       if (!this.treeFn) this.treeFn = (k, c, sz, dk) => this.treeSprite(k, c, sz, dk);
-      const popScale = this.cam.z * this.dpr, POPB = { OX: 36, OY: 46, W: 72, H: 60 }, CITYB = { OX: 46, OY: 74, W: 92, H: 92 }, BLDB = { OX: 14, OY: 22, W: 28, H: 28 };
+      const popScale = this.cam.z * this.dpr, POPB = { OX: 36, OY: 46, W: 72, H: 60 }, CITYB = { OX: 50, OY: 96, W: 100, H: 116 }, BLDB = { OX: 14, OY: 22, W: 28, H: 28 };
       const BSPOT = [[-21, 6], [21, 6], [-11, 12], [11, 12], [-27, 0], [27, 0]];
       // buildings and camps are drawn as raised toy pieces (outline, thickness and rim light)
       this.bakeBudget = 24; this.bakeUntil = performance.now() + 7; // new baked frames allowed per rendered frame, and at most ~7 ms of baking (the rest reuse a neighbour)
@@ -887,6 +888,13 @@
             for (const [dx, dy] of U.DIRS8) { const n = G.T(g, x + dx, y + dy); if (n && (n.road || n.city >= 0)) dirs.push([dx, dy]); }
             if (tile.road) A.drawRoad(ctx, cx, gy, s, dirs);
           }
+          if (tile.wall != null) {
+            const dirs = [];
+            for (const [dx, dy] of U.DIRS8) { const n = G.T(g, x + dx, y + dy); if (n && n.wall === tile.wall && G.isLand(n)) dirs.push([dx, dy]); }
+            const wp = g.players[tile.wall], wsk = wp ? this.skinOf(tile.wall) : null, wf = wp ? SL.FACTIONS[wp.faction] : null;
+            const wk = A.wallLook((wsk && wsk.city) || (wf ? wf.city : 'stone')), wc = this.ownerColor(tile.wall), dk = dirs.map(d => d.join('')).join(',');
+            popDraw((b, xx, yy, tq) => A.drawWallTile(b, xx, yy, s, dirs, wk, wc, tq), cx, gy, null, 'wall|' + wk + '|' + wc + '|' + dk);
+          }
           if (tile.t === 'forest') A.drawForest(ctx, cx, gy, s, bl.tree, bl.treeColor, seed, lod ? t : null, A.popEnabled ? this.treeFn : null);
           else if (tile.t === 'mountain') {
             if (A.popEnabled) { ctx.globalAlpha = 0.2; A.ell(ctx, cx + 4, gy + 4, 17, 5.5, '#000'); ctx.globalAlpha = 1; this.stamp(ctx, this.mountainSprite(bl.mountain, seed), cx, gy); }
@@ -904,7 +912,7 @@
           }
           if (tile.village) popDraw((b, x, y, tq) => A.drawVillage(b, x, y, s, tq), cx, gy, null, 'vil');
           if (tile.camp) { const ck = SL.campOf(tile); popDraw((b, x, y, tq) => A.drawCamp(b, x, y, s, tq, ck), cx, gy, null, 'camp|' + ck); if (this.fxOn && Math.random() < 0.08) this.add({ kind: 'ember', x: cx + (Math.random() - 0.5) * 4, y: gy - 4, vy: -14, life: 0.9, color: Math.random() < 0.5 ? '#ff8a1a' : '#ffd04a', world: true }); }
-          if (tile.ruin) { popDraw((b, x, y) => A.drawRuin(b, x, y, s), cx, gy, null, 'ruin'); if ((t * 0.5 + seed % 11) % 3 < 0.05 && Math.random() < 0.3) this.add({ kind: 'sparkle', x: cx + (Math.random() - 0.5) * 20, y: gy - 10, vy: -8, life: 0.9, color: '#ffe680' }); }
+          if (tile.ruin) { const rk = A.ruinKind(x, y, G.isWater(tile)); popDraw((b, xx, yy) => A.drawRuin(b, xx, yy, s, rk), cx, gy, null, 'ruin|' + rk); if ((t * 0.5 + seed % 11) % 3 < 0.05 && Math.random() < 0.3) this.add({ kind: 'sparkle', x: cx + (Math.random() - 0.5) * 20, y: gy - 10, vy: -8, life: 0.9, color: '#ffe680' }); }
           if (tile.city >= 0) {
             const c = G.city(g, tile.city);
             const f = c.owner >= 0 ? SL.FACTIONS[g.players[c.owner].faction] : null;
@@ -927,8 +935,8 @@
               ctx.globalAlpha = 0.55 + 0.35 * k; ctx.lineWidth = 2; ctx.strokeStyle = c.pending.length ? '#ffe680' : '#ffffff';
               A.poly(ctx, A.diamond(cx, gy, hw - 3, hh - 1.5), null, ctx.strokeStyle); ctx.restore();
             }
-            const cityOpt = { style: f ? f.city : 'hut', level: c.level, primary: sk ? sk.primary : '#aaa', secondary: sk ? sk.secondary : '#ddd', capital: c.capital && c.owner === c.founder, walls: c.walls, legendary: sk && sk.legendary, aura: sk && sk.aura, deco: sk && sk.deco, t, ground: bl.ground };
-            popDraw((b, x, y, tq) => A.drawCity(b, x, y, s, Object.assign(cityOpt, { t: tq })), cx, gy, CITYB, 'city|' + cityOpt.style + '|' + c.level + '|' + cityOpt.primary + '|' + cityOpt.secondary + '|' + cityOpt.capital + '|' + cityOpt.walls + '|' + cityOpt.ground + '|' + (sk ? sk.name : ''));
+            const cityOpt = { style: (sk && sk.city) || (f ? f.city : 'hut'), level: c.level, primary: sk ? sk.primary : '#aaa', secondary: sk ? sk.secondary : '#ddd', capital: c.capital && c.owner === c.founder, walls: c.walls, legendary: sk && sk.legendary, aura: sk && sk.aura, deco: sk && sk.deco, t, ground: bl.ground, seed: c.id + ':' + c.name, tree: bl.tree, treeColor: bl.treeColor };
+            popDraw((b, x, y, tq) => A.drawCity(b, x, y, s, Object.assign(cityOpt, { t: tq })), cx, gy, CITYB, 'city|' + c.id + '|' + cityOpt.style + '|' + c.level + '|' + cityOpt.primary + '|' + cityOpt.secondary + '|' + cityOpt.capital + '|' + cityOpt.walls + '|' + cityOpt.ground + '|' + (sk ? sk.name : ''));
             if (sy !== 1 || sxs !== 1) ctx.restore();
             // the city's production buildings stand around its edge
             if (lod && c.owner >= 0) { const bs = this.cityProps(c); for (let q = 0; q < bs.length && q < BSPOT.length; q++) { const b = bs[q], [bx, by] = BSPOT[q]; popDraw((bb, x, y, tq) => A.drawBuilding(bb, x, y, 0.5, b.look, cityOpt.primary, cityOpt.secondary, tq, b.icon), cx + bx, gy + by, BLDB, 'bld|' + b.look + '|' + cityOpt.primary + '|' + cityOpt.secondary + '|' + (b.icon || '')); } }

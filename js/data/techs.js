@@ -13,7 +13,7 @@
   SL.TECHS = {
     // ---- Saddle ----
     riding:      { name: 'Riding', tier: 1, branch: 0, req: null, desc: 'Build Stables to train Riders there.' },
-    roads:       { name: 'Roads', tier: 2, branch: 0, req: 'riding', desc: 'Build roads: half move cost between road tiles and cities.' },
+    roads:       { name: 'Roads', tier: 2, branch: 0, req: 'riding', desc: 'Build roads inside your borders and up to 1 tile beyond them: half move cost between road tiles and cities.' },
     barter:      { name: 'Barter', tier: 2, branch: 0, req: 'riding', desc: 'Build Markets (+1 star/turn per adjacent building).' },
     chivalry:    { name: 'Chivalry', tier: 3, branch: 0, req: 'roads', desc: 'Build a Knights\' Hall to train Knights there.' },
     husbandry:   { name: 'Husbandry', tier: 3, branch: 0, req: 'roads', desc: 'Build Beast Pens to train War Beasts there: they trample their foes.' },
@@ -41,11 +41,12 @@
     masonry:     { name: 'Masonry', tier: 2, branch: 2, req: 'climbing', desc: 'Build a Guardhouse to train Defenders there. Build city Bastions.' },
     smithing:    { name: 'Smithing', tier: 3, branch: 2, req: 'mining', desc: 'Build a Forge to train Swordsmen there. Build Smelters (+2 pop per adjacent mine).' },
     bronzework:  { name: 'Bronzework', tier: 3, branch: 2, req: 'mining', desc: 'Build an Armoury to train Spearmen there: they brace against riders.' },
+    wallcraft:   { name: 'Wallcraft', tier: 3, branch: 2, req: 'masonry', desc: 'Build Walls on land along your borders, up to 1 tile outside them. Your units on a wall defend ×2; enemy units must stop when they reach one.' },
     engineering: { name: 'Engineering', tier: 3, branch: 2, req: 'masonry', desc: 'Build a Siege Workshop to train Catapults there.' },
     steelworking:{ name: 'Steelworking', tier: 4, branch: 2, req: 'smithing', desc: 'Melee land units +2 maximum health.', fx: { meleeHp: 2 } },
     siegecraft:  { name: 'Siegecraft', tier: 4, branch: 2, req: 'engineering', desc: 'Build an Engine Yard to train Ballistae there: they shoot down flyers.' },
     mechanics:   { name: 'Mechanics', tier: 5, branch: 2, req: 'steelworking', desc: 'Build an Arsenal to train Crossbowmen there. Melee land units +0.25 defence.', fx: { meleeDef: 0.25 } },
-    fortification:{ name: 'Fortification', tier: 5, branch: 2, req: 'siegecraft', desc: 'City walls are stronger (+0.5 defence bonus).', fx: { wall: 0.5 } },
+    fortification:{ name: 'Fortification', tier: 5, branch: 2, req: 'siegecraft', desc: 'City walls and border Walls are stronger (+0.5 defence bonus).', fx: { wall: 0.5 } },
 
     // ---- Hunt ----
     hunting:     { name: 'Hunting', tier: 1, branch: 3, req: null, desc: 'Hunt wild game (+1 population).' },

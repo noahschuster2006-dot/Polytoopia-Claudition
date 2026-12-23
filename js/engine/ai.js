@@ -176,12 +176,19 @@
     return best;
   }
 
+  // the measure of this player's unfulfilled champion oath (null once sworn)
+  const oathKind = (g, pid) => { const p = g.players[pid]; if (p.oath != null || !SL.oathOf) return null; const o = SL.oathIn(g, p.faction); return o ? o.kind : null; };
+  const OATH_TECH = { farms: ['farming', 6], mines: ['mining', 6], shrines: ['rites', 6], ports: ['fishing', 5], walls: ['wallcraft', 12], roads: ['roads', 5] };
   function techValue(g, pid, tech) {
     const T = SL.TECHS[tech], f = G.F(g, pid), w = g.map.w;
     let v = 0;
     const own = g.map.tiles.filter(t => G.terrOwner(g, t) === pid && t.city < 0);
     const cnt = pred => own.filter(pred).length;
     const myC = g.cities.filter(c => c.owner === pid);
+    { const ok = oathKind(g, pid), ot = ok && OATH_TECH[ok];
+      if (ot && (T.replaces || tech) === ot[0]) v += ot[1];
+      if (ok === 'walls' && (T.replaces || tech) === 'masonry') v += 4;
+      if (ok === 'techs') v += 4 / T.tier; }
     switch (T.replaces || tech) {
       case 'husbandry': case 'warcraft': case 'bronzework': case 'tracking': v += 2 + f.ai.agg * 2.5; break;
       case 'leadership': case 'conquest': v += 2 + f.ai.agg * 3; break;
@@ -193,6 +200,7 @@
       case 'theology': v += Math.min(4, cnt(t => t.imp === 'shrine')) * 2; break;
       case 'festivals': v += myC.filter(c => c.level >= 3).length * 2; break;
       case 'fortification': v += 1 + myC.filter(c => c.walls).length; break;
+      case 'wallcraft': v += 0.5 + Math.min(4, g.units.filter(o => o.owner !== pid && o.owner >= 0 && G.enemy(g, o.owner, pid) && myC.some(c => U.dist(c.x, c.y, o.x, o.y) <= 4)).length) * 1.2 + (persOf(g, pid).def > 2 ? 1.5 : 0); break;
       case 'woodcraft': v += cnt(t => t.t === 'forest') * 0.3 + 1; break;
       case 'wildlore': v += 1 + g.units.filter(u => u.owner === pid && G.stats(g, u).rng >= 2).length; break;
       case 'shipwright': case 'admiralty': case 'broadsides': v += f.ai.naval * 4; break;
@@ -242,6 +250,8 @@
     const armyTarget = (myCities.length * (1.2 + aggOf(g, pid)) + enemyNear * 1.5 + 1) * pers.army;
     const cands = [];
     // tile actions
+    const foes = G.has(g, pid, 'wallcraft') ? g.units.filter(o => o.owner !== pid && (o.owner < 0 || G.enemy(g, o.owner, pid))) : [];
+    let walls = 0; const ok = oathKind(g, pid);
     g.map.tiles.forEach((t, i) => {
       if (t.terr < 0 && t.res !== 'leviathan') return;
       const x = i % w, y = (i / w) | 0;
@@ -258,9 +268,18 @@
           else if (['mill', 'sawmill', 'forge'].includes(a.id)) { const d = SL.BUILDINGS[a.id]; v = U.neighbors(x, y, w, g.map.h).filter(([q, r]) => G.T(g, q, r).imp === d.near).length * d.per * 2.6; }
           else if (a.id === 'market' || a.id === 'customs') v = U.neighbors(x, y, w, g.map.h).filter(([q, r]) => G.T(g, q, r).imp).length * 1.8;
           else if (a.id === 'shrine') v = f.trait === 'sanctified' ? 4 : 1.2;
-          else if (a.id === 'clear') v = 0.5;
+          else if (a.id === 'clear') { if (ok === 'forests') continue; v = 0.5; }
+          else if (a.id === 'grow' && ok === 'forests') v = 3.5;
+          else if (a.id === 'wall') { // wall off the border where the enemy is pressing
+            if (walls >= 2) continue;
+            const near = foes.filter(o => U.dist(o.x, o.y, x, y) <= 3).length;
+            if (!near && ok !== 'walls') continue;
+            v = 1.6 + near * 1.4 * (pers.def > 2 ? 1.4 : 1) + (ok === 'walls' ? 3 : 0); walls++;
+          }
           else continue;
           if (c && c.pop + 1 >= G.cityNeed(g, c)) v += 1.5;
+          if (ok && ((ok === 'farms' && a.id === 'farm') || (ok === 'mines' && a.id === 'mine') || (ok === 'shrines' && a.id === 'shrine') || (ok === 'ports' && a.id === 'port'))) v = v * 1.5 + 4;
+          if ((ok === 'level' || ok === 'pop') && ['harvest', 'farm', 'mine', 'hut'].includes(a.id)) v += 1.2;
           cands.push({ kind: 'tile', x, y, id: a.id, cost: a.cost, v: v * pers.eco });
         }
       }
@@ -359,6 +378,12 @@
       if (G.T(g, u.x, u.y).ruin) { const r = G.doUnitAction(g, u, 'ruin'); yield { type: 'ruin', uid: u.id, x: u.x, y: u.y, text: r && r.reward }; continue; }
       if (G.T(g, u.x, u.y).camp && G.doUnitAction(g, u, 'raze')) { yield { type: 'raze', uid: u.id, x: u.x, y: u.y }; continue; }
       const s = G.stats(g, u);
+      { // standing on an enemy wall with nothing to strike: tear it down so the army behind can pass
+        const wt = G.T(g, u.x, u.y);
+        if (wt.wall != null && wt.wall !== pid && !u.attacked && !g.units.some(o => G.enemy(g, o.owner, pid) && U.dist(o.x, o.y, u.x, u.y) <= s.rng) && G.unitActions(g, u).some(a => a.id === 'breach' && a.ok)) {
+          const r = G.doUnitAction(g, u, 'breach'); yield { type: 'breach', uid: u.id, x: u.x, y: u.y, res: r }; continue;
+        }
+      }
       if (s.ab.has('heal') && !u.moved && !u.attacked) {
         const need = g.units.filter(o => o.owner === pid && U.dist(o.x, o.y, u.x, u.y) === 1).reduce((a, o) => a + Math.min(4, G.stats(g, o).maxHp - o.hp), 0);
         if (need >= 5) { const r = G.doUnitAction(g, u, 'heal'); yield { type: 'heal', uid: u.id, x: u.x, y: u.y, res: r }; continue; }
@@ -420,6 +445,11 @@
       if (g.players[pid].persona === 'rusher' && rt > 1.1 && near) return false;
       return want > 0.2;
     }
+    if (o.kind === 'demand') { // pay off a stronger neighbour, or call the bluff
+      const theirs = 1 / rt;
+      if (g.players[pid].stars < o.ask) return false;
+      return theirs > 1.35 && pers.war < 0.4 && G.rand(g) < 0.35 + (theirs - 1.35) * 0.6 + pers.peace * 0.3;
+    }
     if (o.kind === 'ally') {
       if (G.wouldEndGame(g, pid, o.from)) return false;
       want += (sharedEnemy(g, pid, o.from) ? 0.5 : 0) + (rt < 1 ? 0.15 : 0) + (att >= 3 ? 0.2 : -0.3);
@@ -445,10 +475,27 @@
           if (r) yield { type: 'diplo', kind: 'peace', from: pid, to: q.id, ok: r.accepted };
         }
       } else if (st === 'peace') {
-        // betrayal: strong, aggressive neighbours may tear up a treaty
-        const age = g.turn - G.rel(g, pid, q.id).t;
-        if (age > 6 && near <= 5 && rt > 1.4 && G.rand(g) < 0.04 + Math.max(0, pers.war) * 0.12) {
+        const rel = G.rel(g, pid, q.id), age = g.turn - rel.t;
+        // fighting someone dangerous already? then keep the other borders quiet
+        const busy = g.players.some(o => o.alive && o.id !== pid && o.id !== q.id && G.relState(g, pid, o.id) === 'war' && G.met(g, pid, o.id) && ratio(g, pid, o.id) < 1.4 && nearest(g, pid, o.id) <= 6);
+        const spurned = asked.spurned && asked.spurned[q.id] != null && g.turn - asked.spurned[q.id] <= 6;
+        let pw;
+        if (rel.auto) { // an unsigned peace: land-hungry, stronger neighbours pick a fight
+          pw = (near <= 6 ? 0.05 : 0) + Math.max(0, pers.war) * 0.15 + Math.max(0, aggOf(g, pid) - 0.45) * 0.35 + (rt > 1.25 ? 0.08 : 0) + (rt > 1.7 ? 0.1 : 0) + (spurned ? 0.25 : 0) - (G.attitude(g, pid, q.id) >= 6 ? 0.15 : 0);
+          if (age < 2 || near > 7 || rt < 1.05 || busy) pw = 0;
+        } else { // betrayal: strong, aggressive neighbours may tear up a signed treaty
+          pw = age > 6 && near <= 5 && rt > 1.4 && !busy ? 0.04 + Math.max(0, pers.war) * 0.12 + (spurned ? 0.15 : 0) : 0;
+        }
+        if (pw > 0 && G.rand(g) < pw) {
           if (G.declareWar(g, pid, q.id)) { yield { type: 'diplo', kind: 'war', from: pid, to: q.id }; continue; }
+        }
+        // a stronger neighbour first leans on the weaker for tribute
+        if (since >= 5 && rel.auto && rt > 1.3 && near <= 6 && pers.peace < 0.3 && !busy && G.rand(g) < 0.12 + Math.max(0, pers.war) * 0.15 && G.canPropose(g, pid, q.id, 'demand').ok) {
+          asked[q.id] = g.turn;
+          const amt = rt > 1.8 ? SL.DIPLO.TRIBUTE[1] : SL.DIPLO.TRIBUTE[0];
+          const r = G.demand(g, pid, q.id, amt);
+          if (r) yield { type: 'diplo', kind: 'demand', from: pid, to: q.id, ok: r.accepted, amt };
+          continue;
         }
         if (since >= 4 && G.canPropose(g, pid, q.id, 'ally').ok && !G.wouldEndGame(g, pid, q.id) && (sharedEnemy(g, pid, q.id) || pers.peace > 0.3) && G.attitude(g, pid, q.id) >= 2 && G.rand(g) < 0.35) {
           asked[q.id] = g.turn;

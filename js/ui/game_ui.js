@@ -12,6 +12,7 @@
   const sleep = ms => new Promise(r => setTimeout(r, ms / (SL.settings.animSpeed || 1)));
 
   GUI.start = function (game, opts) {
+    talkQ = [];
     for (const k in shown) delete shown[k];
     g = G.migrate(game); lastOpts = opts || null;
     SL.main.setMode('game');
@@ -279,12 +280,12 @@
     const p = g.players[c.owner], train = h('div', { class: 'train' });
     const opts = G.trainOptions(g, c).sort((a, b) => (b.champion ? 1 : 0) - (a.champion ? 1 : 0) || (b.ok - a.ok));
     for (const o of opts) {
-      const d = SL.UNITS[o.type], b = o.home ? W.bDef(o.home) : null;
-      const why = o.champion ? o.why : !o.ok ? 'Build ' + (/^[AEIOU]/.test(b.name) ? 'an ' : 'a ') + b.name + ' in this city to train ' + d.name + 's here.' : '';
-      const tip = d.name + (o.champion ? ' (champion)' : '') + ' — HP ' + d.hp + ' ATK ' + d.atk + ' DEF ' + d.def + ' MOVE ' + d.mv + ' RANGE ' + d.rng + '\n' + d.ab.map(a => SL.ABILITIES[a].name).join(', ') + (d.blurb ? '\n' + d.blurb : d.role ? '\n' + d.role : '') + (why ? '\n🔒 ' + why : '');
+      const d = SL.UNITS[o.type], b = o.home ? W.bDef(o.home) : null, dn = G.uName(g, o.type, c.owner);
+      const why = o.champion ? o.why : !o.ok ? 'Build ' + (/^[AEIOU]/.test(b.name) ? 'an ' : 'a ') + b.name + ' in this city to train ' + dn + 's here.' : '';
+      const tip = dn + (dn !== d.name ? ' (' + d.name + ')' : '') + (o.champion ? ' (champion)' : '') + ' — HP ' + d.hp + ' ATK ' + d.atk + ' DEF ' + d.def + ' MOVE ' + d.mv + ' RANGE ' + d.rng + '\n' + d.ab.map(a => SL.ABILITIES[a].name).join(', ') + (d.blurb ? '\n' + d.blurb : d.role ? '\n' + d.role : '') + (why ? '\n🔒 ' + why : '');
       const canChamp = o.champion && o.ok;
       train.append(h('button', { class: 'act' + (o.champion ? ' champ' : '') + (o.ok ? '' : ' locked'), disabled: !o.ok || !(canT || canChamp && !G.unitAt(g, c.x, c.y)) || cur().stars < o.cost, title: tip, onclick: () => doTrain(c, o.type) },
-        W.unitPreview(o.type, p.faction, p.skin, 54, 50, { bg: false }), h('span', { class: 'nm' }, (o.champion ? '★ ' : '') + d.name), o.ok ? h('span', { class: 'c' }, '★' + o.cost) : h('span', { class: 'lockc' }, '🔒 ' + (o.champion ? 'Champion' : b.name))));
+        W.unitPreview(o.type, p.faction, p.skin, 54, 50, { bg: false }), h('span', { class: 'nm' }, (o.champion ? '★ ' : '') + dn), o.ok ? h('span', { class: 'c' }, '★' + o.cost) : h('span', { class: 'lockc' }, '🔒 ' + (o.champion ? (G.oathDone && !G.oathDone(g, c.owner) ? (() => { const ot = SL.oathIn(g, p.faction); return ot.icon + ' ' + Math.min(ot.goal, G.oathValue(g, c.owner, ot.kind)) + '/' + ot.goal; })() : 'Champion') : b.name))));
     }
     return train;
   }
@@ -311,7 +312,7 @@
       const back = ordered.filter(o => o[1][1] < 0), front = ordered.filter(o => o[1][1] >= 0);
       const bld = ([b, [bx, by]]) => A.drawBuilding(ctx, cx + bx, cy + by, 2.3, b.look, skin.primary, skin.secondary, t, b.icon);
       back.forEach(bld);
-      A.drawCity(ctx, cx, cy, 2.1, { style: f.city, level: c.level, primary: skin.primary, secondary: skin.secondary, capital: c.capital && c.owner === c.founder, walls: c.walls, legendary: skin.legendary, aura: skin.aura, deco: skin.deco, t, ground: bl.ground });
+      A.drawCity(ctx, cx, cy, 2.1, { style: skin.city || f.city, seed: c.id + ':' + c.name, tree: bl.tree, treeColor: bl.treeColor, level: c.level, primary: skin.primary, secondary: skin.secondary, capital: c.capital && c.owner === c.founder, walls: c.walls, legendary: skin.legendary, aura: skin.aura, deco: skin.deco, t, ground: bl.ground });
       if (c.wonder) { const wd = SL.WONDERS[c.wonder], wsk = SL.getSkin(c.wonder, 0); A.drawWonder(ctx, cx + 40, cy - 6, 2.6, wd.shape, wsk.primary, wsk.secondary, t); }
       front.forEach(bld);
       ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,20,30,0.75)'; ctx.fillStyle = '#fff';
@@ -337,7 +338,7 @@
     const here = g.units.filter(u => U.dist(u.x, u.y, c.x, c.y) <= 1 && !G.hidden(g, humanView, u));
     const homed = p ? g.units.filter(u => u.home === c.id && u.owner === c.owner) : [];
     if (known && here.length) left.append(h('div', null, h('b', null, 'Around the city'), h('div', { class: 'hubunits' }, here.map(u => { const d = SL.UNITS[u.type], q = u.owner >= 0 ? g.players[u.owner] : null; return h('span', { class: 'chip', title: d.name + ' ' + u.hp + '/' + G.stats(g, u).maxHp + ' HP' }, (u.owner === c.owner ? '' : '⚠ ') + d.name + ' · ' + u.hp + '♥'); }))));
-    if (own && homed.length) left.append(h('div', { class: 'dim', style: 'font-size:12px' }, 'Supports: ' + homed.map(u => SL.UNITS[u.type].name).join(', ')));
+    if (own && homed.length) left.append(h('div', { class: 'dim', style: 'font-size:12px' }, 'Supports: ' + homed.map(u => G.uName(g, u.type, u.owner)).join(', ')));
     const right = h('div', { class: 'hubright' });
     // buildings: what stands, and (for your own city) what can be built
     const built = G.cityBuildings(c);
@@ -373,20 +374,22 @@
     G.checkGameOver(g);
     refresh();
     if (g.over) return gameOver();
+    if (talkQ.length) setTimeout(flushTalk, 500);
   }
   function drainEvents(human) {
     const evs = g.events; g.events = [];
     for (const e of evs) {
       if (e.type === 'levelup' && e.owner === g.current && cur().human) { const c = G.city(g, e.city); W.toast('🎉 ' + c.name + ' reached level ' + c.level + '!'); setTimeout(() => { if (!document.querySelector('#modal:not(.hidden)')) rewardModal(c); }, 250); }
+      else if (e.type === 'oath' && e.owner === humanView) { const ch = SL.FACTIONS[g.players[humanView].faction].champion; SL.sfx('unlock'); banner('★ Oath fulfilled!', '#ffe04a'); W.toast('★ Your leader\'s oath is fulfilled: ' + (ch ? G.uName(g, ch.id, humanView) + ' can now be called from a level ' + SL.CHAMP_LEVEL + '+ city.' : '')); }
       else if (e.type === 'champion' && view.canSee(e.x, e.y)) { SL.sfx('unlock'); view.ring(e.x, e.y, '#ffe04a', 4, true); view.sparkles(e.x, e.y, '#ffe680', 22); view.confetti(e.x, e.y); if (e.owner === humanView) banner('♛ ' + SL.UNITS[e.utype].name, '#ffe04a'); else W.toast('♛ ' + g.players[e.owner].name + ' called their champion, ' + SL.UNITS[e.utype].name + '!'); }
       else if (e.type === 'rebirth') { if (view.canSee(e.x, e.y)) { SL.sfx('grow'); view.ring(e.x, e.y, '#bff0ff', 4, true); view.sparkles(e.x, e.y, '#e0f8ff', 20); view.burst(e.x, e.y, '#bff0ff', 'Reborn!'); } }
       else if (e.type === 'terraform' && e.owner === humanView && e.tiles.length >= 3) W.toast('🌿 The land around ' + G.city(g, e.city).name + ' takes on your homeland\'s look.');
       else if (e.type === 'eliminated') { W.toast('☠ ' + g.players[e.pid].name + ' has been destroyed!'); }
       else if (e.type === 'capture' && e.prev === humanView && !human) { W.toast('⚠ ' + G.city(g, e.city).name + ' was captured by ' + g.players[e.owner].name + '!'); }
-      else if (e.type === 'contact' && (e.a === humanView || e.b === humanView)) { const o = g.players[e.a === humanView ? e.b : e.a]; SL.sfx('diplo'); W.toast('🕊 You met ' + o.name + ' — a ' + SL.DIPLO.CEASE + '-turn truce begins. Open 🤝 to negotiate.'); }
-      else if (e.type === 'war' && e.b === humanView) { SL.sfx('war'); W.toast('⚔ ' + g.players[e.a].name + ' declared war on you' + (e.was === 'peace' || e.was === 'ally' ? ', breaking your treaty!' : '!')); }
+      else if (e.type === 'contact' && (e.a === humanView || e.b === humanView)) { const o = g.players[e.a === humanView ? e.b : e.a]; SL.sfx('diplo'); W.toast('🕊 You met ' + o.name + ': a ' + SL.DIPLO.CEASE + '-turn truce begins, then peace unless someone breaks it.'); if (g.flags.diplomacy && !o.human) queueTalk({ pid: o.id, mode: 'meet' }); }
+      else if (e.type === 'war' && e.b === humanView) { SL.sfx('war'); W.toast('⚔ ' + g.players[e.a].name + ' declared war on you' + (e.was === 'peace' || e.was === 'ally' ? ', breaking your treaty!' : '!')); if (!g.players[e.a].human) queueTalk({ pid: e.a, mode: 'war', was: e.was }); }
       else if (e.type === 'war' && e.a !== humanView && G.relState(g, humanView, e.b) === 'ally') W.toast('⚔ ' + g.players[e.a].name + ' attacked your ally ' + g.players[e.b].name + '.');
-      else if (e.type === 'truceEnd' && (e.a === humanView || e.b === humanView)) W.toast('⏳ Your truce with ' + g.players[e.a === humanView ? e.b : e.a].name + ' has ended.');
+      else if (e.type === 'truceEnd' && (e.a === humanView || e.b === humanView)) W.toast('☮ Your truce with ' + g.players[e.a === humanView ? e.b : e.a].name + ' has settled into peace.');
       else if (e.type === 'diplo' && (e.s === 'peace' || e.s === 'ally') && (e.a === humanView || e.b === humanView) && !human) W.toast((e.s === 'ally' ? '🤝 Alliance with ' : '☮ Peace with ') + g.players[e.a === humanView ? e.b : e.a].name + '!');
       else if (e.type === 'tribute' && e.to === humanView) { SL.sfx('coin'); W.toast('💰 ' + g.players[e.from].name + ' sent you ' + e.amt + ' stars.'); }
       else if (e.type === 'offer' && e.offer.to === humanView && cur().human && g.current === humanView) setTimeout(showOffers, 300);
@@ -617,6 +620,7 @@
     const pend = g.cities.find(c => c.owner === p.id && c.pending.length);
     if (pend) setTimeout(() => rewardModal(pend), 400);
     else if ((g.offers || []).some(o => o.to === p.id)) setTimeout(showOffers, 500);
+    else setTimeout(flushTalk, 600);
     if (GUI.onHumanTurn) GUI.onHumanTurn(g, p);
     if (g.turnLimit && g.turn === g.turnLimit) setTimeout(() => W.toast('⏳ Final turn!'), 900);
   }
@@ -639,18 +643,8 @@
       const att = G.attitude(g, q.id, humanView), mood = att >= 6 ? '😊 Friendly' : att <= -6 ? '😠 Hostile' : '😐 Wary';
       const strength = rt > 1.5 ? 'Much stronger' : rt > 1.15 ? 'Stronger' : rt < 0.67 ? 'Much weaker' : rt < 0.87 ? 'Weaker' : 'Evenly matched';
       const persona = q.persona ? SL.PERSONAS[q.persona] : null;
-      const acts = h('div', { class: 'actions' });
-      const can = k => G.canPropose(g, humanView, q.id, k);
-      let give = 0;
-      const giveSel = h('span', { class: 'row', style: 'gap:4px' }, h('span', { class: 'dim', style: 'font-size:12px' }, 'sweeten with'), W.seg([[0, 'nothing'], [5, '★5'], [10, '★10']], 0, v => give = v));
-      const after = res => { refresh(); if (!res) return W.toast('Not possible right now'); if (res.pending) W.toast('Offer sent — ' + q.name + ' will answer on their turn.'); else if (res.accepted) { SL.sfx('diplo'); W.toast('✅ ' + q.name + ' accepted!'); } else { SL.sfx('click'); W.toast('❌ ' + q.name + ' refused.'); } openDiplomacy(); };
-      if (q.alive && mine) {
-        if (st === 'war' || st === 'cease') { const c = can('peace'); acts.append(h('button', { class: 'act', disabled: !c.ok || me.stars < give, title: c.why || '', onclick: () => after(G.propose(g, humanView, q.id, 'peace', give, 0)) }, '☮ Propose peace'), giveSel); }
-        if (st === 'peace') { const c = can('ally'); acts.append(h('button', { class: 'act', disabled: !c.ok, title: c.why || '', onclick: () => after(G.propose(g, humanView, q.id, 'ally', 0, 0)) }, '🤝 Propose alliance', c.ok ? null : h('span', { class: 'dim', style: 'font-size:11px' }, ' ' + c.why))); }
-        for (const amt of SL.DIPLO.TRIBUTE) acts.append(h('button', { class: 'act', disabled: me.stars < amt, onclick: () => { if (G.tribute(g, humanView, q.id, amt)) { SL.sfx('coin'); W.toast('Sent ★' + amt + ' to ' + q.name); refresh(); openDiplomacy(); } } }, '💰 Gift ★' + amt));
-        if (st !== 'war') acts.append(h('button', { class: 'act danger', onclick: () => W.confirm((st === 'peace' || st === 'ally' ? 'Break your treaty and declare war on ' : 'End the truce and declare war on ') + q.name + '? Other factions will distrust you for a while.', () => { G.declareWar(g, humanView, q.id); SL.sfx('war'); afterAction(); openDiplomacy(); }) }, '⚔ Declare war'));
-      }
-      list.append(h('div', { class: 'diprow' + (q.alive ? '' : ' dim') }, W.unitPreview(SL.FACTIONS[q.faction].uniqueA.id, q.faction, q.skin, 56, 56, { bg: false }),
+      const acts = h('div', { class: 'actions' }, q.alive ? h('button', { class: 'act gold', onclick: () => talkTo(q.id, 'talk') }, '🗣 Meet ' + SL.Leader.leaderName(q.faction)) : null);
+      list.append(h('div', { class: 'diprow' + (q.alive ? ' clickable' : ' dim'), onclick: e => { if (q.alive && e.target.tagName !== 'BUTTON') talkTo(q.id, 'talk'); } }, W.unitPreview((SL.FACTIONS[q.faction].champion || SL.FACTIONS[q.faction].uniqueA).id, q.faction, q.skin, 56, 56, { bg: false }),
         h('div', { class: 'col grow', style: 'gap:3px' },
           h('div', { class: 'row', style: 'gap:6px' }, h('b', null, q.name), q.alive ? relChip(st, q.id) : h('span', { class: 'chip' }, '☠ Destroyed'), persona ? h('span', { class: 'chip', title: persona.desc }, persona.icon + ' ' + persona.name) : null, G.treacherous(g, q.id) ? h('span', { class: 'chip bad' }, 'Treacherous') : null),
           q.alive ? h('div', { class: 'dim', style: 'font-size:12px' }, mood, ' · ', strength, ' · score ', G.score(g, q.id).toLocaleString()) : null,
@@ -658,23 +652,37 @@
     }
     const offers = (g.offers || []).filter(o => o.to === humanView);
     W.modal(h('div', { class: 'mbox panel wide' }, h('h2', null, '🤝 Diplomacy'),
-      h('div', { class: 'dim', style: 'text-align:center;font-size:12px' }, 'First contact brings a ' + SL.DIPLO.CEASE + '-turn truce. Peace stops all fighting; after ' + SL.DIPLO.ALLY_AFTER + ' turns of peace you may ally, sharing vision and winning together. Breaking a treaty makes you treacherous for ' + SL.DIPLO.TREACHERY + ' turns.'),
+      h('div', { class: 'dim', style: 'text-align:center;font-size:12px' }, 'Pick a faction to meet its leader. First contact brings a ' + SL.DIPLO.CEASE + '-turn truce that settles into peace unless someone breaks it. Peace stops all fighting; after ' + SL.DIPLO.ALLY_AFTER + ' turns of peace you may ally, sharing vision and winning together. Breaking a treaty makes you treacherous for ' + SL.DIPLO.TREACHERY + ' turns.'),
       G.treacherous(g, humanView) ? h('div', { class: 'bad', style: 'text-align:center' }, 'You are treacherous: nobody will sign with you until turn ' + me.treachery + '.') : null,
       offers.length ? h('button', { class: 'btn gold', onclick: showOffers }, '📜 ' + offers.length + ' offer(s) waiting') : null,
       list, h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn', onclick: W.closeModal }, 'Close'))));
   }
   GUI.openDiplomacy = openDiplomacy;
+  // ---- talking to leaders ----
+  let talkQ = [];
+  const modalOpen = () => !!document.querySelector('#modal:not(.hidden)');
+  function leaderApi(next) {
+    return { mine: () => isMyTurn() && g.current === humanView, after: () => { afterAction(); }, relChip, onClose: () => { refresh(); if (next) setTimeout(next, 200); } };
+  }
+  function talkTo(pid, mode, extra) {
+    if (!g || g.over) return;
+    SL.Leader.open(Object.assign({ g, me: humanView, pid, mode, api: leaderApi(mode === 'talk' ? null : flushTalk) }, extra || {}));
+  }
+  function queueTalk(t) { if (!talkQ.some(x => x.pid === t.pid && x.mode === t.mode)) talkQ.push(t); if (isMyTurn() && g.current === humanView) setTimeout(flushTalk, 450); }
+  function flushTalk() {
+    if (!g || g.over || !isMyTurn() || g.current !== humanView || modalOpen()) return;
+    if ((g.offers || []).some(o => o.to === humanView)) return showOffers();
+    const t = talkQ.shift(); if (!t) return;
+    if (!g.players[t.pid].alive) return flushTalk();
+    talkTo(t.pid, t.mode, { was: t.was });
+  }
+  GUI.talkTo = talkTo;
   function showOffers() {
     if (!g) return;
     const offers = (g.offers || []).filter(o => o.to === humanView);
-    if (!offers.length || !isMyTurn()) return;
-    const o = offers[0], from = g.players[o.from];
-    const what = o.kind === 'ally' ? 'an alliance' : 'peace';
-    const terms = [o.give ? 'They add ★' + o.give + '.' : null, o.ask ? 'They ask for ★' + o.ask + '.' : null].filter(Boolean).join(' ');
-    const answer = yes => { const r = G.respond(g, o.id, yes); W.closeModal(); if (yes && r && r.accepted) { SL.sfx('diplo'); W.toast(o.kind === 'ally' ? '🤝 Allied with ' + from.name : '☮ Peace with ' + from.name); } else if (yes) W.toast('The offer fell through: its terms can no longer be met.'); afterAction(); if ((g.offers || []).some(x => x.to === humanView)) setTimeout(showOffers, 250); };
-    W.modal(h('div', { class: 'mbox panel', style: 'text-align:center' }, h('div', { style: 'display:flex;justify-content:center' }, W.unitPreview(SL.FACTIONS[from.faction].uniqueA.id, from.faction, from.skin, 140, 110, { live: true })),
-      h('h2', null, from.name + ' proposes ' + what), h('div', { class: 'dim' }, terms || 'No conditions.', o.ask && g.players[humanView].stars < o.ask ? ' (You cannot afford it.)' : ''),
-      h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn danger', onclick: () => answer(false) }, 'Refuse'), h('button', { class: 'btn primary', disabled: o.ask > g.players[humanView].stars, onclick: () => answer(true) }, 'Accept'))), false);
+    if (!offers.length || !isMyTurn() || modalOpen()) return;
+    const o = offers[0];
+    SL.Leader.open({ g, me: humanView, pid: o.from, mode: 'offer', offer: o, api: leaderApi(() => { if ((g.offers || []).some(x => x.to === humanView)) showOffers(); else flushTalk(); }) });
   }
 
   // ---------------- game over ----------------

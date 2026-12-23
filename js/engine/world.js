@@ -224,6 +224,7 @@
     if (!r.met) return { ok: false, why: 'Not met yet' };
     if ((g.offers || []).some(o => o.from === from && o.to === to)) return { ok: false, why: 'Offer pending' };
     if (kind === 'peace') return (r.s === 'war' || r.s === 'cease') ? { ok: true } : { ok: false, why: 'Already at peace' };
+    if (kind === 'demand') return (r.s === 'peace' || r.s === 'cease') ? (g.players[to].stars > 0 ? { ok: true } : { ok: false, why: 'They have no stars' }) : { ok: false, why: 'Only while not at war' };
     if (kind === 'ally') {
       if (r.s === 'ally') return { ok: false, why: 'Already allied' };
       if (r.s !== 'peace') return { ok: false, why: 'Make peace first' };
@@ -254,11 +255,39 @@
     G.event(g, { type: 'offer', offer });
     return { pending: true, offer };
   };
+  // a demand for tribute: pay up, or the demander remembers the insult
+  G.demand = function (g, from, to, amt) {
+    amt = Math.max(1, amt | 0);
+    if (!G.canPropose(g, from, to, 'demand').ok) return null;
+    const offer = { id: g.nextId++, from, to, kind: 'demand', give: 0, ask: amt, turn: g.turn };
+    if (!g.players[to].human) {
+      const yes = SL.AI && SL.AI.judgeOffer ? SL.AI.judgeOffer(g, to, offer) : false;
+      if (yes) applyOffer(g, offer); else spurn(g, offer);
+      return { accepted: !!yes, offer };
+    }
+    g.offers.push(offer);
+    G.event(g, { type: 'offer', offer });
+    return { pending: true, offer };
+  };
+  function spurn(g, o) {
+    const pf = g.players[o.from];
+    bump(g, o.from, o.to, -4);
+    pf.aimem = pf.aimem || {}; (pf.aimem.spurned = pf.aimem.spurned || {})[o.to] = g.turn;
+    G.msg(g, `${g.players[o.to].name} refused ${pf.name}'s demand for tribute.`, o.from);
+  }
   function applyOffer(g, o) {
     const pf = g.players[o.from], pt = g.players[o.to];
+    if (o.kind === 'demand') {
+      const amt = Math.min(o.ask, pt.stars);
+      pt.stars -= amt; pf.stars += amt;
+      bump(g, o.from, o.to, 3); bump(g, o.to, o.from, -3);
+      G.msg(g, `${pt.name} paid ${pf.name} ${amt} stars in tribute.`, o.from);
+      G.event(g, { type: 'tribute', from: o.to, to: o.from, amt });
+      return;
+    }
     const give = Math.min(o.give, pf.stars), ask = Math.min(o.ask, pt.stars);
     pf.stars -= give; pt.stars += give; pt.stars -= ask; pf.stars += ask;
-    setState(g, o.from, o.to, o.kind === 'ally' ? 'ally' : 'peace');
+    setState(g, o.from, o.to, o.kind === 'ally' ? 'ally' : 'peace', { auto: false });
     bump(g, o.to, o.from, 3 + give); bump(g, o.from, o.to, 3);
     if (o.kind === 'ally') shareAllyMaps(g, o.from), shareAllyMaps(g, o.to);
     G.msg(g, o.kind === 'ally' ? `${pf.name} and ${pt.name} formed an alliance.` : `${pf.name} and ${pt.name} made peace.`, o.from);
@@ -267,6 +296,10 @@
     const o = (g.offers || []).find(x => x.id === offerId);
     if (!o) return null;
     g.offers = g.offers.filter(x => x !== o);
+    if (o.kind === 'demand') {
+      if (accept && g.players[o.to].stars >= o.ask) { applyOffer(g, o); return { accepted: true, offer: o }; }
+      spurn(g, o); return { accepted: false, offer: o };
+    }
     if (accept && G.canPropose(g, o.from, o.to, o.kind).ok && g.players[o.from].stars >= o.give) { applyOffer(g, o); return { accepted: true, offer: o }; }
     if (!accept) bump(g, o.from, o.to, -2);
     return { accepted: false, offer: o };
@@ -275,11 +308,12 @@
     if (!g.flags || g.flags.diplomacy === false || a === b || g.players[a].team === g.players[b].team) return false;
     const r = G.rel(g, a, b), was = r.s;
     if (was === 'war') return false;
-    setState(g, a, b, 'war');
+    const informal = was === 'peace' && r.auto; // a peace nobody signed is easier (but not free) to break
+    setState(g, a, b, 'war', { auto: false });
     // breaking a truce or treaty marks you as treacherous: nobody will sign with you for a while
-    const brk = was === 'cease' ? 5 : SL.DIPLO.TREACHERY;
+    const brk = was === 'cease' ? 5 : informal ? 3 : SL.DIPLO.TREACHERY;
     g.players[a].treachery = Math.max(g.players[a].treachery || 0, g.turn + brk);
-    for (const q of g.players) if (q.alive && q.id !== a) bump(g, q.id, a, q.id === b ? -20 : -6);
+    for (const q of g.players) if (q.alive && q.id !== a) bump(g, q.id, a, q.id === b ? (informal ? -12 : -20) : (informal ? -2 : -6));
     // allies honour their pact
     for (const q of g.players) {
       if (!q.alive || q.id === a || q.id === b || q.team === g.players[a].team) continue;
@@ -344,13 +378,31 @@
     }
     // a few sea serpents patrol the deep
     const oceans = g.map.tiles.map((t, i) => t.t === 'ocean' ? i : -1).filter(i => i >= 0 && far(i % w, (i / w) | 0, 4));
-    const nSea = Math.min(3, Math.floor(oceans.length / 70));
+    const nSea = Math.min(4, Math.floor(oceans.length / 55));
     for (let k = 0; k < nSea; k++) {
       const i = oceans[(G.rand(g) * oceans.length) | 0];
       if (G.unitAt(g, i % w, (i / w) | 0)) continue;
-      const u = G.spawn(g, 'serpent', -1, i % w, (i / w) | 0, null); u.lair = i;
+      const u = G.spawn(g, G.pickSeaMonster(g), -1, i % w, (i / w) | 0, null); u.lair = i; u.leash = 4;
     }
   };
+  G.pickSeaMonster = function (g) {
+    const pool = SL.SEA_MONSTERS.filter(m => g.turn >= m[2]), tot = pool.reduce((a, m) => a + m[1], 0);
+    let r = G.rand(g) * tot; for (const m of pool) { r -= m[1]; if (r <= 0) return m[0]; } return pool[0][0];
+  };
+  // now and then something new rises from the deep, far from any city
+  function seaRise(g) {
+    const w = g.map.w, sea = g.units.filter(u => u.owner < 0 && SL.UNITS[u.type].sea).length;
+    const oceans = g.map.tiles.map((t, i) => t.t === 'ocean' ? i : -1).filter(i => i >= 0);
+    const cap = Math.min(5, Math.floor(oceans.length / 50));
+    if (sea >= cap || !oceans.length) return null;
+    for (let k = 0; k < 12; k++) {
+      const i = oceans[(G.rand(g) * oceans.length) | 0], x = i % w, y = (i / w) | 0;
+      if (G.unitAt(g, x, y) || g.cities.some(c => U.dist(c.x, c.y, x, y) <= 3) || g.units.some(u => u.owner >= 0 && U.dist(u.x, u.y, x, y) <= 2)) continue;
+      const u = G.spawn(g, G.pickSeaMonster(g), -1, x, y, null); u.lair = i; u.leash = 4;
+      return u;
+    }
+    return null;
+  }
   // which camp type fits a tile: cold, hot, dead, wet, coastal, mountain-side or forest land
   G.pickCamp = function (g, x, y) {
     const t = G.T(g, x, y), cl = SL.climateOf(t.biome), f = SL.FACTIONS[t.biome];
@@ -388,11 +440,18 @@
         // later arrivals are favoured once they unlock
         let type = pool[0][0];
         for (let k = pool.length - 1; k >= 0; k--) if (k === 0 || G.rand(g) < 0.35) { type = pool[k][0]; break; }
-        REC.mute++; const nu = G.spawn(g, type, -1, pos[0], pos[1], null); REC.mute--;
+        let at = pos;
+        if (SL.UNITS[type].water) { // sea raiders rise from water next to the camp, or a land raider comes instead
+          at = null;
+          for (const [a, b] of U.neighbors(x, y, w, g.map.h)) { const tt = G.T(g, a, b); if (tt && G.isWater(tt) && !G.unitAt(g, a, b)) { at = [a, b]; break; } }
+          if (!at) { type = pool[0][0]; at = pos; if (SL.UNITS[type].water) continue; }
+        }
+        REC.mute++; const nu = G.spawn(g, type, -1, at[0], at[1], null); REC.mute--;
         nu.lair = i; nu.raider = true;
-        yield { type: 'spawn', uid: nu.id, x: pos[0], y: pos[1] };
+        yield { type: 'spawn', uid: nu.id, x: at[0], y: at[1] };
       }
     }
+    if (g.turn > 4 && g.turn % 5 === 0 && !g.tameWilds) { G.REC.mute++; const nu = seaRise(g); G.REC.mute--; if (nu) yield { type: 'spawn', uid: nu.id, x: nu.x, y: nu.y }; }
     const list = g.units.filter(u => u.owner < 0).map(u => u.id);
     for (const id of list) {
       const u = G.unit(g, id);
@@ -461,10 +520,11 @@
     if (g.dip) for (const k in g.dip) {
       const r = g.dip[k];
       if (r.s === 'cease' && g.turn >= r.until) {
+        // an unbroken truce settles into peace: someone has to choose war
         const [a, b] = k.split(',').map(Number);
-        setState(g, a, b, 'war');
-        G.msg(g, `The truce between ${g.players[a].name} and ${g.players[b].name} has ended.`, a);
-        G.event(g, { type: 'truceEnd', a, b });
+        setState(g, a, b, 'peace', { auto: true });
+        G.msg(g, `The truce between ${g.players[a].name} and ${g.players[b].name} has settled into peace.`, a);
+        G.event(g, { type: 'truceEnd', a, b, s: 'peace' });
       }
     }
     weatherRound(g);

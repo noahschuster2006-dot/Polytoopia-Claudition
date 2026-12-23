@@ -84,7 +84,7 @@
     const draw = (ctx, cw, ch, t) => {
       const s = ch / 50;
       SL.Art.drawLandBlock(ctx, cw / 2, ch * 0.6, s, skin.ground, 3);
-      SL.Art.drawCity(ctx, cw / 2, ch * 0.6, s, { style: f.city, level: level || 3, primary: skin.primary, secondary: skin.secondary, capital: true, walls: (level || 3) >= 4, legendary: skin.legendary, aura: skin.aura, deco: skin.deco, t, ground: skin.ground });
+      SL.Art.drawCity(ctx, cw / 2, ch * 0.6, s, { style: skin.city || f.city, seed: fid + skinIdx, tree: skin.tree, treeColor: skin.treeColor, level: level || 3, primary: skin.primary, secondary: skin.secondary, capital: true, walls: (level || 3) >= 4, legendary: skin.legendary, aura: skin.aura, deco: skin.deco, t, ground: skin.ground });
     };
     return skin.legendary ? W.liveCanvas(w, h2, draw) : W.canvas(w, h2, (c, a, b) => draw(c, a, b, 0));
   };
@@ -97,7 +97,7 @@
       ctx.fillStyle = bg; ctx.fillRect(0, 0, cw, ch);
       SL.Art.drawLandBlock(ctx, cw * 0.5, ch * 0.62, s * 1.2, skin.ground, 1);
       SL.Art.drawTree(ctx, cw * 0.14, ch * 0.62, s * 0.9, skin.tree, skin.treeColor);
-      SL.Art.drawCity(ctx, cw * 0.62, ch * 0.6, s, { style: f.city, level: 3, primary: skin.primary, secondary: skin.secondary, capital: true, legendary: skin.legendary, aura: skin.aura, deco: skin.deco, t, ground: skin.ground });
+      SL.Art.drawCity(ctx, cw * 0.62, ch * 0.6, s, { style: skin.city || f.city, seed: fid + ':' + idx, tree: skin.tree, treeColor: skin.treeColor, level: 4, primary: skin.primary, secondary: skin.secondary, capital: true, legendary: skin.legendary, aura: skin.aura, deco: skin.deco, t, ground: skin.ground });
       SL.Art.unitLoop(ctx, cw * 0.33, ch * 0.86, s * 1.25, { type: f.uniqueA.id, faction: fid, skin }, t, { period: A_BREATH(), frames: 12, dpr: window.devicePixelRatio || 1 });
       if (skin.legendary && skin.fx) {
         if (Math.random() < 0.25) parts.push(SL.Art.fxSpawn(skin.fx, cw * 0.45, ch * 0.75, s, skin.aura));

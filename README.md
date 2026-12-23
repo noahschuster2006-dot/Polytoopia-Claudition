@@ -31,7 +31,7 @@ The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`: unzip it and doub
   - Units earn XP and choose from 6 promotions.
   - Unique units are priced automatically from their stats and abilities.
   - **Faction units**: every faction researches its own technology, builds its own hall, and trains a unit there with its own weapon, role and playstyle (a lasso rider that drags enemies, a mirror-bearer that blinds, a boarding marine, a dog sled, a flame trooper...).
-  - **Champions**: one named hero per faction (12★, from a level 3+ city, one at a time, 5 turns of mourning if it falls), each with its own weapon and way to fight.
+  - **Champions**: one named hero per faction, who is also its leader. A faction must first fulfil its **leader's oath**, a deed that suits it (win battles, raise shrines, chart the map, build walls, grow a great city...), all doable within about 30 turns. Then the champion is called for 12★ from a level 2+ city, one at a time, with 5 turns of mourning if it falls.
   - **Production buildings**: every unit a technology unlocks is trained only in cities that have its building: Archery Range, Stables, Forge, Siege Workshop, Knights' Hall, Beast Pens and 12 more. Only low-quality levies can be raised anywhere.
   - **Distinct models**: every class dresses differently (hoods and quivers, padded coats and kettle hats, plate and closed helmets, furs and war paint...), in each faction's own metals, cloth and helmet shapes.
   - **Realistic Army** (setting, ⚔ button or `R`): draws each unit as a formation of soldiers sized to the troops it stands for, thinning out as it takes damage.
@@ -41,21 +41,26 @@ The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`: unzip it and doub
   - **City hub**: zoom all the way into a city to see it up close with its buildings, the units around it, and everything it can build and train.
   - Capturing a city remakes the land around it in the conqueror's home landscape, in a wave from the centre.
 - **Tech tree**: 25 techs in 5 branches.
-- **Worlds**: land and sea maps in 6 map types and 6 sizes, with biome-blended generation and ruins, villages, fish and leviathans.
+- **Worlds**: land and sea maps in 6 map types and 6 sizes, with biome-blended generation, villages, fish and leviathans, and 14 kinds of ruin (colonnades, arches, toppled statues, obelisks, stone circles, giant bones, fallen stars; shipwrecks, sunken pillars, atolls and stone heads at sea).
+- **Living cities**: no two cities look alike. Every town is laid out from its own seed (houses, roofs, chimneys, gardens and a signature building such as a windmill, arena, bathhouse or aqueduct), and grows in grandeur with its level: hall, then bell tower, cathedral and gold-domed palace for one people; a pagoda, then torii gates and a palace hall for another. Capitals fly a standard; walled cities get walls in their own style.
+- **Roads and walls**: roads can be built only inside your borders and up to 1 tile beyond them. The Wallcraft tech lets you raise Walls along your borders (and 1 tile outside): your units on a wall defend ×2, enemies must stop when they reach one, and siege engines (or a unit standing on it) can tear it down.
 - **Game modes**: Score Rush (30 turns), Conquest, Renown (10k points) and Custom, plus **hotseat** play for 2–6 players on one device. Monsters, seasons, diplomacy and live fog can each be switched off in the game setup.
 - **AI**:
   - Every AI has a personality: **Rusher** (early armies, attacks early), **Turtle** (walls and defenders, stays home), **Builder** (economy and its wonder) or **Balanced**.
   - Difficulty comes from smarter play, not bonus stars. Higher levels focus fire, finish wounded units, retreat damaged ones, weigh danger, save up for plans and coordinate sieges.
 - **Diplomacy**:
-  - Meeting a faction starts a 3-turn truce.
-  - You can propose peace (optionally adding stars), propose an alliance after 3 turns of peace, send tribute, or declare war.
+  - Meeting a faction starts a 3-turn truce, which settles into peace unless someone breaks it.
+  - Diplomacy happens face to face: pick a faction to meet its leader, standing before their capital. Leaders greet you by mood and personality and answer what you say: propose peace (optionally adding stars), propose an alliance after 3 turns of peace, send a gift, demand tribute, or declare war.
+  - Leaders come to you too: on first contact, with offers, with demands for tribute and when they declare war.
   - Allies share vision and win together.
   - Breaking a treaty makes you treacherous for 10 turns, and your victim's allies join the war.
   - The AI remembers how you treated it.
 - **Wonders**: each of the 60 factions has its own monument. Build it once, in a level 3+ city, for 18 stars. It adds 400 score and a small bonus (stars, defence, vision, healing, cheaper techs, faster boats and more). Whoever holds the city keeps the bonus.
 - **The Wilds**:
   - Marauder camps guard ruins and send raiders every few turns.
-  - Wolves, marauders, trolls, drakes and sea serpents attack anything nearby and pay a bounty when slain.
+  - Wolves, marauders, trolls, drakes and more attack anything nearby and pay a bounty when slain.
+  - Sea monsters (serpents, krakens, leviathans, giant crabs, sirens, ghost ships, giant jellyfish) roam the deep and keep rising from it during the game.
+  - Each game, the marauders take one of 8 looks (Rust Reavers, Bone Horde, Frost Wolves, Ember Brigands, Green Horde, Shadow Cult, Sea Dogs, Desert Jackals), with their own colours, headgear, shots and names.
   - Move a unit onto a camp to raze it for 6 stars.
 - **Seasons and weather**:
   - Seasons change every 4 turns.
@@ -66,11 +71,11 @@ The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`: unzip it and doub
 - **Daily challenge**: one seed, faction, rival set, map and rule twist per day, the same for everyone. Each day has a local leaderboard, and your streak is tracked.
 - **Tutorial**: a guided first match on a small fixed island. It covers moving, founding cities, growing, research, training, monsters and diplomacy.
 - **Skins and achievements**:
-  - Every faction has **11 looks**: the default, 8 themed skins and **2 Legendary** skins.
+  - Every faction has **10 looks**: the default, 7 themed skins and **2 Legendary** skins. A skin is not a recolour: it rebuilds the faction's cities in its own style, re-dresses its troops (headgear, outfits, mounts), renames its units, and changes its shots and blows (arrows become lightning, fire, harpoons or cannonballs). There are 32 themes, from Frostbound and Clockwork to Lantern Festival and Buccaneer.
   - Winning unlocks skins 1–4 in order.
-  - 13 **achievements** (such as *Unbroken*: win without losing a city) unlock skins 6–9 for the faction you played them with.
-  - Legendary I unlocks on Hard or Crazy wins. Legendary II unlocks when you earn all four achievement skins, or win on Crazy.
-  - Legendary skins add auras, particle effects and extra detail, and are themed as genre homages.
+  - 13 **achievements** (such as *Unbroken*: win without losing a city) unlock skins 6–8 for the faction you played them with.
+  - The first Legendary unlocks on Hard or Crazy wins. The second, a **homage**, unlocks when you earn all three achievement skins, or win on Crazy.
+  - Every faction's homage Legendary nods to a famous story, film or game that suits it, with original names: a dragon-taming isle for the Valdren, knights of a coconut grail for Bellacor, a pumpkin king's holiday town for the Necrovar, a riverbank motoring club for Burrowmere.
   - **Daily Spin**: a wheel on the main menu gives one free skin a day from any faction (Common 46%, Rare 32%, Epic 16%, Legendary 6%).
 - **Menus and tools**:
   - An animated splash screen, and a main menu with a live AI diorama.

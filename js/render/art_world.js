@@ -227,13 +227,35 @@
     }));
     ctx.save(); ctx.globalAlpha = 0.35; C(ctx, cx + 6 * s, cy - 14 * s - (t * 5 % 5) * s, 2.5 * s, '#ddd'); ctx.restore();
   };
-  A.drawRuin = function (ctx, cx, cy, s) {
-    A.isoAt(ctx, cx, cy, s, (B) => {
-      B(-4, 2, 0, 12, 10, 1, '#b8b0a0');
-      for (const [df, dl, h] of [[-4, -3, 10], [2, -3, 7], [-4, 4, 4], [2, 4, 11]]) { B(df, dl, 1, 2.2, 2.2, h, '#c8c0b0'); B(df, dl, 1 + h, 2.6, 2.6, 0.7, '#d8d0c0'); }
-      B(-1, 7.5, 1, 6, 2, 1.6, '#a8a090');
-      B(-1, -3, 11, 8.4, 2.4, 1.4, '#c0b8a8');
+  // ruins come in many kinds: which one stands on a tile follows from where it is
+  A.RUIN_LAND = ['colonnade', 'arch', 'tower', 'statue', 'obelisk', 'temple', 'henge', 'bones', 'meteor'];
+  A.RUIN_WATER = ['wreck', 'pillars', 'atoll', 'head', 'reefarch'];
+  A.ruinKind = (x, y, water) => { const L = water ? A.RUIN_WATER : A.RUIN_LAND; return L[U.hash('ruin' + x + ',' + y) % L.length]; };
+  A.drawRuin = function (ctx, cx, cy, s, kind) {
+    const st = '#c8c0b0', dk = '#a8a090', moss = '#6a9a4a', wet = '#4a7a8a';
+    const wave = (r) => { ctx.save(); ctx.globalAlpha = 0.5; ctx.strokeStyle = '#e8fbff'; ctx.lineWidth = 0.9 * s; ctx.beginPath(); ctx.ellipse(cx, cy + 2 * s, r * s, r * 0.38 * s, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); };
+    A.isoAt(ctx, cx, cy, s, (B, Pyr, Gab, OS, OF) => {
+      switch (kind) {
+        case 'arch': B(0, -5, 0, 3, 3, 13, st); B(0, 5, 0, 3, 3, 9, st); B(0, -2.5, 13, 3, 6, 2.2, st); B(0, 5, 9, 3, 3, 1.4, dk); B(3, 3, 0, 2.4, 2, 1.4, dk); B(-3, 7, 0, 2, 2.6, 1.2, dk); OS(-3.5, -1.5, 1.5, 13.2, 14.6, moss); break;
+        case 'tower': B(0, 0, 0, 8, 8, 6, st); B(-1.5, -1.5, 6, 5, 5, 5, D(st, -0.05)); B(-2.4, -2.4, 11, 2.6, 2.6, 3, D(st, -0.08)); OS(4.02, -1, 1, 0, 3, '#2a2420'); OF(4.02, -1, 1, 3, 5, moss); for (const [a, b] of [[6, 2], [5, -4], [-5, 6]]) B(a, b, 0, 1.8, 1.6, 1.2, dk); break;
+        case 'statue': B(0, 0, 0, 7, 7, 2, dk); B(0, 0, 2, 3.4, 3, 6, st); B(0, -2.6, 2, 1.4, 1.4, 4, st); B(5, 4, 0, 5.4, 5, 5.4, st); OS(6.72, 3.2, 4.2, 2.6, 3.6, '#5a5048'); OS(6.72, 5.2, 6.2, 2.6, 3.6, '#5a5048'); OS(6.72, 4, 5.4, 0.8, 1.4, '#5a5048'); OF(7.72, 2.6, 5.4, 4, 5.4, moss); break;
+        case 'obelisk': B(-2, -2, 0, 4, 4, 1, dk); B(-2, -2, 1, 2.4, 2.4, 13, '#d8ccb0'); Pyr(-2, -2, 14, 2.4, 2.4, 2, '#e0b040'); B(4, 3, 0, 9, 2.4, 2.4, '#d0c4a8'); B(9.5, 3, 0, 2, 2.4, 2, dk); OS(-0.78, -3, -1, 4, 9, '#8a7a5a'); break;
+        case 'temple': for (let i = 0; i < 3; i++) B(0, 0, i * 3, 14 - i * 4, 14 - i * 4, 3, i % 2 ? D(st, -0.06) : st); OS(7.02, -1.2, 1.2, 0, 2.6, '#2a2420'); for (const [a, b] of [[-5, 5], [5, -5], [0, 6], [-3, -6]]) B(a, b, 3 + (a + b > 0 ? 0 : 3), 2.4, 2.4, 1.4, moss); B(0, 0, 9, 3, 3, 1, moss); break;
+        case 'henge': for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, f = Math.cos(a) * 6, l = Math.sin(a) * 6; if (f + l < 0) B(f, l, 0, 2, 2, i === 2 ? 3 : 8, '#9a9aa0'); } B(0, 0, 0, 4, 2.4, 1.6, '#8a8a90'); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, f = Math.cos(a) * 6, l = Math.sin(a) * 6; if (f + l >= 0) B(f, l, 0, 2, 2, i === 5 ? 4 : 8, '#a0a0a6'); } B(6, 0, 8, 2.2, 6, 1.4, '#9a9aa0'); break;
+        case 'bones': for (let i = 0; i < 5; i++) { const f = -8 + i * 4; for (const sg of [-1, 1]) { B(f, sg * 4, 0, 1, 1, 6 - Math.abs(i - 2), '#ece4d0'); B(f, sg * 2.8, 6 - Math.abs(i - 2), 1, 3, 1, '#ece4d0'); } } B(0, 0, 0, 20, 1.4, 1.4, '#e0d8c0'); B(12, 0, 0, 6, 5, 4, '#ece4d0'); OS(2.52, 12, 13.4, 2, 3, '#2a2420'); break;
+        case 'meteor': B(0, 0, 0, 12, 12, 0.6, '#5a4a40'); Pyr(0, 0, 0.6, 5, 5, 9, '#7a5aff'); Pyr(-3, 2, 0.6, 3, 3, 6, '#a080ff'); Pyr(2.6, -2.6, 0.6, 2.6, 2.6, 5, '#5a3ad0'); B(4, 4, 0.6, 3, 3, 2, '#3a3030'); break;
+        case 'wreck': B(0, 0, -1, 16, 6, 3.4, '#6a4a2a'); Pyr(9, 0, -1, 3, 6, 3.4, '#5a3a1a'); B(-2, 0, 2.4, 0.9, 0.9, 11, '#4a3020'); B(-2, 0, 10, 0.8, 7, 0.8, '#4a3020'); OS(3.02, -6, 6, 0.6, 1.4, '#3a2a1a'); OS(3.03, -1, 2, -1, 1.6, '#1a1410'); break;
+        case 'pillars': for (const [f, l, h] of [[-5, -3, 9], [1, -4, 5], [-4, 4, 7], [3, 3, 11], [6, -1, 3]]) { B(f, l, -1, 2.2, 2.2, h, st); B(f, l, h - 1, 2.6, 2.6, 0.7, D(st, 0.08)); OF(f + 1.12, l - 1, l + 1, -1, 1.4, wet); } B(-1, 0, 10, 8, 2, 1.2, st); break;
+        case 'atoll': B(0, 0, -1, 14, 12, 2.4, '#e8d8a0'); B(0, 0, 1.4, 6, 6, 4, st); OS(3.02, -1, 1, 1.4, 3.8, '#2a2420'); Pyr(0, 0, 5.4, 7, 7, 3.4, '#7a9a8a'); break;
+        case 'head': B(0, 0, -1, 10, 9, 9, '#9aa0a0'); OF(5.02, -3.2, -1.2, 4.4, 6, '#3a4040'); OF(5.02, 1.2, 3.2, 4.4, 6, '#3a4040'); OF(5.02, -1.4, 1.4, 1.2, 2.2, '#3a4040'); B(0, 0, 8, 10.6, 9.6, 1.2, moss); OS(4.52, -5, 5, -1, 1.2, wet); break;
+        case 'reefarch': B(0, -5, -1, 3, 3, 11, st); B(0, 5, -1, 3, 3, 8, st); B(0, -1, 10, 3, 8, 2, st); for (const [a, b, c] of [[0, -6.5, '#ff7a6a'], [0, 6.5, '#ffb04a'], [1.6, -3, '#d870ff'], [0, 1, '#ff7a6a']]) Pyr(a, b, b > 4 ? 7 : 9, 2, 2, 3, c); break;
+        case 'colonnade': default:
+          B(-4, 2, 0, 12, 10, 1, '#b8b0a0');
+          for (const [df, dl, h] of [[-4, -3, 10], [2, -3, 7], [-4, 4, 4], [2, 4, 11]]) { B(df, dl, 1, 2.2, 2.2, h, st); B(df, dl, 1 + h, 2.6, 2.6, 0.7, '#d8d0c0'); }
+          B(-1, 7.5, 1, 6, 2, 1.6, dk); B(-1, -3, 11, 8.4, 2.4, 1.4, '#c0b8a8');
+      }
     });
+    if (A.RUIN_WATER.includes(kind)) wave(kind === 'atoll' ? 12 : 10);
   };
   A.drawCloud = function (ctx, cx, cy, s, seed, t) {
     const hw = A.TW / 2 * s, hh = A.TH / 2 * s;
