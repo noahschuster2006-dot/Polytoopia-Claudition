@@ -97,7 +97,7 @@
       mood = LD.mood(g, pid, me);
       const st = G.relState(g, me, pid);
       chips.innerHTML = '';
-      chips.append(...[api.relChip(st, pid), h('span', { class: 'chip', style: 'color:' + MOOD_COL[mood] }, MOOD_ICON[mood]), persona ? h('span', { class: 'chip', title: persona.desc }, persona.icon + ' ' + persona.name) : null, G.treacherous(g, pid) ? h('span', { class: 'chip bad' }, 'Treacherous') : null].filter(Boolean));
+      chips.append(...[api.relChip(st, pid), (mood === 'war' && st === 'war') || (mood === 'ally' && st === 'ally') ? null : h('span', { class: 'chip', style: 'color:' + MOOD_COL[mood] }, MOOD_ICON[mood]), persona ? h('span', { class: 'chip', title: persona.desc }, persona.icon + ' ' + persona.name) : null, G.treacherous(g, pid) ? h('span', { class: 'chip bad' }, 'Treacherous') : null].filter(Boolean));
     };
     const btn = (label, fn, cls, dis, title) => h('button', { class: 'lead-opt' + (cls ? ' ' + cls : ''), disabled: !!dis, title: title || '', onclick: fn }, label);
     const farewell = () => btn('“' + fill(pickLine(L.later, seed()), vars) + '”', close, 'bye');

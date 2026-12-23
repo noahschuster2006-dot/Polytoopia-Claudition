@@ -623,3 +623,5 @@ body.scaled #wiki { zoom: var(--ts); }
 .diprow.clickable { cursor: pointer; }
 .diprow.clickable:hover { background: rgba(255,255,255,.08); }
 @media (max-width: 760px) { .mbox.leader { flex-direction: column; } .lead-stage canvas { width: 100% !important; height: auto !important; } }
+/* while a leader is speaking, toasts move to the bottom so they never cover the leader's name */
+body:has(#modal:not(.hidden) .mbox.leader) #toasts { top: auto; bottom: 22px; flex-direction: column-reverse; }
