@@ -1,0 +1,16 @@
+{
+  "name": "shardlands",
+  "productName": "Shardlands",
+  "version": "1.0.0",
+  "description": "Shardlands, a low-poly island strategy game",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "build:win": "node build-windows.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "45.8.2"
+  }
+}

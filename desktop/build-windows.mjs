@@ -1,0 +1,95 @@
+// Builds the Windows download: a portable folder with Shardlands.exe, zipped.
+//   cd desktop && npm install && npm run build:win
+// Output: desktop/dist/win32-x64/Shardlands-Windows.zip (unzip anywhere, double-click Shardlands.exe)
+// (node build-windows.mjs x64 linux builds the same app for Linux, handy for testing)
+import { packager } from '@electron/packager';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, '..');
+const arch = process.argv[2] || 'x64';
+const platform = process.argv[3] || 'win32';
+const dist = path.join(here, 'dist', platform + '-' + arch);
+const stage = path.join(dist, 'stage');
+const pkg = JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8'));
+
+fs.rmSync(dist, { recursive: true, force: true });
+fs.mkdirSync(path.join(stage, 'game'), { recursive: true });
+
+// the app: the desktop shell plus a copy of the game
+fs.writeFileSync(path.join(stage, 'package.json'), JSON.stringify({
+  name: pkg.name, productName: pkg.productName, version: pkg.version, description: pkg.description, main: 'main.js',
+}, null, 2));
+for (const f of ['main.js', 'icon.png']) fs.copyFileSync(path.join(here, f), path.join(stage, f));
+fs.copyFileSync(path.join(root, 'index.html'), path.join(stage, 'game', 'index.html'));
+for (const d of ['css', 'js']) fs.cpSync(path.join(root, d), path.join(stage, 'game', d), { recursive: true });
+
+const [appDir] = await packager({
+  dir: stage,
+  out: dist,
+  name: 'Shardlands',
+  executableName: 'Shardlands',
+  platform,
+  arch,
+  electronVersion: pkg.devDependencies.electron.replace(/^[^\d]*/, ''),
+  appVersion: pkg.version,
+  buildVersion: pkg.version,
+  appCopyright: 'Shardlands',
+  icon: path.join(here, 'icon.ico'),
+  asar: false, // keep the game files readable so "Play in browser.html" can open them
+  overwrite: true,
+  prune: false,
+  win32metadata: { ProductName: 'Shardlands', FileDescription: 'Shardlands', InternalName: 'Shardlands', OriginalFilename: 'Shardlands.exe', CompanyName: 'Shardlands' },
+});
+
+// keep only the English UI strings of the runtime (the game has its own text)
+const loc = path.join(appDir, 'locales');
+if (fs.existsSync(loc)) for (const f of fs.readdirSync(loc)) if (f !== 'en-US.pak') fs.rmSync(path.join(loc, f));
+
+// a backup way to play: open the same game in the normal web browser
+fs.writeFileSync(path.join(appDir, 'Play in browser.html'),
+  '<!DOCTYPE html><meta charset="utf-8"><title>Shardlands</title>' +
+  '<meta http-equiv="refresh" content="0; url=resources/app/game/index.html">' +
+  '<p>Opening Shardlands&hellip; <a href="resources/app/game/index.html">click here</a> if nothing happens.</p>\n');
+fs.writeFileSync(path.join(appDir, 'README.txt'), [
+  'SHARDLANDS for Windows',
+  '======================',
+  '',
+  'How to play',
+  '  1. Unzip this whole folder somewhere, for example your Desktop or Documents.',
+  '     (Do not run it from inside the zip.)',
+  '  2. Double-click Shardlands.exe.',
+  '',
+  'First launch',
+  '  Windows may show "Windows protected your PC", because the game is not from a',
+  '  registered publisher. Click "More info", then "Run anyway". It only asks once.',
+  '',
+  'Tips',
+  '  F11 switches full screen on and off.',
+  '  The game runs offline. Saves and settings are kept in %APPDATA%\\Shardlands.',
+  '  To make a desktop shortcut: right-click Shardlands.exe > Show more options >',
+  '  Send to > Desktop (create shortcut).',
+  '',
+  'Backup',
+  '  If the app will not start, double-click "Play in browser.html" to play the same',
+  '  game in your web browser (saves there are kept by the browser).',
+  '',
+  'Needs Windows 10 or 11, 64-bit.',
+  '',
+].join('\r\n'));
+
+// zip it
+const zipName = platform === 'win32' ? 'Shardlands-Windows.zip' : `Shardlands-${platform}-${arch}.zip`;
+const zip = path.join(dist, zipName);
+const folder = path.basename(appDir), target = 'Shardlands';
+fs.renameSync(appDir, path.join(dist, target));
+if (process.platform === 'win32') {
+  execFileSync('powershell', ['-NoProfile', '-Command', `Compress-Archive -Path '${path.join(dist, target)}' -DestinationPath '${zip}' -Force`], { stdio: 'inherit' });
+} else {
+  execFileSync('zip', ['-qry9', zip, target], { cwd: dist, stdio: 'inherit' });
+}
+fs.rmSync(stage, { recursive: true, force: true });
+console.log('built', folder, '->', zip, (fs.statSync(zip).size / 1048576).toFixed(1) + ' MB');

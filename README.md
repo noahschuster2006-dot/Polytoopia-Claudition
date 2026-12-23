@@ -4,6 +4,16 @@ An original turn-based, low-poly 4X strategy game for the browser. Explore a fog
 
 There is no build step and nothing to install: open `index.html` in a modern browser (it also works from `file://`). It runs on desktop and on phones.
 
+### Windows app
+
+`desktop/` wraps the game in a small Electron shell so it runs as a standalone, offline `Shardlands.exe` in its own window (F11 toggles full screen; saves go to `%APPDATA%\Shardlands`). To build the portable Windows zip:
+
+```bash
+cd desktop && npm install && npm run build:win
+```
+
+The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`: unzip it and double-click `Shardlands.exe`.
+
 ## Features
 
 - **60 factions**, each with its own trait, starting tech, AI personality, biome, city style, mount, unique replacement unit, unique tech unit and super unit:
@@ -122,6 +132,7 @@ js/render/          procedural unit/world art and the isometric view
 js/ui/              profile/storage, audio, menus, in-game UI, editor,
                     extras (achievements, daily, replays, tutorial, map codes, accessibility)
 tools/              Node scripts (engine loader, balance simulator, difficulty ladder)
+desktop/            Windows app shell (Electron) and its build script
 ```
 
 ## Balance simulator
