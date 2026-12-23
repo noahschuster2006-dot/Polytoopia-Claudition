@@ -120,7 +120,7 @@
     if (!moved && pts.size === 0 && !panBtn && main.mode === 'game') SL.GameUI.onTap(e.clientX, e.clientY);
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  cv.addEventListener('wheel', e => { e.preventDefault(); if (main.mode === 'splash') return; view.zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+  cv.addEventListener('wheel', e => { e.preventDefault(); if (main.mode === 'splash') return; view.zoomSmooth(Math.exp(-U.clamp(e.deltaY, -240, 240) * 0.0022), e.clientX, e.clientY); }, { passive: false });
   window.addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
     if (main.mode === 'game') SL.GameUI.key(e);

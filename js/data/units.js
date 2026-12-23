@@ -35,6 +35,28 @@
     carry:     { name: 'Carry', v: 0, desc: 'Carries a land unit.' },
     brace:     { name: 'Brace', v: 0.6, desc: 'Defence x1.5 against mounted attackers.' },
     skyshot:   { name: 'Skyshot', v: 0.5, desc: 'Double damage against flying units.' },
+    // ---- abilities of the champions and the faction building units ----
+    burn:      { name: 'Ignite', v: 1.0, desc: 'Sets the target alight: it loses 2 health at the start of each of its next 2 turns (never below 1).' },
+    shove:     { name: 'Shove', v: 0.8, desc: 'Knocks a target that survives one tile back, if the tile behind it is free.' },
+    hook:      { name: 'Hook', v: 0.8, desc: 'Drags a target that survives one tile closer, if that tile is free.' },
+    pin:       { name: 'Pin', v: 0.8, desc: 'The target cannot move on its next turn (it can still attack).' },
+    terror:    { name: 'Terror', v: 0.8, desc: 'The target attacks at 70% strength on its next turn.' },
+    tribute:   { name: 'Tribute', v: 1.0, desc: '+1 star per turn while it stands inside your borders.' },
+    drain:     { name: 'Drain', v: 0.6, desc: 'Every hit steals 1 star from the target\'s owner.' },
+    plunder:   { name: 'Plunder', v: 0.6, desc: '+3 stars for every kill.' },
+    ambush:    { name: 'Ambush', v: 0.6, desc: '+1 attack when it attacks from a forest.' },
+    swarm:     { name: 'Swarm', v: 0.8, desc: '+0.5 attack for every other ally next to its target (up to +1.5).' },
+    duelist:   { name: 'Duelist', v: 0.6, desc: '+1 defence while no ally stands next to it.' },
+    unyielding:{ name: 'Unyielding', v: 1.2, desc: 'Never takes more than 5 damage from a single hit.' },
+    martyr:    { name: 'Martyr', v: 0.6, desc: 'When it falls, every enemy next to it takes 3 damage.' },
+    rebirth:   { name: 'Rebirth', v: 2.0, desc: 'The first time it falls, it rises again at full health in one of your cities.' },
+    raise:     { name: 'Raise Dead', v: 1.5, desc: 'Each of its kills rises as a Thrall on your side (once per turn).' },
+    command:   { name: 'Command', v: 1.5, desc: 'Allies within 2 tiles attack +0.5.' },
+    mend:      { name: 'Mend', v: 1.0, desc: 'At the start of your turn, allies next to it heal 2.' },
+    inspire:   { name: 'Inspire', v: 0.8, desc: 'When it kills, allies next to it heal 3.' },
+    farsight:  { name: 'Farsight', v: 0.4, desc: 'Sees 2 tiles further.' },
+    builder:   { name: 'Builder', v: 0.5, desc: 'Action: lays roads on its tile and the tiles around it inside your borders, for free.' },
+    hero:      { name: 'Heroic', v: 0, desc: 'A champion: cannot be converted, frozen or pinned. Only one at a time.' },
   };
 
   // look: renderer hints. body: humanoid|beast|golem|spirit|serpent|dragon|treant|construct|machine|giant
@@ -93,7 +115,7 @@
     shrine:  { name: 'Shrine', tech: 'rites', cost: 10, on: 'any', pop: 1, score: 100 },
     mill:    { name: 'Mill', tech: 'milling', cost: 5, on: 'field', near: 'farm', per: 1 },
     sawmill: { name: 'Sawmill', tech: 'carpentry', cost: 5, on: 'field', near: 'hut', per: 1 },
-    forge:   { name: 'Forge', tech: 'smithing', cost: 5, on: 'field', near: 'mine', per: 2 },
+    forge:   { name: 'Smelter', tech: 'smithing', cost: 5, on: 'field', near: 'mine', per: 2 },
     market:  { name: 'Market', tech: 'barter', cost: 6, on: 'field', stars: true },
     customs: { name: 'Customs House', tech: 'harbors', cost: 6, on: 'field', stars: true },
   };
@@ -133,6 +155,33 @@
     shipyard: { name: 'Shipyard', tech: 'sailing', cost: 6, desc: 'Boat upgrades from adjacent ports cost 2 less.' },
     sanctum:  { name: 'Sanctum', tech: 'mysticism', cost: 6, desc: 'Units in and around the city heal +2 extra.' },
   };
+
+  // Production buildings: built inside a city, each trains its unit class there. Levies (the
+  // warrior class) train anywhere. The tech that unlocks a class also unlocks its building.
+  // Signature units train in their class's building when the same tech unlocks both, otherwise in a
+  // hall of their own; each faction's building unit trains in that faction's own building
+  // (both are added in js/data/heroes.js).
+  SL.CITY_BUILDINGS = {
+    range:      { name: 'Archery Range', icon: '🏹', tech: 'archery', cost: 3, cls: 'archer', look: 'range' },
+    stables:    { name: 'Stables', icon: '🐎', tech: 'riding', cost: 3, cls: 'rider', look: 'stable' },
+    armoury:    { name: 'Armoury', icon: '🔱', tech: 'bronzework', cost: 3, cls: 'spearman', look: 'armoury' },
+    huntlodge:  { name: 'Hunters\' Lodge', icon: '🎯', tech: 'tracking', cost: 3, cls: 'skirmisher', look: 'lodge' },
+    guardhouse: { name: 'Guardhouse', icon: '🛡', tech: 'masonry', cost: 3, cls: 'defender', look: 'tower' },
+    smithy:     { name: 'Forge', icon: '⚒', tech: 'smithing', cost: 4, cls: 'swordsman', look: 'forge' },
+    scoutlodge: { name: 'Scout Lodge', icon: '🧭', tech: 'cartography', cost: 4, cls: 'scout', look: 'lodge' },
+    temple:     { name: 'Temple', icon: '🕯', tech: 'mysticism', cost: 4, cls: 'mystic', look: 'temple' },
+    pit:        { name: 'Fighting Pit', icon: '🪓', tech: 'warcraft', cost: 4, cls: 'berserker', look: 'pit' },
+    siegeworks: { name: 'Siege Workshop', icon: '🪨', tech: 'engineering', cost: 5, cls: 'catapult', look: 'workshop' },
+    tiltyard:   { name: 'Knights\' Hall', icon: '🏇', tech: 'chivalry', cost: 5, cls: 'knight', look: 'hall' },
+    pens:       { name: 'Beast Pens', icon: '🐘', tech: 'husbandry', cost: 5, cls: 'warbeast', look: 'pens' },
+    warhall:    { name: 'War Hall', icon: '📯', tech: 'leadership', cost: 5, cls: 'herald', look: 'hall' },
+    engineyard: { name: 'Engine Yard', icon: '🎯', tech: 'siegecraft', cost: 5, cls: 'ballista', look: 'workshop' },
+    arsenal:    { name: 'Arsenal', icon: '🏰', tech: 'mechanics', cost: 5, cls: 'crossbowman', look: 'forge' },
+    hideout:    { name: 'Hideout', icon: '🗡', tech: 'espionage', cost: 5, cls: 'assassin', look: 'hideout' },
+    powderworks:{ name: 'Powder Works', icon: '💣', tech: 'alchemy', cost: 5, cls: 'sapper', look: 'workshop' },
+    aerie:      { name: 'Aerie', icon: '🪽', tech: 'aeronautics', cost: 5, cls: 'glider', look: 'aerie' },
+  };
+  SL.LEVY = new Set(['warrior']); // low-quality troops every city can raise without a building
 
   // Price a unique unit relative to its base template
   const STATV = { hp: 0.2, atk: 1.6, def: 1.0, mv: 1.5, rng: 2.0 };

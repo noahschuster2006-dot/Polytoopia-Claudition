@@ -20,7 +20,7 @@ The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`: unzip it and doub
 
 ## Features
 
-- **60 factions**, each with its own trait, starting tech, AI personality, biome, city style, mount, unique replacement unit, unique tech unit and super unit:
+- **60 factions**, each with its own trait, starting tech, AI personality, biome, city style, mount, unique replacement unit, unique tech unit, faction unit, named champion and super unit:
   - 30 tribes
   - 10 mythological factions
   - 10 evil factions
@@ -30,9 +30,16 @@ The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`: unzip it and doub
   - 11 base unit types, 4 boats, 180 unique units (3 per faction) and 30 combat abilities, such as poison, freeze, splash, lifesteal, trample, charge and stealth.
   - Units earn XP and choose from 6 promotions.
   - Unique units are priced automatically from their stats and abilities.
+  - **Faction units**: every faction researches its own technology, builds its own hall, and trains a unit there with its own weapon, role and playstyle (a lasso rider that drags enemies, a mirror-bearer that blinds, a boarding marine, a dog sled, a flame trooper...).
+  - **Champions**: one named hero per faction (12★, from a level 3+ city, one at a time, 5 turns of mourning if it falls), each with its own weapon and way to fight.
+  - **Production buildings**: every unit a technology unlocks is trained only in cities that have its building: Archery Range, Stables, Forge, Siege Workshop, Knights' Hall, Beast Pens and 12 more. Only low-quality levies can be raised anywhere.
+  - **Distinct models**: every class dresses differently (hoods and quivers, padded coats and kettle hats, plate and closed helmets, furs and war paint...), in each faction's own metals, cloth and helmet shapes.
+  - **Realistic Army** (setting, ⚔ button or `R`): draws each unit as a formation of soldiers sized to the troops it stands for, thinning out as it takes damage.
 - **Cities**:
   - Level-up rewards up to L5, including super units, citadels, academies and parks.
-  - 4 purchasable city upgrades (Barracks, Bastion, Shipyard, Sanctum) and 10 tile buildings.
+  - 4 purchasable city upgrades (Barracks, Bastion, Shipyard, Sanctum), 18 production buildings, a hall per faction and 10 tile buildings. Built halls stand around the city on the map.
+  - **City hub**: zoom all the way into a city to see it up close with its buildings, the units around it, and everything it can build and train.
+  - Capturing a city remakes the land around it in the conqueror's home landscape, in a wave from the centre.
 - **Tech tree**: 25 techs in 5 branches.
 - **Worlds**: land and sea maps in 6 map types and 6 sizes, with biome-blended generation and ruins, villages, fish and leviathans.
 - **Game modes**: Score Rush (30 turns), Conquest, Renown (10k points) and Custom, plus **hotseat** play for 2–6 players on one device. Monsters, seasons, diplomacy and live fog can each be switched off in the game setup.
@@ -64,6 +71,7 @@ The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`: unzip it and doub
   - 13 **achievements** (such as *Unbroken*: win without losing a city) unlock skins 6–9 for the faction you played them with.
   - Legendary I unlocks on Hard or Crazy wins. Legendary II unlocks when you earn all four achievement skins, or win on Crazy.
   - Legendary skins add auras, particle effects and extra detail, and are themed as genre homages.
+  - **Daily Spin**: a wheel on the main menu gives one free skin a day from any faction (Common 46%, Rare 32%, Epic 16%, Legendary 6%).
 - **Menus and tools**:
   - An animated splash screen, and a main menu with a live AI diorama.
   - A faction codex, skin collection and hall of records.
@@ -117,7 +125,8 @@ The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`: unzip it and doub
 | Select | Tap or click. Tapping the same tile again cycles unit → city → tile. |
 | Move or attack | Tap a highlighted tile. |
 | Pan | Drag. |
-| Zoom | Wheel, pinch, or `+` / `-`. |
+| Zoom | Wheel, pinch, or `+` / `-`. Zoom fully into a city for its hub. |
+| Realistic Army | `R` or the ⚔ button. |
 | End turn | `Space` or `Enter`. |
 | Next unit | `N`. |
 | Tech tree | `T`. |

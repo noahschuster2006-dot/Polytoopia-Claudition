@@ -213,16 +213,21 @@
     UL([
       'Tap or click a unit, city or tile to select it. Tap the same tile again to cycle between the unit, the city and the terrain.',
       'With a unit selected, white dots show where it can move and red rings show what it can attack. Tap one to act.',
-      'Drag to move the camera. Scroll the mouse wheel or pinch to zoom.',
+      'Drag to move the camera. Scroll the mouse wheel or pinch to zoom: zoom glides toward the cursor and goes in deep enough to see single soldiers.',
+      'Zoom all the way into one of your cities to open its city hub: the city with its buildings, the units around it, and everything it can build and train.',
       'The info panel at the bottom shows the selection and its actions: train, build, harvest, capture, promote and more.',
     ]),
     H3('Keyboard'),
     table(['Key', 'Action'], [
       ['Space or Enter', 'End turn'], ['N', 'Select the next unit that can still act'], ['T', 'Open the tech tree'],
-      ['D', 'Open diplomacy'], ['+ / −', 'Zoom in and out'], ['Esc', 'Open the menu, or close a window'], ['F1', 'Open this wiki'],
+      ['D', 'Open diplomacy'], ['R', 'Realistic Army on or off'], ['+ / −', 'Zoom in and out'], ['Esc', 'Open the menu, or close a window'], ['F1', 'Open this wiki'],
     ]),
     H3('Top bar buttons'),
-    UL(['☰ menu: save, load, settings, help, restart or quit.', '📊 statistics: scores and records of every faction.', '🤝 diplomacy, 🔬 tech tree and 📖 this wiki.']),
+    UL(['☰ menu: save, load, settings, help, restart or quit.', '📊 statistics: scores and records of every faction.', '🤝 diplomacy, 🔬 tech tree and 📖 this wiki.', '⚔ Realistic Army: draws each unit as the band of soldiers it stands for (see below).']),
+    H3('Realistic Army', 'realistic-army'),
+    P('With Realistic Army on, a unit is drawn as a small formation of soldiers sized to the troops it represents: a block of spearmen, ranks of archers, a wedge of riders, a pair of siege engines with their crews. Figures fall away as the unit loses health, and a label under its health badge says how many it stands for once you zoom in. It changes nothing in the rules.'),
+    table(['Class', 'Soldiers', 'Formation'], SL.BASE_TRAINABLE.filter(k => SL.UNITS[k]).map(k => { const T = SL.Art && SL.Art.troops ? SL.Art.troops(k, SL.Art.resolve(k, 'hollenvar')) : null; return T ? [unitLink(k), T.men + (T.what && T.what !== 'men' ? ' ' + T.what : '') + (T.crew ? ' (' + T.crew + ' crew)' : ''), T.shape] : [unitLink(k), '', '']; })),
+    note('Factions with the Horde trait field bigger bands; small peoples field more, smaller figures; a champion is drawn with a bodyguard of 24.'),
     note('Progress is saved automatically at the end of each of your turns. Use ', B('Continue'), ' on the main menu to pick up where you left off.')));
 
   // ================= pages: economy =================
@@ -233,7 +238,7 @@
     table(['Source', 'Stars per turn'], [
       ['Each city', 'Its level'], ['Your original capital', '+1'], ['Workshop (level 2 reward)', '+1'], ['Watchtower (level 3 reward)', '+1'],
       ['Each Park (level 5 reward)', '+1'], ['Citadel (level 5 reward)', '+2'],
-      [link('Market', 'tiles', null, 'b-market'), '+1 for each building next to it (farm, mine, hut, port, mill, sawmill, forge), up to +4'],
+      [link('Market', 'tiles', null, 'b-market'), '+1 for each building next to it (farm, mine, hut, port, mill, sawmill, smelter), up to +4'],
       [link('Customs House', 'tiles', null, 'b-customs'), '+1 for each Port next to it, up to +3'],
       ['Traits, techs and wonders', ['Some add more. See ', link('Traits', 'traits'), ' and ', link('Wonders', 'wonders'), '.']],
     ]),
@@ -280,6 +285,21 @@
       H3('City upgrades'),
       P('Bought from the city panel with stars once you know the tech.'),
       table(['Upgrade', 'Tech', 'Cost', 'Effect'], Object.entries(SL.CITY_UPGRADES).map(([k, u]) => Object.assign([B(u.name), techLink(u.tech), star(u.cost), u.desc], { _id: 'up-' + k }))),
+      H3('Production buildings', 'production'),
+      P('Every unit unlocked by a technology is trained in a building made for it: swordsmen at a Forge, catapults at a Siege Workshop, archers at an Archery Range and so on. The technology lets you build the building; a city can only train the unit once it has one. Build them from the city panel or the city hub. Only low-quality levies (', unitLink('warrior'), ') can be raised in any city.'),
+      table(['Building', 'Tech', 'Cost', 'Trains'], Object.entries(SL.CITY_BUILDINGS).map(([k, b]) => Object.assign([h('span', null, b.icon + ' ', B(b.name)), techLink(b.tech), star(b.cost), unitLink(b.cls)], { _id: 'cb-' + k }))),
+      UL([
+        'A faction\'s own version of a class is trained in the same building as the standard one.',
+        'Every faction also has a faction hall, unlocked by its own technology, that trains its faction unit (see ', link('Units', 'units', null, 'faction-units'), ').',
+        'A faction\'s signature unit comes from its signature hall when its technology is not the one that unlocks the usual building for its class.',
+        'Champions need no building: any city of level ' + SL.CHAMP_LEVEL + ' or more can call one.',
+      ]),
+      H3('Capturing cities', 'capturing'),
+      UL([
+        'The land around a captured city turns into the conqueror\'s home landscape, tile by tile, in a wave from the city centre: forests, ground and colours change to match.',
+        'The loser\'s faction hall and signature hall are torn down: a city never trains another faction\'s special units.',
+        'Production buildings for ordinary classes stay and work for the new owner.',
+      ]),
       H3('Defending cities'),
       UL([
         'Units with Fortify defend ×1.5 inside a city, or ×3 behind city walls (×3.5 with the Fortress trait).',
@@ -300,13 +320,13 @@
       const where = { crop: 'A crop tile', ore: 'Ore on a mountain', forest: 'A forest without a resource', coast: 'Shallow water', any: 'Any free tile (one per city)', field: 'An empty field' }[b.on] || b.on;
       let fx = b.pop ? '+' + b.pop + ' population' : '';
       if (b.near) fx = '+' + b.per + ' population for each ' + SL.BUILDINGS[b.near].name + ' next to it (needs at least one)';
-      if (k === 'market') fx = '+1★ per turn for each farm, mine, hut, port, mill, sawmill or forge next to it, up to +4';
+      if (k === 'market') fx = '+1★ per turn for each farm, mine, hut, port, mill, sawmill or smelter next to it, up to +4';
       if (k === 'customs') fx = '+1★ per turn for each Port next to it, up to +3';
       if (k === 'shrine') fx = '+1 population and +100 score. On water it needs Aquaculture.';
       if (k === 'port') fx = '+1 population. Land units embark here.';
       return Object.assign([B(b.name), techLink(b.tech), star(b.cost), where, fx], { _id: 'b-' + k });
     })),
-    P('Building next to a Mill, Sawmill or Forge later still counts: the booster gains population as new producers appear around it. Industrious factions get +1 population from each Forge, and Harvest factions +1 from each Farm.'),
+    P('Building next to a Mill, Sawmill or Smelter later still counts: the booster gains population as new producers appear around it. Industrious factions get +1 population from each Smelter, and Harvest factions +1 from each Farm.'),
     H3('Roads and forests'),
     UL([
       'Roads (Roads tech, ' + star(3) + '): moving between road and city tiles costs half a move. Roads also let units walk through forests without stopping. You can build them in your territory or in unclaimed land.',
@@ -428,15 +448,29 @@
     return art(
       H2('Units'),
       lead('There are ' + list.length + ' unit classes. Every faction fields its own version of each class: same role, its own name and look, and sometimes a small stat perk. Click a unit for every faction\'s version.'),
-      table(['', 'Unit', ...STAT_HEAD, 'Needs', 'Abilities'], list.map(k => { const u = SL.UNITS[k]; return [portrait(k, null, 0, 52), { v: u.name, c: unitLink(k) }, ...statCells(u), { v: u.tech || '', c: techLink(u.tech) }, h('div', null, abChips(u.ab))]; }), { sort: true }),
+      table(['', 'Unit', ...STAT_HEAD, 'Needs', 'Trained at', 'Abilities'], list.map(k => { const u = SL.UNITS[k], hm = SL.homeOf(k), bd = hm && SL.buildingDef(hm); return [portrait(k, null, 0, 52), { v: u.name, c: unitLink(k) }, ...statCells(u), { v: u.tech || '', c: techLink(u.tech) }, bd ? (bd.icon || '') + ' ' + bd.name : h('span', { class: 'dim' }, 'Any city'), h('div', null, abChips(u.ab))]; }), { sort: true }),
       H3('Unique units'),
       P('Every faction also has three units of its own:'),
       UL([
         [B('Unique unit: '), 'replaces one standard class with a stronger or stranger version.'],
         [B('Signature unit: '), 'an extra unit unlocked by a technology, found only in that faction.'],
+        [B('Faction unit: '), 'trained only in the faction\'s own hall, which its own technology unlocks. Each has its own weapon, role and way to play.'],
+        [B('Champion: '), 'one named hero per faction, called from any city of level ' + SL.CHAMP_LEVEL + '+ for ' + SL.CHAMP_COST + '★.'],
         [B('Super unit: '), 'a towering hero, summoned by choosing the Super Unit reward when a city reaches level 5.'],
       ]),
+      P('Every class dresses differently, and every faction dresses its classes in its own style: archers wear hoods and quivers, spearmen padded coats and kettle hats, shieldbearers plate and closed helmets, berserkers furs and war paint, all in the metals, cloth and helmet shapes of their culture.'),
       P('See any ', link('faction page', 'factions'), ' for its full roster.'),
+      H3('Faction units', 'faction-units'),
+      P('Each faction researches one technology of its own that unlocks its faction hall. Only cities with that hall can train the faction unit.'),
+      table(['', 'Faction', 'Unit', 'Hall', ...STAT_HEAD, 'Role'], SL.FACTION_LIST.map(f => { const u = f.fbUnit, B0 = SL.buildingDef('fb:' + f.id); return [portrait(u.id, f.id, 0, 44), flink(f.id), unitLink(u.id), B0 ? B0.icon + ' ' + B0.name : '', ...statCells(u), u.role || '']; }), { sort: true }),
+      H3('Champions', 'champions'),
+      P('Every faction has one champion: a named hero with its own weapon and way to fight. Rules:'),
+      UL([
+        'Called from any of your cities of level ' + SL.CHAMP_LEVEL + ' or more with an empty city tile, for ' + SL.CHAMP_COST + '★. It does not count against the city\'s unit limit.',
+        'Only one champion can be in the field at a time. If it falls, your people mourn for ' + SL.CHAMP_WAIT + ' turns before another can be called.',
+        'Champions have the Heroic ability: they cannot be converted, frozen or pinned, and their death is announced to every player.',
+      ]),
+      table(['', 'Faction', 'Champion', ...STAT_HEAD, 'Abilities', 'Legend'], SL.FACTION_LIST.map(f => { const u = f.champion; return [portrait(u.id, f.id, 0, 48), flink(f.id), unitLink(u.id), ...statCells(u), h('div', null, abChips(u.ab)), h('span', { class: 'dim' }, u.blurb || '')]; }), { sort: true }),
       H3('Super units'),
       P('Super units are worth 250 score, cannot be disbanded and do not count against a city\'s unit limit. The base template is the ', unitLink('colossus'), ':'),
       table(['', 'Unit', ...STAT_HEAD], [[portrait('colossus', null, 0, 52), unitLink('colossus'), ...statCells(SL.UNITS.colossus)]]),
@@ -772,6 +806,7 @@
         'The first Legendary (slot 5): win on Hard or Crazy with 2 of the faction\'s win skins, or win at all once you have all 4.',
         'The second Legendary (slot 10): earn all 4 achievement skins of the faction, or win a Crazy match with it.',
         'Winning on Hard or Crazy (or when nothing is left for your faction) also gives a bonus skin from a random faction.',
+        'The 🎡 Daily Spin on the main menu gives one free skin a day from any faction. Every slot on the wheel is a skin you do not own yet; it lands on Common 46%, Rare 32%, Epic 16% or Legendary 6% of the time. The next spin is ready at midnight, your local time.',
       ]),
       H3('Legendary skins'),
       P('Legendary skins add a glowing aura, special effects and their own decorations to units and cities. Each faction\'s Legendary skins have their own names: see its ', link('faction page', 'factions'), '.'),
@@ -828,6 +863,7 @@
       ['Confirm end turn', 'Ask before ending a turn.'], ['Tile grid', 'Outline every tile.'],
       ['Skin particle effects', 'Sparkles, embers and other effects from Legendary skins.'], ['Glow on ready units & cities', 'Highlights what can still act this turn.'],
       ['3D pop-out pieces', 'Turn off for a flatter, faster look on slow devices.'],
+      ['Realistic Army', 'Draws units as formations of soldiers sized to the troops they stand for (also the ⚔ button or R in a game).'],
       ['Colour-blind palette', 'Red–green safe, blue–yellow safe, or symbols only: each player also gets a symbol.'],
       ['Text size', 'Small to Huge, for every menu and panel.'], ['Reduce motion', 'Removes interface animations.'],
       ['Reset progress', 'Clears unlocked skins and records.'],

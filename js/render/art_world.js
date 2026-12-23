@@ -174,6 +174,45 @@
       case 'customs': at(0, 4, (B, Pyr, Gab, OS) => { B(0, 0, 0, 10, 8, 6, '#f0e6d0'); OS(4.02, -1.2, 1.2, 0, 3.4, '#3a2a1a'); Gab(0, 0, 6, 10, 8, 4, '#2a6ab0', '#f0e6d0'); }); at(9, 6, (B) => { B(0, 0, 0, 2.6, 2.6, 2.6, '#a07040'); B(0, -3, 0, 2.4, 2.4, 2.4, '#b08050'); B(0, -1.5, 2.6, 2.2, 2.2, 2.2, '#a07040'); }); break;
     }
   };
+  // a city's production buildings, as small block models (p, sc: owner colours; icon: a faction hall's emblem)
+  A.drawBuilding = function (ctx, cx, cy, s, look, p, sc, t, icon) {
+    const wall = '#eadcc0', wood = '#9a6a3a', dk = '#3a2a1a', stone = '#a8a8b0';
+    const at = (x, y, fn) => A.isoAt(ctx, cx + x * s, cy + y * s, s, fn);
+    const smoke = (x, y, c) => { ctx.save(); ctx.globalAlpha = 0.4; C(ctx, cx + x * s, cy + (y - (t * 7 % 6)) * s, 2.4 * s, c || '#bbb'); ctx.restore(); };
+    const flag = (x, y, c) => { A.line(ctx, [cx + x * s, cy + y * s, cx + x * s, cy + (y - 14) * s], dk, 0.9 * s); P(ctx, [cx + x * s, cy + (y - 14) * s, cx + (x + 6) * s, cy + (y - 12.5 + Math.sin(t * 3)) * s, cx + x * s, cy + (y - 10) * s], c); };
+    P(ctx, A.diamond(cx, cy + 1 * s, 11 * s, 5.5 * s), 'rgba(40,30,20,0.22)');
+    switch (look) {
+      case 'range': at(-3, -1, (B, Pyr, Gab, OS) => { B(0, 0, 0, 5, 5, 3, wall); Gab(0, 0, 3, 5, 5, 2.4, p, wall); });
+        at(5, 2, (B) => { B(0, 0, 0, 1.6, 5, 4, '#d8b860'); }); C(ctx, cx + 6.2 * s, cy - 1 * s, 2.4 * s, '#f4f0e0', 8); C(ctx, cx + 6.2 * s, cy - 1 * s, 1.5 * s, '#e04a3a', 8); C(ctx, cx + 6.2 * s, cy - 1 * s, 0.6 * s, '#f4f0e0', 6); break;
+      case 'stable': at(0, 0, (B, Pyr, Gab, OS, OF) => { B(0, 0, 0, 9, 7, 5, '#b0603a'); OF(4.52, -1.6, 1.6, 0, 3.6, dk); Gab(0, 0, 5, 9, 7, 3.4, '#7a3a2a', '#b0603a'); });
+        at(7, 3, (B) => { B(0, 0, 0, 2.4, 2.4, 1.8, '#e8c858'); }); for (let i = 0; i < 4; i++) at(-6 + i * 1.6, 4 + i * 0.8, (B) => B(0, 0, 0, 0.6, 0.6, 2.4, wood)); break;
+      case 'armoury': at(0, 0, (B, Pyr, Gab, OS, OF) => { B(0, 0, 0, 8, 6, 5, stone); OF(4.02, -1.2, 1.2, 0, 3.2, dk); B(0, 0, 5, 8.6, 6.6, 1, D(stone, -0.15)); });
+        for (let i = 0; i < 3; i++) { const x = cx + (6 + i * 1.6) * s, y = cy + (2 + i * 0.8) * s; A.line(ctx, [x, y, x, y - 11 * s], wood, 0.8 * s); P(ctx, [x - 0.9 * s, y - 11 * s, x, y - 13.5 * s, x + 0.9 * s, y - 11 * s], '#d0d8e0'); } break;
+      case 'lodge': at(0, 0, (B, Pyr, Gab, OS, OF) => { for (let z = 0; z < 5; z += 1.25) B(0, 0, z, 8, 7, 1.15, z % 2.5 ? '#8a5a2a' : '#7a4a22'); OF(4.02, -1, 1, 0, 3, dk); Gab(0, 0, 5, 8.6, 7.6, 3, '#5a3a1a', '#7a4a22'); });
+        A.line(ctx, [cx - 3 * s, cy - 12 * s, cx - 6 * s, cy - 16 * s, cx - 8 * s, cy - 15 * s], '#efe6cf', 1 * s); A.line(ctx, [cx - 3 * s, cy - 12 * s, cx, cy - 16 * s, cx + 2 * s, cy - 15 * s], '#efe6cf', 1 * s); break;
+      case 'tower': at(0, 0, (B, Pyr, Gab, OS, OF) => { B(0, 0, 0, 6, 6, 13, stone); OF(3.02, -0.6, 0.6, 7, 9, dk); OF(3.02, -1, 1, 0, 3, dk); for (const [f, l] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]]) B(f, l, 13, 1.6, 1.6, 1.6, stone); }); flag(0, -16, p); break;
+      case 'forge': at(0, 0, (B, Pyr, Gab, OS, OF) => { B(0, 0, 0, 8, 7, 5, '#5a5a62'); ctx.save(); ctx.shadowColor = '#ff8a1a'; ctx.shadowBlur = 6; OF(4.02, -1.4, 1.4, 0, 3, '#ff8a1a'); ctx.restore(); Gab(0, 0, 5, 8, 7, 2.6, '#3a3a42', '#5a5a62'); B(-2, -2, 6, 2, 2, 6, '#4a4a4a'); });
+        at(7, 3, (B) => { B(0, 0, 0, 1.6, 1.6, 2, '#3a3a3a'); B(0, 0, 2, 3.2, 1.6, 1, '#5a5a62'); }); smoke(3, -19); break;
+      case 'temple': at(0, 0, (B, Pyr) => { B(0, 0, 0, 11, 9, 1.4, '#e8e0d0'); for (const [f, l] of [[-3.6, -3], [3.6, -3], [-3.6, 3], [3.6, 3]]) B(f, l, 1.4, 1.6, 1.6, 6.4, '#f8f4ea'); B(0, 0, 7.8, 10, 8, 1, '#e8e0d0'); Pyr(0, 0, 8.8, 10, 8, 4, p); }); C(ctx, cx, cy - 18 * s, 1.4 * s, '#ffe680', 6); break;
+      case 'pit': at(0, 1, (B) => { B(0, 0, 0, 12, 10, 0.6, '#d8b878'); }); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, x = Math.cos(a) * 6, y = Math.sin(a) * 3 + 1; at(x, y, (B) => B(0, 0, 0, 0.9, 0.9, 3 + (k % 2), wood)); } flag(-6, -1, '#c02a2a'); break;
+      case 'workshop': at(-1, 0, (B, Pyr, Gab, OS, OF) => { B(0, 0, 0, 8, 7, 4.5, '#c8a070'); OF(4.02, -1.8, 1.8, 0, 3.4, dk); Gab(0, 0, 4.5, 8, 7, 2.6, '#6a4a2a', '#c8a070'); });
+        A.line(ctx, [cx + 6 * s, cy + 2 * s, cx + 6 * s, cy - 14 * s, cx - 2 * s, cy - 17 * s], wood, 1.3 * s); A.line(ctx, [cx - 2 * s, cy - 17 * s, cx - 2 * s, cy - 10 * s], '#3a3a3a', 0.5 * s);
+        ctx.save(); ctx.strokeStyle = '#5a3a1a'; ctx.lineWidth = 1 * s; ctx.beginPath(); ctx.ellipse(cx + 8 * s, cy - 1 * s, 3 * s, 3 * s, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); break;
+      case 'hall': at(0, 0, (B, Pyr, Gab, OS, OF) => { B(0, 0, 0, 7, 12, 4.4, wood); OF(3.52, -1, 1, 0, 3, dk); Gab(0, 0, 4.4, 7.6, 12.6, 3.6, p, wood); B(0, -6, 8, 1, 1, 1.6, sc); B(0, 6, 8, 1, 1, 1.6, sc); }); flag(5, 1, sc); break;
+      case 'pens': for (let k = 0; k < 12; k++) { const side = k / 3 | 0, q = k % 3, x = [-6, 0, 6, 0][side] + [0, 2.4, -2.4, -2.4][side] * (q - 1) * 0 + (side % 2 ? (q - 1) * 4 : 0), y = [-1, -4, -1, 3][side] + (side % 2 ? 0 : (q - 1) * 2.2); at(x, y, (B) => B(0, 0, 0, 0.9, 0.9, 3, wood)); }
+        at(0, 0, (B) => { B(0, 0, 0, 3.4, 1.6, 1.2, '#7a5a3a'); B(0, 0, 1.2, 2.6, 1, 0.3, '#5a8ac8'); }); at(4, -2, (B) => B(0, 0, 0, 2.6, 2.6, 2, '#e8c858')); break;
+      case 'hideout': at(0, 0, (B, Pyr) => { Pyr(0, 0, 0, 10, 9, 9, '#3a3240'); }); P(ctx, [cx - 1.5 * s, cy + 3 * s, cx, cy - 2 * s, cx + 1.5 * s, cy + 3 * s], '#120c14');
+        A.line(ctx, [cx + 5 * s, cy - 8 * s, cx + 8 * s, cy - 13 * s], '#c8d0d8', 1 * s); C(ctx, cx - 6 * s, cy - 1 * s, 1 * s, '#ffb84a', 4); break;
+      case 'aerie': A.line(ctx, [cx - 1 * s, cy + 2 * s, cx - 1 * s, cy - 18 * s], wood, 1.6 * s); A.line(ctx, [cx + 3 * s, cy + 3 * s, cx + 1 * s, cy - 16 * s], wood, 1.2 * s);
+        ctx.save(); ctx.fillStyle = '#7a5a2a'; ctx.beginPath(); ctx.ellipse(cx, cy - 18 * s, 6 * s, 2.6 * s, 0, 0, Math.PI); ctx.fill(); ctx.restore(); A.ell(ctx, cx, cy - 18.5 * s, 5 * s, 1.6 * s, '#5a3a1a');
+        P(ctx, [cx - 4 * s, cy - 22 * s, cx, cy - 20 * s, cx + 4 * s, cy - 22 * s, cx, cy - 19.5 * s], '#f0f0f0'); break;
+      case 'faction': default:
+        at(0, 0, (B, Pyr, Gab, OS, OF) => { B(0, 0, 0, 10, 9, 6, sc); B(0, 0, 6, 10.6, 9.6, 1, D(sc, -0.2)); OF(5.02, -1.4, 1.4, 0, 3.6, dk); B(-1, -1, 7, 6, 6, 5, p); Pyr(-1, -1, 12, 6.6, 6.6, 4.4, D(p, -0.2)); });
+        ctx.save(); ctx.shadowColor = '#fff6c8'; ctx.shadowBlur = 5; C(ctx, cx + 4 * s, cy - 9 * s, 3.4 * s, '#fff6e0', 10); ctx.restore();
+        if (icon) { ctx.font = (4.6 * s).toFixed(1) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(icon, cx + 4 * s, cy - 8.8 * s); }
+        flag(-7, 0, p); break;
+    }
+  };
   A.drawRoad = function (ctx, cx, cy, s, dirs) {
     for (const [dx, dy] of dirs) {
       const ex = cx + (dx - dy) * A.TW / 4 * s, ey = cy + (dx + dy) * A.TH / 4 * s;

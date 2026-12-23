@@ -7,7 +7,7 @@
     del(k) { try { localStorage.removeItem(k); } catch (e) { } },
   };
   SL.store = store;
-  SL.settings = Object.assign({ animSpeed: 1, sound: true, music: true, confirmEnd: false, grid: false, fx: true, fastAI: false, volume: 0.6, cb: 'off', textScale: 1, reduceMotion: false, idleGlow: true, pop: true }, store.get('sl_settings', {}));
+  SL.settings = Object.assign({ animSpeed: 1, sound: true, music: true, confirmEnd: false, grid: false, fx: true, fastAI: false, volume: 0.6, cb: 'off', textScale: 1, reduceMotion: false, idleGlow: true, pop: true, realArmy: false }, store.get('sl_settings', {}));
   SL.saveSettings = () => store.set('sl_settings', SL.settings);
 
   const P = SL.profile = Object.assign({ unlocked: {}, wins: {}, plays: {}, games: 0, totalWins: 0, best: {}, history: [], feats: {}, daily: {}, tutorial: false }, store.get('sl_profile', {}));
@@ -18,7 +18,7 @@
   P.legendaryRule = 'Win a Hard or Crazy match with this faction after unlocking 2 of its skins, or any win once all 4 regular skins are unlocked.';
   P.legendary2Rule = 'Earn all four achievement skins of this faction, or win a Crazy match with it.';
   P.skinRule = idx => idx === 0 ? 'Always available.' : idx === 5 ? P.legendaryRule : idx === 10 ? P.legendary2Rule
-    : idx >= 6 ? 'Earn an achievement while playing this faction (each achievement counts once per faction).' : 'Win a match with this faction (unlocks skins in order).';
+    : idx >= 6 ? 'Earn an achievement while playing this faction (each achievement counts once per faction), or win it on the Daily Spin.' : 'Win a match with this faction (unlocks skins in order), or win it on the Daily Spin.';
   // the second Legendary follows from the achievement set, or a Crazy win
   P.checkLegendary2 = function (fid, crazyWin) {
     const owned = P.unlocked[fid] || [];
@@ -63,7 +63,7 @@
     P.save();
     return out;
   };
-  P.reset = () => { for (const k of ['unlocked', 'wins', 'plays', 'best', 'feats', 'daily']) P[k] = {}; P.games = 0; P.totalWins = 0; P.history = []; P.tutorial = false; P.save(); };
+  P.reset = () => { for (const k of ['unlocked', 'wins', 'plays', 'best', 'feats', 'daily']) P[k] = {}; P.wheel = { last: null, won: [] }; P.games = 0; P.totalWins = 0; P.history = []; P.tutorial = false; P.save(); };
 
   // ---- saves ----
   SL.saves = {

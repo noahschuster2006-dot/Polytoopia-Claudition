@@ -50,6 +50,7 @@
         h('button', { class: 'btn', onclick: () => M.loadGame() }, '💾 Load Game'),
         h('button', { class: 'btn', onclick: () => SL.Editor.open() }, '🗺 World Editor'),
         h('button', { class: 'btn', onclick: () => M.codex() }, '📜 Factions'),
+        SL.Wheel ? h('button', { class: 'btn wheelmenu' + (SL.Wheel.ready() ? ' glow' : ''), onclick: () => SL.Wheel.screen() }, '🎡 Daily Spin', SL.Wheel.ready() ? h('span', { class: 'mini new' }, ' ready!') : null) : null,
         h('button', { class: 'btn', onclick: () => M.collection() }, '🎨 Skin Collection'),
         h('button', { class: 'btn', onclick: () => M.records() }, '🏛 Hall of Records'),
         SL.Feats ? h('button', { class: 'btn', onclick: () => SL.Feats.screen() }, '🏅 Achievements') : null,
@@ -235,7 +236,7 @@
         W.unitPreview(f.uniqueA.id, f.id, bestSkin(f.id), 140, 96),
         h('div', { class: 'nm' }, f.name), h('div', { class: 'bar' }, h('i', { style: `width:${n / SL.SKIN_COUNT * 100}%` })), h('div', { class: 'tr' }, n, '/' + SL.SKIN_COUNT + ' · ', h('span', { class: 'r-Legendary' }, f.legendary.name))));
     }
-    W.show(page('Skin Collection — ' + have + ' / ' + total, M.main, h('div', { class: 'dim' }, 'Every faction has 11 looks: the default, 8 themed skins and 2 Legendary skins with extra detail, glowing auras and particle effects. Win matches to earn skins for the faction you played; earn achievements to unlock the second set. Hard and Crazy wins also drop a bonus pack for a random faction.'), grid));
+    W.show(page('Skin Collection — ' + have + ' / ' + total, M.main, h('div', { class: 'dim' }, 'Every faction has 11 looks: the default, 8 themed skins and 2 Legendary skins with extra detail, glowing auras and particle effects. Win matches to earn skins for the faction you played; earn achievements to unlock the second set. Hard and Crazy wins also drop a bonus pack for a random faction. The Daily Spin on the main menu also gives one free skin from any faction every day.'), grid));
   };
 
   // ---------- records ----------
@@ -267,7 +268,7 @@
 
   // ---------- settings ----------
   M.settingsBody = function () {
-    const S = SL.settings, save = () => { SL.saveSettings(); SL.music.refresh(); if (SL.main.view) { SL.main.view.grid = S.grid; SL.main.view.fxOn = S.fx; } };
+    const S = SL.settings, save = () => { SL.saveSettings(); SL.music.refresh(); if (SL.main.view) { SL.main.view.grid = S.grid; SL.main.view.fxOn = S.fx; SL.main.view.realArmy = S.realArmy; } };
     const tog = k => W.seg([[true, 'On'], [false, 'Off']], S[k], v => { S[k] = v; save(); });
     return h('div', { class: 'form' },
       h('b', null, 'Sound effects'), tog('sound'),
@@ -277,6 +278,7 @@
       h('b', null, 'Skip AI animations'), tog('fastAI'),
       h('b', null, 'Confirm end turn'), tog('confirmEnd'),
       h('b', null, 'Tile grid'), tog('grid'),
+      h('b', null, 'Realistic Army'), h('div', { class: 'col', style: 'gap:4px' }, W.seg([[false, 'Off'], [true, 'On']], !!S.realArmy, v => { S.realArmy = v; save(); }), h('span', { class: 'dim', style: 'font-size:12px' }, 'Units march as companies of small soldiers, sized to their real troop count (120 warriors, 50 riders, 3 catapults…). Zoom in to see them. Toggle in a match with R.')),
       h('b', null, 'Skin particle effects'), tog('fx'),
       h('b', null, 'Glow on ready units & cities'), W.seg([[true, 'On'], [false, 'Off']], S.idleGlow !== false, v => { S.idleGlow = v; save(); }),
       h('b', null, '3D pop-out pieces'), W.seg([[true, 'On'], [false, 'Off (faster)']], S.pop !== false, v => { S.pop = v; save(); SL.Art.popEnabled = v; }),
@@ -294,7 +296,7 @@
       SL.Wiki ? h('div', { class: 'row', style: 'justify-content:space-between;padding:8px 12px;border-radius:12px;background:rgba(255,210,63,.1)' }, h('span', null, 'Want every number and every faction in detail?'), h('button', { class: 'btn gold small', onclick: () => SL.Wiki.open() }, '📖 Open the Game Wiki')) : null,
       sec('The goal', 'Lead your faction from a single capital to rule the Shardlands. In Score Rush you have 30 turns to earn the highest score; in Conquest you must eliminate every rival; in Renown the first to 10,000 points wins; Custom lets you set the rules.'),
       sec('Stars', 'Stars (★) are your currency. Every city produces stars each turn equal to its level (+1 for your capital, plus Workshops, Markets and more). Spend them on technologies, units, buildings and harvesting.'),
-      sec('Cities', 'Harvest resources and build on tiles inside your borders to grow population. When the population bar fills, the city levels up and you choose a reward — Workshops, Walls, Border Growth, Parks, Academies, Citadels or your faction\'s own Super Unit. Cities also buy upgrades like Barracks, Bastions, Shipyards and Sanctums.'),
+      sec('Cities', 'Harvest resources and build on tiles inside your borders to grow population. When the population bar fills, the city levels up and you choose a reward — Workshops, Walls, Border Growth, Parks, Academies, Citadels or your faction\'s own Super Unit. Cities also buy upgrades like Barracks, Bastions, Shipyards and Sanctums, and production buildings: a unit a technology unlocks can only be trained in a city with its building (a Forge for swordsmen, a Siege Workshop for catapults...). Each faction also has its own hall for its faction unit, and any city of level 3+ can call the faction\'s champion. Zoom all the way into a city to open its hub.'),
       sec('Expansion', 'Move a unit onto a village and capture it at the start of your next turn to found a new city. Enemy cities are captured the same way. Examine ruins for treasure, scrolls and recruits.'),
       sec('Units & combat', 'Tap a unit to see where it can move (white dots) and whom it can attack (red rings). Damage depends on attack versus defence, scaled by remaining health. Forests, mountains, water and city walls boost defence once you know the right technology. Melee attackers advance into the tile they clear.'),
       sec('Promotions', 'Units earn experience from kills. At 3, 6 and 10 experience they can be promoted with a choice of Veteran, Brutal, Bulwark, Swift, Keen or Field Medic. The Tactics tech lets you drill units for experience.'),

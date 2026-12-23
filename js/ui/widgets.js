@@ -107,6 +107,9 @@
     };
     return skin.legendary ? W.liveCanvas(w, h2, draw) : W.canvas(w, h2, (c, a, b) => draw(c, a, b, 0));
   };
+  // any building of a city, civic or production, with an icon
+  const CIVIC_ICON = { barracks: '⚔', bastion: '🧱', shipyard: '⚓', sanctum: '✨' };
+  W.bDef = k => SL.CITY_UPGRADES[k] ? Object.assign({ icon: CIVIC_ICON[k] || '🏛' }, SL.CITY_UPGRADES[k]) : (SL.buildingDef(k) || { name: k, icon: '🏛' });
   W.abChips = ab => [...ab].filter(a => a !== 'carry').map(a => h('span', { class: 'chip ab', title: SL.ABILITIES[a].desc }, SL.ABILITIES[a].name));
   W.unitStatLine = d => h('div', { class: 'stats' }, 'HP ', h('b', null, d.hp), ' · ATK ', h('b', null, d.atk), ' · DEF ', h('b', null, d.def), ' · MOVE ', h('b', null, d.mv), ' · RANGE ', h('b', null, d.rng), d.cost ? [' · ', h('span', { class: 'star' }), h('b', null, d.cost)] : ' · Super');
 })(globalThis.SL = globalThis.SL || {});

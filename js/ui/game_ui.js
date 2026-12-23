@@ -4,7 +4,7 @@
   const W = SL.W, h = W.h, G = SL.G, U = SL.U;
   const GUI = SL.GameUI = {};
   GUI.game = () => g;
-  let g = null, view = null, sel = null, busy = false, humanView = null, hud = null, lastOpts = null;
+  let g = null, view = null, sel = null, busy = false, humanView = null, hud = null, lastOpts = null, hubShown = null;
 
   const cur = () => g.players[g.current];
   const isMyTurn = () => g && !g.over && cur().human && !busy;
@@ -18,7 +18,8 @@
     view = SL.main.view;
     humanView = (g.players.find(p => p.human) || g.players[0]).id;
     view.setGame(g, cur().human ? g.current : humanView); view.sound = true;
-    view.grid = SL.settings.grid; view.fxOn = SL.settings.fx;
+    view.grid = SL.settings.grid; view.fxOn = SL.settings.fx; view.realArmy = !!SL.settings.realArmy;
+    view.onHub = c => { if (c && !hubShown && document.getElementById('modal').classList.contains('hidden')) openHub(c, true); };
     W.show(null);
     buildHUD();
     const cap = g.cities.find(c => c.owner === humanView) || g.cities[0];
@@ -50,7 +51,7 @@
         h('div', { class: 'stat' }, h('div', { class: 'k' }, 'Turn'), h('div', { class: 'v', id: 'h-turn' }, '1')),
         h('div', { class: 'stat stars' }, h('div', { class: 'k' }, 'Stars'), h('div', { class: 'v', id: 'h-stars' }, '5')),
         g.flags.weather ? h('div', { class: 'stat season', id: 'h-season', title: '' }, h('div', { class: 'k' }, 'Season'), h('div', { class: 'v' }, '')) : null),
-      h('div', { class: 'corner r' }, g.flags.diplomacy ? h('button', { class: 'iconbtn', id: 'h-diplo', title: 'Diplomacy (D)', onclick: openDiplomacy }, '🤝') : null, h('button', { class: 'iconbtn', title: 'Tech tree (T)', onclick: openTech }, '🔬'), SL.Wiki ? h('button', { class: 'iconbtn', title: 'Game wiki (F1)', onclick: openWiki }, '📖') : null, h('button', { class: 'iconbtn', title: 'Zoom in', onclick: () => view.zoomAt(1.2, view.W / 2, view.H / 2) }, '+'), h('button', { class: 'iconbtn', title: 'Zoom out', onclick: () => view.zoomAt(1 / 1.2, view.W / 2, view.H / 2) }, '−')),
+      h('div', { class: 'corner r' }, g.flags.diplomacy ? h('button', { class: 'iconbtn', id: 'h-diplo', title: 'Diplomacy (D)', onclick: openDiplomacy }, '🤝') : null, h('button', { class: 'iconbtn', title: 'Tech tree (T)', onclick: openTech }, '🔬'), SL.Wiki ? h('button', { class: 'iconbtn', title: 'Game wiki (F1)', onclick: openWiki }, '📖') : null, h('button', { class: 'iconbtn' + (SL.settings.realArmy ? ' on' : ''), id: 'h-army', title: 'Realistic Army (R): show units as companies of soldiers', onclick: () => toggleArmy() }, '⚔'), h('button', { class: 'iconbtn', title: 'Zoom in', onclick: () => view.zoomSmooth(1.5, view.W / 2, view.H / 2) }, '+'), h('button', { class: 'iconbtn', title: 'Zoom out', onclick: () => view.zoomSmooth(1 / 1.5, view.W / 2, view.H / 2) }, '−')),
       h('div', { id: 'h-info', class: 'infopanel panel hidden' }),
       h('button', { class: 'btn nextunit small', id: 'h-next', onclick: nextUnit }, 'Next unit ⟳'),
       h('button', { class: 'btn primary endturn', id: 'h-end', onclick: endTurnClick }, 'End Turn'),
@@ -163,7 +164,7 @@
     const own = u.owner === g.current && mine;
     box.append(W.unitPreview(u.type, p.faction, p.skin, 92, 92, { boat: u.boat, live: true }));
     const body = h('div', { class: 'body' });
-    body.append(h('div', { class: 'title' }, s.name, SL.Wiki ? h('button', { class: 'wkbtn', title: 'Read about this unit in the wiki', onclick: () => SL.Wiki.open('unit', u.type) }, '📖') : null, u.boat ? h('span', { class: 'dim', style: 'font-size:12px' }, '(' + def.name + ')') : null, def.unique ? h('span', { class: 'chip' }, 'Unique') : null, def.super ? h('span', { class: 'chip r-Legendary' }, 'Super') : null, ownerTag(u.owner)));
+    body.append(h('div', { class: 'title' }, s.name, SL.Wiki ? h('button', { class: 'wkbtn', title: 'Read about this unit in the wiki', onclick: () => SL.Wiki.open('unit', u.type) }, '📖') : null, u.boat ? h('span', { class: 'dim', style: 'font-size:12px' }, '(' + def.name + ')') : null, def.champion ? h('span', { class: 'chip champchip' }, '♛ Champion') : def.fbUnit ? h('span', { class: 'chip' }, 'Faction unit') : def.unique ? h('span', { class: 'chip' }, 'Unique') : null, def.super ? h('span', { class: 'chip r-Legendary' }, 'Super') : null, ownerTag(u.owner)));
     body.append(h('div', { class: 'stats' }, 'HP ', h('b', null, u.hp + '/' + s.maxHp), ' · ATK ', h('b', null, +s.atk.toFixed(1)), ' · DEF ', h('b', null, +s.def.toFixed(1)), ' · MOVE ', h('b', null, s.mv), ' · RANGE ', h('b', null, s.rng), ' · XP ', h('b', null, u.xp + (u.promos.length < 3 ? '/' + SL.PROMO_XP[u.promos.length] : '')),
       u.promos.length ? [' · ', h('span', { class: 'gold' }, u.promos.map(k => SL.PROMOTIONS[k].name).join(', '))] : null,
       u.frozen ? h('span', { class: 'chip' }, '❄ Frozen') : null, u.poison ? h('span', { class: 'chip' }, '☠ Poisoned') : null));
@@ -192,24 +193,22 @@
     const need = G.cityNeed(g, c);
     body.append(h('div', { class: 'row' }, h('div', { class: 'bar grow' }, h('i', { style: `width:${c.pop / need * 100}%` })), h('span', { class: 'dim', style: 'font-size:12px' }, 'Pop ' + c.pop + '/' + need)));
     if (c.owner >= 0) body.append(h('div', { class: 'stats' }, 'Income ', h('b', { class: 'gold' }, '+' + G.cityIncome(g, c) + '★'), ' · Units ', h('b', null, G.supported(g, c) + '/' + G.unitCap(g, c)),
-      Object.keys(c.upgrades).length ? ' · ' + Object.keys(c.upgrades).map(k => SL.CITY_UPGRADES[k].name).join(', ') : '', c.workshop ? ' · Workshop' : '', c.park ? ' · Park' : '', c.citadel ? ' · Citadel' : ''));
+      c.workshop ? ' · Workshop' : '', c.park ? ' · Park' : '', c.citadel ? ' · Citadel' : ''));
+    const blt = G.cityBuildings(c);
+    if (blt.length) body.append(h('div', { class: 'bchips' }, ...blt.map(k => { const b = W.bDef(k); return h('span', { class: 'chip bchip' + (k.includes(':') ? ' fbchip' : ''), title: b.desc || '' }, (b.icon || '🏛') + ' ' + b.name); })));
+    body.append(h('button', { class: 'act hubbtn', title: 'Open the city hub (or zoom all the way in on the city)', onclick: () => openHub(c) }, '🏛 City hub'));
     if (own) {
       if (c.pending.length) body.append(h('button', { class: 'btn gold small', onclick: () => rewardModal(c) }, '▲ Choose level ' + c.pending[0] + ' reward'));
       const canT = G.canTrainAt(g, c);
-      const train = h('div', { class: 'train' });
-      for (const o of G.trainable(g, c)) {
-        const d = SL.UNITS[o.type];
-        train.append(h('button', { class: 'act', disabled: !canT || cur().stars < o.cost, title: d.name + ' — HP ' + d.hp + ' ATK ' + d.atk + ' DEF ' + d.def + ' MOVE ' + d.mv + ' RANGE ' + d.rng + '\n' + d.ab.map(a => SL.ABILITIES[a].name).join(', '), onclick: () => doTrain(c, o.type) },
-          W.unitPreview(o.type, p.faction, p.skin, 54, 50, { bg: false }), h('span', { class: 'nm' }, d.name), h('span', { class: 'c' }, '★' + o.cost)));
-      }
-      body.append(h('div', { class: 'dim', style: 'font-size:12px' }, canT ? 'Train a unit:' : (G.unitAt(g, c.x, c.y) ? 'Move the unit out of the city to train.' : 'Unit limit reached — level up the city.')), train);
+      body.append(h('div', { class: 'dim', style: 'font-size:12px' }, canT ? 'Train a unit:' : (G.unitAt(g, c.x, c.y) ? 'Move the unit out of the city to train.' : 'Unit limit reached — level up the city.')), trainGrid(c, canT));
       const ws = G.wonderStatus(g, c);
       if (ws && !ws.built) body.append(h('div', { class: 'actions' }, h('button', { class: 'act wonderbtn', disabled: !ws.ok, title: SL.WONDER_BONUS[ws.w.bonus].desc + ' +' + SL.WONDER_SCORE + ' score.' + (ws.ok ? '' : ' ' + ws.why), onclick: () => { if (G.buildWonder(g, c.id)) { W.toast('✦ The ' + ws.w.name + ' rises over ' + c.name + '!'); view.confetti(c.x, c.y); view.ring(c.x, c.y, '#ffe680', 4, true); afterAction(); reselect(); } } }, '✦ Build ' + ws.w.name, h('span', { class: 'c' }, '★' + SL.WONDER_COST)), h('span', { class: 'dim', style: 'font-size:11px' }, SL.WONDER_BONUS[ws.w.bonus].name + ': ' + SL.WONDER_BONUS[ws.w.bonus].desc)));
       const ups = G.cityUpgrades(g, c);
       if (ups.length) {
         const row = h('div', { class: 'actions' });
-        for (const up of ups) row.append(h('button', { class: 'act', disabled: !up.ok, title: up.desc + (G.has(g, c.owner, up.tech) ? '' : ' (requires ' + SL.techName(g.players[c.owner].faction, up.tech) + ')'), onclick: () => { if (G.buyUpgrade(g, c.id, up.id)) { SL.sfx('coin'); refresh(); } } }, up.name, h('span', { class: 'c' }, '★' + up.cost)));
-        body.append(row);
+        row.classList.add('bldrow');
+        for (const up of ups) row.append(h('button', { class: 'act sm' + (up.mil ? ' bldbtn' : ''), disabled: !up.ok, title: up.desc + (G.has(g, c.owner, up.tech) ? '' : ' (requires ' + SL.techName(g.players[c.owner].faction, up.tech) + ')'), onclick: () => buyBuilding(c, up) }, up.icon ? up.icon + ' ' : '', up.name, h('span', { class: 'c' }, '★' + up.cost)));
+        body.append(h('div', { class: 'dim', style: 'font-size:12px' }, 'Build in this city:'), row);
       }
     }
     box.append(body);
@@ -275,9 +274,96 @@
     afterAction();
     if (G.unit(g, u.id)) select('unit', u.x, u.y); else deselect();
   }
+  // the city's training buttons: units it can train, units whose building it lacks, and the champion
+  function trainGrid(c, canT) {
+    const p = g.players[c.owner], train = h('div', { class: 'train' });
+    const opts = G.trainOptions(g, c).sort((a, b) => (b.champion ? 1 : 0) - (a.champion ? 1 : 0) || (b.ok - a.ok));
+    for (const o of opts) {
+      const d = SL.UNITS[o.type], b = o.home ? W.bDef(o.home) : null;
+      const why = o.champion ? o.why : !o.ok ? 'Build ' + (/^[AEIOU]/.test(b.name) ? 'an ' : 'a ') + b.name + ' in this city to train ' + d.name + 's here.' : '';
+      const tip = d.name + (o.champion ? ' (champion)' : '') + ' — HP ' + d.hp + ' ATK ' + d.atk + ' DEF ' + d.def + ' MOVE ' + d.mv + ' RANGE ' + d.rng + '\n' + d.ab.map(a => SL.ABILITIES[a].name).join(', ') + (d.blurb ? '\n' + d.blurb : d.role ? '\n' + d.role : '') + (why ? '\n🔒 ' + why : '');
+      const canChamp = o.champion && o.ok;
+      train.append(h('button', { class: 'act' + (o.champion ? ' champ' : '') + (o.ok ? '' : ' locked'), disabled: !o.ok || !(canT || canChamp && !G.unitAt(g, c.x, c.y)) || cur().stars < o.cost, title: tip, onclick: () => doTrain(c, o.type) },
+        W.unitPreview(o.type, p.faction, p.skin, 54, 50, { bg: false }), h('span', { class: 'nm' }, (o.champion ? '★ ' : '') + d.name), o.ok ? h('span', { class: 'c' }, '★' + o.cost) : h('span', { class: 'lockc' }, '🔒 ' + (o.champion ? 'Champion' : b.name))));
+    }
+    return train;
+  }
+  function buyBuilding(c, up) {
+    if (!G.buyUpgrade(g, c.id, up.id)) return;
+    SL.sfx('build'); view.burst(c.x, c.y, '#ffd84a', (up.icon || '') + ' ' + up.name);
+    refresh();
+    if (hubShown === c.id) openHub(c);
+  }
+  // ---------------- the city hub: the city up close, its buildings, training and garrison ----------------
+  // the city's neighbour tiles in the hub picture, front ones first so they get the first buildings
+  const HUB_SPOTS = [[-66, 33], [66, 33], [-132, 0], [132, 0], [0, 66], [-66, -33], [66, -33], [0, -66], [-198, 33], [198, 33], [-132, 66], [132, 66]];
+  function hubScene(c, w, hh) {
+    const p = c.owner >= 0 ? g.players[c.owner] : null, fid = p ? p.faction : g.map.tiles[c.y * g.map.w + c.x].biome;
+    const skin = p ? SL.getSkin(fid, p.skin) : SL.getSkin(fid, 0), f = SL.FACTIONS[fid], A = SL.Art;
+    const props = view.cityProps(c);
+    return W.liveCanvas(w, hh, (ctx, cw, ch, t) => {
+      const sky = ctx.createLinearGradient(0, 0, 0, ch); sky.addColorStop(0, '#9fd8f0'); sky.addColorStop(1, '#e8f4d8'); ctx.fillStyle = sky; ctx.fillRect(0, 0, cw, ch);
+      const cx = cw / 2, cy = ch * 0.56, bl = view.biomeLook(g.map.tiles[c.y * g.map.w + c.x].biome);
+      // the city's ground: its own tile and a ring of land around it
+      for (let r = 2; r >= 0; r--) for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const x = cx + (dx - dy) * 66, y = cy + (dx + dy) * 33; A.drawLandBlock(ctx, x, y, 2.06, r ? U.shade(bl.ground, -0.04 * r) : bl.ground, (dx * 7 + dy * 3 + 9) | 0); }
+      ctx.save(); ctx.globalAlpha = 0.25; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(cx, cy + 4, 70, 30, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      const ordered = props.slice(0, HUB_SPOTS.length).map((b, i) => [b, HUB_SPOTS[i], W.bDef(b.k)]);
+      const back = ordered.filter(o => o[1][1] < 0), front = ordered.filter(o => o[1][1] >= 0);
+      const bld = ([b, [bx, by]]) => A.drawBuilding(ctx, cx + bx, cy + by, 2.3, b.look, skin.primary, skin.secondary, t, b.icon);
+      back.forEach(bld);
+      A.drawCity(ctx, cx, cy, 2.1, { style: f.city, level: c.level, primary: skin.primary, secondary: skin.secondary, capital: c.capital && c.owner === c.founder, walls: c.walls, legendary: skin.legendary, aura: skin.aura, deco: skin.deco, t, ground: bl.ground });
+      if (c.wonder) { const wd = SL.WONDERS[c.wonder], wsk = SL.getSkin(c.wonder, 0); A.drawWonder(ctx, cx + 40, cy - 6, 2.6, wd.shape, wsk.primary, wsk.secondary, t); }
+      front.forEach(bld);
+      ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,20,30,0.75)'; ctx.fillStyle = '#fff';
+      for (const [b, [bx, by], nm] of ordered) { const tx = nm ? nm.name : ''; ctx.strokeText(tx, cx + bx, cy + by + 26); ctx.fillText(tx, cx + bx, cy + by + 26); }
+      if (!ordered.length) { ctx.font = 'bold 13px sans-serif'; ctx.strokeText('No buildings yet', cx, ch - 14); ctx.fillText('No buildings yet', cx, ch - 14); }
+    });
+  }
+  function openHub(c, fromZoom) {
+    const own = c.owner === g.current && c.owner === humanView && cur().human;
+    const p = c.owner >= 0 ? g.players[c.owner] : null;
+    const known = c.owner === humanView || view.canSee(c.x, c.y);
+    hubShown = c.id;
+    const need = G.cityNeed(g, c);
+    const head = h('div', { class: 'hubhead' },
+      h('h2', null, (c.capital && c.owner === c.founder ? '♛ ' : '') + c.name),
+      h('span', { class: 'chip' }, 'Level ' + c.level), p ? ownerTag(c.owner) : h('span', { class: 'chip' }, 'Unclaimed'), c.walls ? h('span', { class: 'chip' }, '🧱 Walls') : null,
+      p ? h('span', { class: 'chip gold' }, '+' + G.cityIncome(g, c) + '★ a turn') : null,
+      h('span', { class: 'chip' }, '👥 Pop ' + c.pop + '/' + need), p ? h('span', { class: 'chip' }, '⚔ Units ' + G.supported(g, c) + '/' + G.unitCap(g, c)) : null);
+    const body = h('div', { class: 'hubbody' });
+    const left = h('div', { class: 'hubleft' }, hubScene(c, 440, 280));
+    if (c.wonder) { const wd = SL.WONDERS[c.wonder]; left.append(h('div', { class: 'gold', style: 'font-size:13px' }, '✦ ' + wd.name + ' — ' + SL.WONDER_BONUS[wd.bonus].desc)); }
+    // the garrison: who stands in and around the city, and whom it supports
+    const here = g.units.filter(u => U.dist(u.x, u.y, c.x, c.y) <= 1 && !G.hidden(g, humanView, u));
+    const homed = p ? g.units.filter(u => u.home === c.id && u.owner === c.owner) : [];
+    if (known && here.length) left.append(h('div', null, h('b', null, 'Around the city'), h('div', { class: 'hubunits' }, here.map(u => { const d = SL.UNITS[u.type], q = u.owner >= 0 ? g.players[u.owner] : null; return h('span', { class: 'chip', title: d.name + ' ' + u.hp + '/' + G.stats(g, u).maxHp + ' HP' }, (u.owner === c.owner ? '' : '⚠ ') + d.name + ' · ' + u.hp + '♥'); }))));
+    if (own && homed.length) left.append(h('div', { class: 'dim', style: 'font-size:12px' }, 'Supports: ' + homed.map(u => SL.UNITS[u.type].name).join(', ')));
+    const right = h('div', { class: 'hubright' });
+    // buildings: what stands, and (for your own city) what can be built
+    const built = G.cityBuildings(c);
+    const fid = p && p.faction;
+    right.append(h('h3', null, '🏛 Buildings'));
+    const bl = h('div', { class: 'hubblist' });
+    if (!known) bl.append(h('div', { class: 'dim' }, 'Scout the city to see what stands inside.'));
+    else for (const k of built) { const b = W.bDef(k), tr = fid ? SL.buildingTrains(k, fid).filter(t => !SL.UNITS[t].tech || G.has(g, c.owner, SL.UNITS[t].tech)) : []; bl.append(h('div', { class: 'hubb built' }, h('span', { class: 'bi' }, b.icon || '🏛'), h('div', null, h('b', null, b.name), h('div', { class: 'dim' }, tr.length ? 'Trains ' + tr.map(t => SL.UNITS[t].name).join(', ') : (b.desc || ''))), h('span', { class: 'ok' }, '✓'))); }
+    if (own) for (const up of G.cityUpgrades(g, c)) bl.append(h('div', { class: 'hubb' }, h('span', { class: 'bi' }, up.icon || W.bDef(up.id).icon || '🏛'), h('div', null, h('b', null, up.name), h('div', { class: 'dim' }, up.desc)), h('button', { class: 'act', disabled: !up.ok, onclick: () => buyBuilding(c, up) }, 'Build', h('span', { class: 'c' }, '★' + up.cost))));
+    if (own && known) {
+      const locked = G.buildingsFor(g, c.owner).length === 0 && !built.length;
+      if (locked) bl.append(h('div', { class: 'dim', style: 'font-size:12px' }, 'Research technologies to unlock buildings: each one lets this city train a new kind of unit.'));
+    }
+    right.append(bl);
+    if (own) {
+      const canT = G.canTrainAt(g, c);
+      right.append(h('h3', null, '⚔ Train'), h('div', { class: 'dim', style: 'font-size:12px' }, canT ? 'Units this city can train now, and the ones a building would add:' : (G.unitAt(g, c.x, c.y) ? 'Move the unit out of the city to train.' : 'Unit limit reached — level up the city.')), trainGrid(c, canT));
+      if (c.pending.length) right.append(h('button', { class: 'btn gold small', onclick: () => { W.closeModal(); hubShown = null; rewardModal(c); } }, '▲ Choose level ' + c.pending[0] + ' reward'));
+    }
+    body.append(left, right);
+    W.modal(h('div', { class: 'mbox panel hub' }, head, body, h('div', { class: 'row', style: 'justify-content:flex-end' }, h('button', { class: 'btn', onclick: () => { W.closeModal(); hubShown = null; } }, 'Close'))), () => { hubShown = null; });
+    if (fromZoom) SL.sfx('select');
+  }
   function doTrain(c, type) {
     const u = G.train(g, c.id, type);
-    if (u) { SL.sfx('coin'); afterAction(); select('unit', c.x, c.y); }
+    if (u) { SL.sfx('coin'); if (hubShown != null) { W.closeModal(); hubShown = null; } afterAction(); select('unit', c.x, c.y); }
   }
   function doTile(x, y, id) {
     if (G.doTileAction(g, g.current, x, y, id)) { SL.sfx('coin'); view.burst(x, y, '#7ee06a', id === 'harvest' ? '+pop' : '✓'); afterAction(); select('tile', x, y); }
@@ -292,6 +378,9 @@
     const evs = g.events; g.events = [];
     for (const e of evs) {
       if (e.type === 'levelup' && e.owner === g.current && cur().human) { const c = G.city(g, e.city); W.toast('🎉 ' + c.name + ' reached level ' + c.level + '!'); setTimeout(() => { if (!document.querySelector('#modal:not(.hidden)')) rewardModal(c); }, 250); }
+      else if (e.type === 'champion' && view.canSee(e.x, e.y)) { SL.sfx('unlock'); view.ring(e.x, e.y, '#ffe04a', 4, true); view.sparkles(e.x, e.y, '#ffe680', 22); view.confetti(e.x, e.y); if (e.owner === humanView) banner('♛ ' + SL.UNITS[e.utype].name, '#ffe04a'); else W.toast('♛ ' + g.players[e.owner].name + ' called their champion, ' + SL.UNITS[e.utype].name + '!'); }
+      else if (e.type === 'rebirth') { if (view.canSee(e.x, e.y)) { SL.sfx('grow'); view.ring(e.x, e.y, '#bff0ff', 4, true); view.sparkles(e.x, e.y, '#e0f8ff', 20); view.burst(e.x, e.y, '#bff0ff', 'Reborn!'); } }
+      else if (e.type === 'terraform' && e.owner === humanView && e.tiles.length >= 3) W.toast('🌿 The land around ' + G.city(g, e.city).name + ' takes on your homeland\'s look.');
       else if (e.type === 'eliminated') { W.toast('☠ ' + g.players[e.pid].name + ' has been destroyed!'); }
       else if (e.type === 'capture' && e.prev === humanView && !human) { W.toast('⚠ ' + G.city(g, e.city).name + ' was captured by ' + g.players[e.owner].name + '!'); }
       else if (e.type === 'contact' && (e.a === humanView || e.b === humanView)) { const o = g.players[e.a === humanView ? e.b : e.a]; SL.sfx('diplo'); W.toast('🕊 You met ' + o.name + ' — a ' + SL.DIPLO.CEASE + '-turn truce begins. Open 🤝 to negotiate.'); }
@@ -418,10 +507,16 @@
     else if (k === 'n' || k === 'N') nextUnit();
     else if (k === 't' || k === 'T') openTech();
     else if ((k === 'd' || k === 'D') && g.flags.diplomacy) openDiplomacy();
-    else if (k === '+' || k === '=') view.zoomAt(1.2, view.W / 2, view.H / 2);
-    else if (k === '-') view.zoomAt(1 / 1.2, view.W / 2, view.H / 2);
+    else if (k === '+' || k === '=') view.zoomSmooth(1.5, view.W / 2, view.H / 2);
+    else if (k === '-') view.zoomSmooth(1 / 1.5, view.W / 2, view.H / 2);
     else if (k === 'F1' && SL.Wiki) { e.preventDefault(); openWiki(); }
+    else if (k === 'r' || k === 'R') toggleArmy();
   };
+  function toggleArmy() {
+    SL.settings.realArmy = !SL.settings.realArmy; SL.saveSettings(); view.realArmy = SL.settings.realArmy;
+    const b = document.getElementById('h-army'); if (b) b.classList.toggle('on', view.realArmy);
+    W.toast(view.realArmy ? '⚔ Realistic Army on: zoom in to see the troops' : 'Realistic Army off'); SL.sfx('click');
+  }
   // the wiki opens on whatever is selected: a unit's page, or the faction you play
   function openWiki() {
     const u = sel && sel.kind === 'unit' ? G.unit(g, sel.uid) : null;

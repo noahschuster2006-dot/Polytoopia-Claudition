@@ -89,6 +89,82 @@
   const HEAD_DECO = new Set(['crown', 'halo', 'witch', 'skull', 'visor', 'goggles', 'wideHat', 'bandana', 'tricorn', 'helmetDive', 'masquerade', 'headband', 'feathercap', 'tiara', 'icecrown', 'dragonhat', 'dragonhelm', 'nemes', 'laurelGold', 'mask', 'foxmask', 'circlet', 'hood', 'leafy', 'beard', 'eyes', 'tentacles', 'pumpkin', 'pixel', 'flower', 'wraps']);
 
   // Resolve how a unit of a faction+skin looks
+  // ---------------- outfits ----------------
+  // Every class dresses differently (helmet, torso, legs, arms, what it carries on its back, hair),
+  // and every faction dresses its classes in its own culture's metal, cloth and helmet shapes.
+  const FAM = {
+    north: ['valdren', 'seluun', 'tsurai', 'ilvak', 'skaldheim', 'rimehold', 'durgrim'],
+    east: ['tenmori', 'pandrel', 'yunari', 'longwei', 'kitsuneya'],
+    classic: ['marovia', 'aetherion', 'titanforge', 'atlantar'],
+    desert: ['ashkari', 'haldune', 'khemetra', 'oruvan'],
+    jungle: ['quilloa', 'zambaru', 'ixtaca', 'koralai', 'ombasi', 'kethari', 'teokan', 'tamberu', 'xochital', 'garudan', 'kaskara'],
+    celt: ['lumeri', 'brakka', 'rhunvale', 'tuathan', 'mossgarde'],
+    dark: ['necrovar', 'infernus', 'vorgoth', 'sanguine', 'blightspawn', 'hexmire', 'gloomreach', 'dreadforge', 'abyssal', 'voidborn'],
+    fey: ['sylvanari', 'faelight', 'merrowyn', 'oakenkin', 'prismari', 'burrowmere'],
+  };
+  const FAM_OF = {}; for (const k in FAM) for (const f of FAM[k]) FAM_OF[f] = k; // anyone else: west
+  const METAL = { north: '#9aa3ad', east: null, classic: '#c9a43a', desert: '#c8a860', jungle: '#8a5a3a', celt: '#b08a40', dark: '#4a4a54', fey: '#dce4ec', west: '#b8c0ca' };
+  const HAIR = { valdren: '#e0b050', skaldheim: '#d8a040', rimehold: '#eef4ff', lumeri: '#f0e0a0', rhunvale: '#c0602a', tuathan: '#d06a2a', mossgarde: '#8a5a2a', sylvanari: '#f0e8c0', faelight: '#ff9ad8', hollenvar: '#c89040', bellacor: '#8a5a2a', durgrim: '#c86a2a', burrowmere: '#8a5a2a', merrowyn: '#3ac0b0', sanguine: '#1a1a1a', velloran: '#4a2a1a' };
+  const HAIR_FAM = { north: '#c8903a', east: '#1a1a1a', classic: '#4a2a1a', desert: '#1a1410', jungle: '#1a1410', celt: '#a0502a', dark: '#2a2a2a', fey: '#e8e0b0', west: '#6a4a2a' };
+  // class: [helmet role, torso, legs, arms, back]
+  const KIT = {
+    warrior: [null, 'tunic', null, 'bare', null], archer: ['hoodr', 'jerkin', null, 'sleeve', 'quiver'], skirmisher: ['band', 'vest', 'kilt', 'bare', 'javelins'],
+    spearman: ['kettle', 'quilted', null, 'sleeve', null], defender: ['closed', 'plate', 'greaves', 'steel', null], swordsman: ['crest', 'mail', null, 'steel', null],
+    berserker: ['wild', 'bare', 'fur', 'bare', null], crossbowman: ['sallet', 'jack', null, 'sleeve', 'bolts'], mystic: ['cowl', null, null, 'sleeve', null],
+    herald: ['plumed', 'tabard', null, 'sleeve', null], assassin: ['masked', 'dark', null, 'dark', null], sapper: ['gogcap', 'apron', null, 'bare', 'satchel'],
+    scout: ['featcap', 'leather', null, 'sleeve', 'cloak'], rider: ['open', 'leather', null, 'sleeve', null], knight: ['great', 'plate', 'greaves', 'steel', 'cloak'],
+  };
+  // a culture's helmet for each role
+  const HELMS = {
+    west: { hoodr: 'hood2', band: 'band', kettle: 'kettle', closed: 'closed', crest: 'crest', wild: 'wild', cowl: 'hood', plumed: 'plumed', masked: 'masked', gogcap: 'gogcap', featcap: 'feathercap', open: 'open', great: 'greathelm', sallet: 'sallet' },
+    north: { kettle: 'fur', sallet: 'open', closed: 'spectacle', crest: 'open', plumed: 'horned', great: 'spectacle' },
+    east: { kettle: 'brim', sallet: 'brim', closed: 'kabuto', crest: 'kabuto', open: 'kabuto', great: 'kabuto', plumed: 'kabuto', featcap: 'brim' },
+    classic: { kettle: 'open', sallet: 'open', closed: 'corinth', crest: 'crest', open: 'crest', great: 'corinth', plumed: 'crest' },
+    desert: { kettle: 'turban', sallet: 'turbanhelm', closed: 'turbanhelm', crest: 'turbanhelm', open: 'turbanhelm', great: 'turbanhelm', featcap: 'turban', hoodr: 'turban' },
+    jungle: { hoodr: 'band', kettle: 'band', sallet: 'band', closed: 'jaguar', crest: 'feather', open: 'band', great: 'eagle', plumed: 'feather', featcap: 'feather', gogcap: 'band' },
+    celt: { kettle: 'cap', sallet: 'cap', closed: 'open', crest: 'open', great: 'open', featcap: 'cap' },
+    dark: { kettle: 'spikehelm', sallet: 'spikehelm', closed: 'darkhelm', crest: 'spikehelm', open: 'spikehelm', great: 'darkhelm', plumed: 'spikehelm' },
+    fey: { kettle: 'cap', sallet: 'cap', closed: 'elfhelm', crest: 'elfhelm', open: 'elfhelm', great: 'elfhelm', plumed: 'elfhelm' },
+  };
+  // torsos a culture swaps
+  const TORSO_FAM = { east: { plate: 'lamellar', mail: 'lamellar', quilted: 'quilted' }, classic: { plate: 'cuirass', mail: 'linen' }, jungle: { plate: 'quilted', mail: 'quilted', jack: 'vest', leather: 'vest' }, dark: { quilted: 'jack' }, desert: { quilted: 'robecoat', leather: 'robecoat' } };
+  // heads that are the people themselves (ears, beaks, skulls...): kept on every class, with a cap or helmet on top
+  const SPECIES = new Set(['ears', 'beak', 'fins', 'antennae', 'tentacles', 'tusks', 'devil', 'skull', 'ratears', 'eyes', 'crystal', 'leafy', 'curly', 'halo', 'spikes', 'jackal', 'bullhorns', 'pumpkin', 'pixel']);
+  const TOPPER = { kettle: 'tophelm', sallet: 'tophelm', crest: 'topcrest', closed: 'tophelm', open: 'tophelm', great: 'topcrest', plumed: 'topcrest', band: 'topband', masked: 'topband', hoodr: 'topcap', featcap: 'topcap', gogcap: 'topcap', cap: 'topcap' };
+  // heads hair shows under (the rest cover it)
+  const HAIR_SHOWS = new Set(['band', 'headband', 'bandana', 'cap', 'feathercap', 'gogcap', 'goggles', 'circlet', 'laurel', 'laurelGold', 'flower', 'feather', 'beret', 'sunburst', 'quetzal', 'wild', 'open', 'crest', 'horned', 'wingedhelm', 'antlers', 'tiara', 'brim', 'conical', 'mane', 'veil', 'masked']);
+  const TOPWEAR = new Set(['crown', 'circlet', 'tiara', 'laurel', 'laurelGold', 'flower', 'halo', 'feather', 'beret', 'band', 'headband', 'bandana', 'goggles']);
+  const COVERS = new Set(['hood', 'hood2', 'masked', 'gasmask', 'veil', 'closed', 'corinth', 'greathelm', 'darkhelm', 'bearhead', 'jaguar', 'eagle']);
+  const HELM_ALIAS = { winged: 'wingedhelm', great: 'greathelm', cowl: 'hood', crown: 'crown', wrap: 'wrap', fur: 'fur' };
+  const TORSO_ALIAS = { deel: 'robecoat', wrapper: 'sash', gown: 'silk', woad: 'bare', bearskin: 'furs', pelt: 'furs', waistcoat: 'vest', gems: 'gems', coral: 'scale', void: 'void' };
+  function outfitOf(def, f, look, head, type) {
+    if (look.body && look.body !== 'humanoid') return null;
+    const cls = def.baseType || type, fam = FAM_OF[f.id] || 'west';
+    const kit = KIT[cls] || (def.wild ? null : KIT.warrior);
+    const o = { fam, metal: METAL[fam], hair: HAIR[f.id] || HAIR_FAM[fam], torso: null, legs: null, arms: null, back: null, head, helm2: null };
+    if (kit) {
+      const [role, torso, legs, arms, back] = kit;
+      o.torso = torso && ((TORSO_FAM[fam] || {})[torso] || torso); o.legs = legs; o.arms = arms; o.back = back;
+      if (role && head === f.head && !look.head && !look.jackal && !look.horns && !look.hooded && !look.gills && !look.tusks) {
+        const key = (HELMS[fam] || {})[role] || HELMS.west[role];
+        if (SPECIES.has(head)) o.helm2 = TOPPER[role] || null;
+        else o.head = key;
+      }
+    }
+    if (look.helm && head === f.head) {
+      const k = HELM_ALIAS[look.helm] || look.helm;
+      if (k === head) { o.head = head; o.helm2 = null; }
+      else if (SPECIES.has(head) && !SPECIES.has(k)) { o.head = head; o.helm2 = TOPWEAR.has(k) ? k : TOPPER[look.helm] || TOPPER[k] || null; if (!o.helm2) o.head = k; }
+      else o.head = k;
+    }
+    if (look.torso) o.torso = TORSO_ALIAS[look.torso] || look.torso;
+    if (look.back) o.back = look.back;
+    if (look.robe) o.torso = null;
+    if (o.metal == null) o.metal = null; // east: lacquer in the faction colour (worked out in resolve)
+    if (fam === 'jungle' && o.arms === 'steel') o.arms = 'bare';
+    if (fam === 'east' && o.arms === 'steel') o.arms = 'lacquer';
+    return o;
+  }
   A.resolve = function (type, fid, skin) {
     const def = SL.UNITS[type], f = SL.FACTIONS[fid];
     skin = skin || SL.getSkin(fid, 0);
@@ -102,6 +178,8 @@
     if (look.gills) head = 'fins';
     if (look.tusks) head = 'tusks';
     if (look.head) head = look.head;
+    const out = outfitOf(def, f, look, head, type);
+    if (out) head = out.head;
     let mount = look.mount;
     if (mount === 'horse') mount = f.mount && !['turtle', 'broom', 'mech', 'dolphin', 'seahorse', 'eel', 'moth', 'bird'].includes(f.mount) ? f.mount : 'horse';
     if (look.light && mount) mount = mount;
@@ -113,7 +191,10 @@
       aura: skin.aura, legendary: skin.legendary, ghost: skin.ghost, small: look.small, big: look.big, deco, fx: skin.fx,
       pet: look.pet, tail: look.tail, drum: look.drum, paint: look.paint, pelt: look.pelt, lava: look.lava || deco.has('lava'), glow: look.glow,
       super: !!def.super, long: look.long, runes: look.runes || deco.has('runes'), gem: look.gem, flowers: look.flowers, cauldron: look.cauldron,
-      plumes: look.plumes, banner: look.banner, rocket: look.rocket, horn: look.horn, beard: look.beard, visor: look.visor,
+      plumes: look.plumes, banner: look.banner, rocket: look.rocket, horn: look.horn, beard: look.beard || (f.head === 'beard' && head !== 'beard'), visor: look.visor,
+      // the outfit
+      torso: out && out.torso, legs: out && out.legs, arms: out && out.arms, back: out && out.back, helm2: out && out.helm2, hair: out ? out.hair : '#4a3020', fam: out && out.fam,
+      metal: out && out.metal ? out.metal : U.mix(skin.primary, '#2a1a1a', 0.45), hero: look.hero, howdah: look.howdah, swarm: look.swarm, pilot: look.pilot, roots: look.roots, tentacled: look.tentacled,
     };
   };
 
@@ -213,6 +294,25 @@
       case 'horn': { // a curved war horn raised to the lips, with a bell flare
         ctx.beginPath(); ctx.moveTo(x - 1, y - 9); ctx.quadraticCurveTo(x + 7, y - 6, x + 8, y - 14); ctx.strokeStyle = '#e8d8a8'; ctx.lineWidth = 2.2; ctx.stroke();
         P(ctx, [x + 6, y - 14, x + 10, y - 14, x + 11, y - 18, x + 5, y - 18], '#d8b860'); line(ctx, [x + 2, y - 8.5, x + 4, y - 9.5], '#a08040', 1.2); break; }
+      case 'halberd': line(ctx, [x, y + 6, x + 3, y - 22], wood, 1.4); P(ctx, [x + 2.4, y - 21, x + 3.6, y - 27, x + 4.4, y - 21], steel); P(ctx, [x + 2.6, y - 19, x + 8, y - 21, x + 8, y - 15, x + 2.4, y - 16], steel); P(ctx, [x + 2.2, y - 18, x - 1.6, y - 19, x + 2.1, y - 16.6], '#9aa3ad'); break;
+      case 'guandao': line(ctx, [x, y + 6, x + 3, y - 18], '#8a2020', 1.5); ctx.beginPath(); ctx.moveTo(x + 2.6, y - 17); ctx.quadraticCurveTo(x + 10, y - 20, x + 6, y - 28); ctx.lineTo(x + 3.6, y - 19); ctx.closePath(); ctx.fillStyle = steel; ctx.fill(); C(ctx, x + 2.9, y - 17.5, 1.2, '#f2c230', 4); line(ctx, [x + 3, y - 17, x + 0.4, y - 14], '#d02a2a', 1); break;
+      case 'firelance': { line(ctx, [x, y + 6, x + 2, y - 16], wood, 1.4); P(ctx, [x + 0.6, y - 15, x + 2.4, y - 21, x + 3.6, y - 15], steel); R(ctx, x + 1.4, y - 14, 2.6, 4.4, '#c03a2a'); const fl = (Math.sin(POSE.t * 9) + 1) * 0.5; ctx.save(); ctx.shadowColor = '#ffa030'; ctx.shadowBlur = 6; P(ctx, [x + 4, y - 13, x + 9 + fl * 3, y - 14 - fl, x + 4, y - 11], '#ffb040'); ctx.restore(); break; }
+      case 'macana': line(ctx, [x, y + 3, x + 2, y - 12], wood, 2.4); for (let i = 0; i < 5; i++) { const yy = y - 3 - i * 2; P(ctx, [x - 0.6, yy, x - 2.6, yy - 0.8, x - 0.4, yy - 1.4], '#1a1a22'); P(ctx, [x + 3, yy - 0.4, x + 5, yy - 1.2, x + 3.2, yy - 1.8], '#1a1a22'); } break;
+      case 'sharkclub': line(ctx, [x, y + 3, x + 2.4, y - 12], wood, 2.6); for (let i = 0; i < 6; i++) { const yy = y - 1 - i * 2; P(ctx, [x + 2.6, yy, x + 4.6, yy - 0.8, x + 2.8, yy - 1.5], '#f4f0e0'); } break;
+      case 'mace': line(ctx, [x, y + 3, x + 2, y - 9], wood, 1.6); C(ctx, x + 2.2, y - 10.5, 2.8, '#8a929c', 8); for (const [dx, dy] of [[-3, 0], [3, 0], [0, -3], [-2, -2.2], [2, -2.2]]) C(ctx, x + 2.2 + dx, y - 10.5 + dy, 0.9, '#c0c8d0', 4); break;
+      case 'pole': line(ctx, [x - 1, y + 6, x + 3, y - 22], '#a08050', 1.6); line(ctx, [x + 3, y - 22, x + 6, y - 20], '#a08050', 1.2); break;
+      case 'lasso': line(ctx, [x, y, x + 2, y - 6], '#a07a40', 1); ctx.beginPath(); ctx.ellipse(x + 4, y - 14 + Math.sin(POSE.t * 6) * 0.6, 6, 2.4, Math.sin(POSE.t * 6) * 0.3, 0, Math.PI * 2); ctx.strokeStyle = '#c09a50'; ctx.lineWidth = 1; ctx.stroke(); break;
+      case 'net': ctx.save(); ctx.strokeStyle = '#d8c8a0'; ctx.lineWidth = 0.6; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(x - 1 + i * 2.4, y + 1); ctx.lineTo(x + 3 + i * 1.6, y - 10); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - 1, y - 2 - i * 2.6); ctx.lineTo(x + 8, y - 3 - i * 2.4); ctx.stroke(); } ctx.restore(); C(ctx, x + 8, y + 1, 1, '#8a929c', 4); break;
+      case 'kantele': P(ctx, [x - 1, y - 2, x + 8, y - 4, x + 8, y - 9, x - 1, y - 7], '#b07a3a'); P(ctx, [x - 1, y - 7, x + 8, y - 9, x + 7, y - 10, x - 1, y - 8], '#d8a060'); for (let i = 0; i < 4; i++) line(ctx, [x, y - 3 - i, x + 7.5, y - 5 - i], '#f4f0e0', 0.35); break;
+      case 'mirror': line(ctx, [x, y + 2, x + 1, y - 6], '#c9a43a', 1.4); ctx.save(); ctx.shadowColor = '#fff4a0'; ctx.shadowBlur = 8; C(ctx, x + 1.5, y - 10, 4.2, '#f2c230', 10); C(ctx, x + 1.5, y - 10, 3, '#fffbe0', 10); ctx.restore(); break;
+      case 'torch': line(ctx, [x, y + 3, x + 2, y - 9], wood, 1.6); ctx.save(); ctx.shadowColor = '#ff8a1a'; ctx.shadowBlur = 8; { const fl = Math.sin(POSE.t * 11) * 0.8; P(ctx, [x + 0.2, y - 9, x + 2.2 + fl, y - 16, x + 4, y - 9], '#ff8a1a'); P(ctx, [x + 1, y - 9, x + 2.2 + fl * 0.6, y - 13, x + 3.2, y - 9], '#ffe04a'); } ctx.restore(); break;
+      case 'flamer': { R(ctx, x - 3, y - 6, 11, 2.4, '#4a4a50'); R(ctx, x + 7, y - 6.4, 2, 3.2, '#2a2a2a'); line(ctx, [x - 3, y - 4, x - 6, y + 2], '#3a3a3a', 1); const fl = (Math.sin(POSE.t * 10) + 1) * 0.5; ctx.save(); ctx.shadowColor = '#ff6a1a'; ctx.shadowBlur = 6; ctx.globalAlpha *= 0.7 + fl * 0.3; P(ctx, [x + 9, y - 6.4, x + 13 + fl * 2, y - 7.4, x + 14 + fl * 2, y - 4.4, x + 9, y - 3.6], '#ff8a1a'); ctx.restore(); break; }
+      case 'boulder': C(ctx, x + 2, y - 12, 6, '#8a8278', 10); C(ctx, x + 0.5, y - 13.5, 2.4, '#a8a094', 6); C(ctx, x + 4, y - 10, 1.4, '#6a6258', 4); break;
+      case 'censer': line(ctx, [x, y, x + 3, y - 7], '#8a7a5a', 0.6); C(ctx, x + 3, y - 4, 2.4, '#8a6a2a', 6); ctx.save(); ctx.globalAlpha *= 0.55; const pf = (POSE.t * 4) % 6; C(ctx, x + 4, y - 7 - pf, 1.6 + pf * 0.3, '#9ac850', 6); C(ctx, x + 2, y - 9 - pf * 0.7, 1.2 + pf * 0.2, '#7aa840', 6); ctx.restore(); break;
+      case 'cauldron': { C(ctx, x + 3, y - 3, 4.6, '#2a2a2a', 10); R(ctx, x - 1.6, y - 7.6, 9.2, 1.4, '#3a3a3a'); ctx.save(); ctx.shadowColor = '#7aff6a'; ctx.shadowBlur = 6; R(ctx, x - 1, y - 7.4, 8, 1, '#7aff6a'); const b = (POSE.t * 3) % 4; C(ctx, x + 2 + b * 0.4, y - 8 - b * 1.5, 0.9, '#9aff8a', 4); ctx.restore(); break; }
+      case 'ladle': line(ctx, [x, y + 2, x + 2, y - 12], '#a08050', 1.2); C(ctx, x + 2.6, y - 13, 2.4, '#c0c8d0', 6); C(ctx, x + 2.6, y - 13.4, 1.4, '#e0a040', 4); break;
+      case 'wand': line(ctx, [x, y, x + 2, y - 10], '#f0e0ff', 1); ctx.save(); ctx.shadowColor = '#ff9ad8'; ctx.shadowBlur = 8; { const tw = (Math.sin(POSE.t * 5) + 1) * 0.5; P(ctx, [x + 2, y - 14 - tw, x + 3, y - 11, x + 5.4, y - 10.6, x + 3.2, y - 9.6, x + 3.6, y - 7, x + 2, y - 8.8, x + 0.4, y - 7, x + 0.8, y - 9.6, x - 1.4, y - 10.6, x + 1, y - 11], '#fff0a0'); } ctx.restore(); break;
+      case 'fist': ctx.save(); ctx.shadowColor = '#ffd76a'; ctx.shadowBlur = 6; R(ctx, x - 0.6, y - 3.6, 3.6, 3.6, '#f0e0c0'); ctx.restore(); line(ctx, [x - 0.6, y - 1.6, x + 3, y - 1.6], '#c84a2a', 1.1); break;
       case 'bolt': ctx.save(); ctx.shadowColor = '#9fd0ff'; ctx.shadowBlur = 10; P(ctx, [x, y + 2, x + 4, y - 6, x + 1, y - 6, x + 5, y - 16, x - 1, y - 6, x + 2, y - 6], '#fff8a0'); ctx.restore(); break;
     }
   }
@@ -460,7 +560,44 @@
     const helm = (c, z0) => { B(0, 0, z0, HS + 0.6, HS + 0.6, T + 1 - z0, c); };
     const horn = (sg, c1, c2) => { B(0, sg * 5.3, 23.2, 2.6, 2.4, 2.2, c1); B(-0.2, sg * 7.1, 24.4, 2.2, 2.2, 2.2, c1); B(-0.4, sg * 8.6, 26.2, 1.8, 1.8, 2.4, c2); B(-0.5, sg * 9.4, 28.4, 1.5, 1.5, 2.2, c2); Y(-0.5, sg * 9.6, 30.6, 1.3, 1.3, 2.6, c2); };
     const both = (fn) => { if (back) fn(-1); else fn(1); };
+    const m = L.metal || '#a8b0ba', mD = D(m, -0.18), slit = '#20242a', hairC = L.hair || '#4a3020', leather = '#7a5230';
+    const dome = (c, z0) => { B(0, 0, z0, HS + 0.6, HS + 0.6, T + 0.8 - z0, c); B(0, 0, T + 0.8, HS - 1.6, HS - 1.6, 0.9, D(c, 0.08)); };
     switch (k) {
+      // ---- class helmets (coloured by the faction's metal) ----
+      case 'kettle': if (!back) { dome(m, 22.8); B(0, 0, 22.6, HS + 3.8, HS + 3.8, 0.7, mD); } return true;
+      case 'sallet': if (back) B(-HF - 0.9, 0, 19.6, 2.2, HS + 0.4, 3.6, mD); else { dome(m, 21.6); OF(HF + 0.32, -3.6, 3.6, 21.6, 22.5, slit); B(0, 0, 26.6, HS - 2.4, 0.9, 0.7, mD); } return true;
+      case 'open': if (!back) { dome(m, 22.4); B(0, 0, 22.2, HS + 1, HS + 1, 0.8, mD); OF(HF + 0.52, -0.45, 0.45, 19.2, 22.2, mD); OS(HF + 0.32, 0.8, HF + 0.3, 19.4, 22.2, D(m, -0.08)); } return true;
+      case 'crest': if (back) B(-HF - 0.8, 0, 22.2, 1.6, 1.4, 4.4, s); else { dome(m, 22.4); B(0, 0, 22.2, HS + 1, HS + 1, 0.8, mD); OS(HF + 0.32, 0.8, HF + 0.3, 19.4, 22.2, D(m, -0.08)); B(-0.4, 0, T + 1.6, HS - 0.6, 1.4, 2.8, s); B(-1, 0, T + 4.4, HS - 2.6, 1.2, 1, D(s, 0.1)); } return true;
+      case 'closed': if (!back) { B(0, 0, 16.8, HS + 0.8, HS + 0.8, HS + 1.4, m); OF(HF + 0.42, -3.3, 3.3, 21.4, 22.2, slit); for (let l = 0.6; l < 3.2; l += 0.9) OF(HF + 0.42, l, l + 0.4, 18.4, 20.2, slit); B(0, 0, 26.6, HS - 0.6, 1, 0.9, D(m, 0.12)); OS(HF + 0.42, -HF, HF, 16.8, 17.6, mD); } return true;
+      case 'spectacle': if (!back) { dome(m, 22.4); B(0, 0, 22.2, HS + 1, HS + 1, 0.8, mD); OF(HF + 0.52, -3.6, -0.6, 21, 22.2, mD); OF(HF + 0.52, 0.6, 3.6, 21, 22.2, mD); OF(HF + 0.52, -0.45, 0.45, 19.4, 22.2, mD); B(HF - 1, 0, 16.4, 2, HS + 0.6, 2.2, '#9aa3ad'); } return true;
+      case 'corinth': if (back) B(-HF - 0.8, 0, 21.4, 1.6, 1.6, 7.6, s); else { B(0, 0, 16.6, HS + 0.8, HS + 0.8, HS + 1.6, m); OF(HF + 0.42, -3.2, -0.4, 21, 22.4, slit); OF(HF + 0.42, 0.4, 3.2, 21, 22.4, slit); OF(HF + 0.42, -0.4, 0.4, 16.6, 21, slit); B(-0.3, 0, T + 1.8, HS - 0.4, 1.6, 3.4, s); } return true;
+      case 'kabuto': { const lc = L.metal || D(p, -0.35); if (back) B(-HF - 0.6, 0, 19.4, 1.4, HS + 3, 3, lc); else { dome(lc, 22.6); B(-0.6, 0, 21.8, HS + 1.2, HS + 3.4, 1, D(lc, -0.12)); B(HF + 0.2, -1.6, T + 1, 0.7, 0.8, 3.4, gold); B(HF + 0.2, 1.6, T + 1, 0.7, 0.8, 3.4, gold); B(HF + 0.2, 0, T + 1, 0.7, 3.4, 0.8, gold); } return true; }
+      case 'brim': if (!back) { Y(0, 0, 24.4, 13.5, 13.5, 3.4, L.fam === 'east' ? D(p, -0.3) : '#d8c07a'); B(0, 0, 24.2, 12.6, 12.6, 0.5, D(p, -0.4)); } return true;
+      case 'turbanhelm': if (!back) { B(0, 0, 22.2, HS + 1, HS + 1, 2.4, s); OF(HF + 0.52, -HF - 0.5, HF + 0.5, 23, 23.6, D(s, -0.15)); Y(0, 0, 24.6, HS - 0.4, HS - 0.4, 4.2, m); B(0, 0, 28.6, 0.8, 0.8, 2, m); } return true;
+      case 'jaguar': { const jc = '#e0a030'; if (back) B(-0.8, 0, 12.6, 2, HS + 2, 12, jc); else { B(-0.3, 0, 23, HS + 1.2, HS + 1.2, 3.6, jc); B(HF + 1.4, 0, 23.4, 2.6, HS - 1, 2.2, jc); for (const [f, l] of [[-1, -3], [1.2, 2], [-2.4, 1.4], [0.6, -0.8]]) B(f, l, 26.65, 1, 1, 0.1, '#3a2a1a'); B(-1, -HF + 0.4, 26.6, 1.6, 1.6, 1.6, jc); B(-1, HF - 0.4, 26.6, 1.6, 1.6, 1.6, jc); B(HF + 2.8, -2.2, 22.6, 0.6, 0.6, 1, '#fff'); B(HF + 2.8, 2.2, 22.6, 0.6, 0.6, 1, '#fff'); } return true; }
+      case 'eagle': { const ec = '#6a4a2a'; if (!back) { B(-0.3, 0, 23, HS + 1.2, HS + 1.2, 3.8, ec); B(-0.5, 0, 26.8, HS - 1, HS - 1, 1.6, '#f4f0e0'); B(HF + 1.6, 0, 23.2, 3, 2.4, 1.8, '#f2c230'); B(HF + 2.8, 0, 22.6, 1, 1.6, 1.2, '#f2c230'); for (const l of [-3, -1, 1, 3]) B(-3, l, 27.6, 1, 1, 4 + (Math.abs(l) < 2 ? 2 : 0), l % 2 ? '#1fbf8f' : '#e83f6f'); } return true; }
+      case 'cap': if (!back) { B(0, 0, 23.6, HS + 0.5, HS + 0.5, 2.2, leather); B(HF + 0.8, 0, 23.6, 1.6, HS + 0.5, 0.5, D(leather, -0.12)); B(0, 0, 25.8, 2, 2, 0.8, D(leather, 0.1)); } return true;
+      case 'hood2': if (!back) { const c = U.mix(D(s, -0.4), '#3a5a2a', 0.5); B(-0.6, HF + 0.55, 16.6, HS + 1.2, 1.1, HS + 0.6, c); B(-0.4, 0, 25.4, HS + 1.6, HS + 2.2, 1.4, c); B(HF + 0.05, 0, 23.8, 1.1, HS + 2.2, 1.6, c); B(-2.6, 0, 26.8, HS - 3.6, HS - 2, 1.4, D(c, 0.05)); B(-HF - 1.2, 0, 22.6, 1.4, 2.4, 3.2, D(c, -0.05)); } return true;
+      case 'band': if (!back) { band(23.1, 24.4, s, 0.08); B(-3.6, HF + 0.45, 22, 1.2, 0.8, 1.4, s); B(-4.6, HF + 0.45, 20.2, 0.9, 0.6, 1.8, s); } return true;
+      case 'masked': if (!back) { const c = '#26262e'; B(-0.4, 0, 22.4, HS + 1, HS + 1, 4, c); B(-0.6, HF + 0.55, 16.6, HS + 1, 1, 6, c); OF(HF + 0.52, -HF - 0.5, HF + 0.5, 16.8, 20.6, c); OF(HF + 0.52, -HF - 0.5, HF + 0.5, 20.6, 21.3, D(s, -0.1)); B(-HF - 0.6, -1, 23, 1.2, 0.8, 1.2, D(s, -0.1)); B(-HF - 1.6, -1.6, 21.6, 1, 0.7, 2, D(s, -0.1)); } return true;
+      case 'gogcap': if (!back) { B(0, 0, 23.8, HS + 0.5, HS + 0.5, 2.2, leather); B(0, 0, 26, HS - 2.4, HS - 2.4, 0.8, D(leather, 0.08)); band(24.2, 25, '#3a2a1a'); OF(HF + 0.82, -3, -1.2, 24, 25.6, '#e8c050'); OF(HF + 0.82, 0.6, 2.4, 24, 25.6, '#e8c050'); OF(HF + 0.9, -2.6, -1.6, 24.4, 25.2, '#9ad8f0'); OF(HF + 0.9, 1, 2, 24.4, 25.2, '#9ad8f0'); } return true;
+      case 'plumed': if (back) { B(-HF - 1, 0, 24, 1.6, 2.4, 6, s); B(-HF - 2.2, 0, 22.4, 1.4, 2, 4, s); } else { dome(m, 22.4); B(0, 0, 22.2, HS + 1, HS + 1, 0.8, mD); OF(HF + 0.52, -0.45, 0.45, 19.4, 22.2, mD); B(-0.6, 0, T + 1.4, 3, 2.4, 4.6, s); B(-2, 0, T + 5, 3, 2, 2, D(s, 0.12)); } return true;
+      case 'wild': { const hc = hairC; if (back) { B(-HF - 1.2, 0, 16, 2.4, HS + 2, 10, hc); } else { B(-0.4, 0, 24.6, HS + 1.6, HS + 1.6, 2.2, hc); for (const [f, l, h] of [[-2, -3.4, 3.4], [0.4, -1.2, 4], [-1, 1.4, 3.6], [1.6, 3.2, 2.6], [-3, 3.6, 3]]) B(f, l, 26.6, 1.6, 1.6, h, D(hc, (f + l) * 0.01)); B(HF + 0.3, 0, 23.4, 0.8, HS + 1, 1.4, hc); OF(HF + 0.82, -3.6, -1.2, 21.8, 22.4, '#2a4ab0'); OF(HF + 0.82, 0.8, 3.2, 21.8, 22.4, '#2a4ab0'); } return true; }
+      case 'spikehelm': if (!back) { dome(m, 22.2); B(0, 0, 22, HS + 1, HS + 1, 0.8, D(m, -0.25)); OF(HF + 0.52, -0.45, 0.45, 19, 22, D(m, -0.3)); for (const [f, l] of [[0, 0], [-2.4, -2.4], [-2.4, 2.4], [2, -2.6], [2, 2.6]]) Y(f, l, T + 1.7, 1.4, 1.4, f || l ? 2.4 : 3.6, D(m, 0.12)); } return true;
+      case 'darkhelm': if (!back) { B(0, 0, 16.8, HS + 0.8, HS + 0.8, HS + 1.4, m); ctx.save(); ctx.shadowColor = L.aura || '#ff4a2a'; ctx.shadowBlur = 4; OF(HF + 0.42, -3.2, -0.8, 21.4, 22.2, L.aura || '#ff4a2a'); OF(HF + 0.42, 0.8, 3.2, 21.4, 22.2, L.aura || '#ff4a2a'); ctx.restore(); both(sg => { B(0, sg * 4.6, 24.4, 1.6, 2, 1.6, D(m, 0.1)); B(-0.6, sg * 6, 25.6, 1.3, 1.6, 2.4, D(m, 0.12)); Y(-1, sg * 6.6, 28, 1.1, 1.1, 2.4, D(m, 0.15)); }); } else both(sg => B(-0.6, sg * 6, 25.6, 1.3, 1.6, 2.4, D(m, 0.06))); return true;
+      case 'elfhelm': if (!back) { dome(m, 22.6); B(0, 0, 22.4, HS + 1, HS + 1, 0.7, D(m, -0.1)); OF(HF + 0.52, -2.6, 2.6, 22.4, 23.1, '#7ac0a0'); Y(-0.6, 0, T + 1.7, 1.6, 6, 3.4, '#7ac0a0'); B(HF + 0.5, -0.4, 20.2, 0.7, 0.8, 2.2, D(m, -0.1)); } return true;
+      // ---- caps and helmets for peoples whose head is their own (ears, beaks, skulls...) ----
+      case 'tophelm': if (!back) { B(0, 0, T - 0.4, HS + 0.8, HS + 0.8, 2.2, m); B(0, 0, T + 1.8, HS - 2, HS - 2, 1, D(m, 0.1)); B(0, 0, T - 0.6, HS + 1.4, HS + 1.4, 0.6, mD); } return true;
+      case 'topcrest': if (!back) { B(0, 0, T - 0.4, HS + 0.8, HS + 0.8, 2.2, m); B(0, 0, T - 0.6, HS + 1.4, HS + 1.4, 0.6, mD); B(-0.4, 0, T + 1.8, HS - 0.8, 1.3, 2.6, s); } return true;
+      case 'topband': if (!back) band(23.4, 24.6, s, 0.12); return true;
+      case 'topcap': if (!back) { B(0, 0, T - 0.2, HS + 0.6, HS + 0.6, 1.8, leather); B(HF + 0.9, 0, T - 0.2, 1.6, HS + 0.6, 0.5, D(leather, -0.12)); } return true;
+      // ---- champions' and faction units' heads ----
+      case 'bald': if (!back) { B(0, 0, T, HS - 1, HS - 1, 0.3, D(L.skin, 0.06)); OF(HF + 0.03, -0.5, 0.5, 23.6, 24.6, '#e0a030'); } return true;
+      case 'mitre': if (!back) { B(0, 0, 22.6, HS + 0.6, HS + 0.6, 3, p); Y(0, 0, 25.6, HS + 0.2, HS - 1.6, 5.6, p); OF(HF + 0.35, -1.6, 1.6, 23, 27, gold); B(HF + 0.5, 0, 22.8, 0.6, HS, 0.8, gold); } return true;
+      case 'gasmask': if (!back) { B(0, 0, 22.6, HS + 0.8, HS + 0.8, 3.6, '#3a3a40'); OF(HF + 0.42, -HF - 0.4, HF + 0.4, 18, 22.6, '#4a4a50'); B(HF + 0.9, -1.8, 20.6, 0.9, 1.8, 1.8, '#c03a2a'); B(HF + 0.9, 1.2, 20.6, 0.9, 1.8, 1.8, '#c03a2a'); B(HF + 1.2, 0, 17.6, 1.8, 1.8, 2, '#2a2a30'); B(HF + 2.2, 0, 17.8, 1, 1.4, 1.6, '#6a6a70'); } return true;
+      case 'veil': if (!back) { B(-0.4, 0, 22.8, HS + 1, HS + 1, 3.4, s); OF(HF + 0.52, -HF - 0.5, HF + 0.5, 17, 20.6, U.mix(s, '#ffffff', 0.4)); B(-0.4, HF + 0.55, 16.4, HS, 1, 6.6, s); B(HF + 0.5, 0, 25, 0.6, 1.2, 1.2, gold); } return true;
+      case 'bearhead': { const bc = '#5a3a22'; if (back) B(-1, 0, 10.6, 2.2, HS + 3, 14, bc); else { B(-0.4, 0, 23.6, HS + 1.6, HS + 1.6, 3.4, bc); B(HF + 1.6, 0, 23.8, 3, HS - 2.6, 2.2, bc); B(HF + 3, 0, 23.6, 0.8, 1.4, 1, '#1a1a1a'); B(-1.4, -HF + 0.2, 27, 1.6, 1.4, 1.4, bc); B(-1.4, HF - 0.2, 27, 1.6, 1.4, 1.4, bc); B(HF + 2.6, -1.8, 24.6, 0.4, 0.6, 0.6, '#ffe04a'); B(HF + 2.6, 1.8, 24.6, 0.4, 0.6, 0.6, '#ffe04a'); } return true; }
+      case 'mane': { const mc = '#b07020'; if (back) B(-1.2, 0, 15.6, 2.4, HS + 4, 12, mc); else { B(-0.6, 0, 24.6, HS + 2, HS + 2, 2.4, mc); B(-0.6, HF + 1.4, 16.4, HS + 1, 1.6, 10, D(mc, -0.06)); for (const l of [-3.6, 0, 3.6]) B(-1.6, l, 27, 1.6, 1.8, 2.2, D(mc, 0.08)); } return true; }
       case 'horned': both(sg => horn(sg, '#efe6cf', '#ddd2b8')); if (!back) { helm('#9aa3ad', 22.4); B(0, 0, 26.4, 6, 6, 0.9, '#b0b8c2'); OF(HF + 0.32, -0.45, 0.45, 19.4, 22.4, '#7a828c'); } return true;
       case 'bullhorns': { const hh = sg => { B(0, sg * 5.3, 23.4, 2.4, 2.4, 2.2, '#efe6cf'); B(0.3, sg * 7.3, 24, 2.1, 2.2, 2, '#e8dec5'); B(0.6, sg * 9, 25.2, 1.7, 1.7, 2.2, '#d8ceb5'); Y(0.7, sg * 9.6, 27.4, 1.4, 1.4, 2.2, '#d8ceb5'); }; both(hh); return true; }
       case 'helm': if (!back) { helm('#a8b0ba', 22.6); B(0, 0, 26.4, HS - 0.6, 1.2, 0.8, '#8a929c'); OF(HF + 0.32, -0.4, 0.4, 19.6, 22.6, '#8a929c'); } return true;
@@ -559,6 +696,70 @@
     POSE.t = 0; POSE.walkAmp = 0; POSE.arm = 0; POSE.bob = 0;
     A.pop(ctx, x, y + 22 * s, s, scale || 1, { OX: 26, OY: 48, W: 52, H: 50 }, (b, ox, oy) => { b.save(); b.translate(ox, oy); const so = A.solid(0); headgear3d(b, L.head, L, 'back'); headBlock(b, L); const hg3 = headgear3d(b, L.head, L, 'front'); A.solidRestore(so); if (!hg3) headgear(b, L.head, L, 0, -21); b.restore(); }, { thick: 1, rim: 0.6 });
   };
+  // the body's clothes: drawn as the torso block plus panels painted on its faces
+  function torso(ctx, L, tb, th, mounted) {
+    const p = L.primary, s = L.secondary, sk = L.skin, m = L.metal, F = 2.52, SD = 4.52, top = tb + th;
+    const OFp = (l0, l1, z0, z1, c) => onFront(ctx, F, l0, l1, z0, z1, c), OSp = (f0, f1, z0, z1, c) => onSide(ctx, SD, f0, f1, z0, z1, c);
+    const rows = (c, step) => { for (let z = tb + 1; z < top - 0.4; z += step) { OFp(-4.5, 4.5, z, z + 0.35, c); OSp(-2.5, 2.5, z, z + 0.35, c); } };
+    switch (L.torso) {
+      case 'tunic': box(ctx, 0, 0, tb, 5, 9, th, p); OFp(-4.5, 4.5, top - 1, top, D(p, -0.2)); break;
+      case 'bare': box(ctx, 0, 0, tb, 5, 9, th, sk); OFp(-0.6, 0.6, tb + 2, top - 1, D(sk, -0.12)); onFront(ctx, F, -4.5, 4.5, tb + 5.4, tb + 6, D(sk, -0.1));
+        if (L.fam === 'celt' || L.fam === 'north') { OFp(-4, -2, tb + 4, tb + 8, '#2a4ab0'); OSp(-1, 1.6, tb + 5, tb + 8, '#2a4ab0'); }
+        box(ctx, 0, -1.4, tb + 1, 5.2, 1.4, th - 1, D(p, -0.15), { noTop: true }); break; // a strap across the chest
+      case 'jerkin': case 'leather': { const lc = L.torso === 'jerkin' ? '#7a5230' : '#8a6038'; box(ctx, 0, 0, tb, 5, 9, th, lc); OFp(-0.8, 0.8, tb + 3, top, p); for (let z = tb + 4; z < top - 0.5; z += 1.6) OFp(-1.2, 1.2, z, z + 0.3, '#3a2a1a'); OSp(-2.5, 2.5, top - 1.4, top, p); break; }
+      case 'vest': box(ctx, 0, 0, tb, 5, 9, th, sk); OFp(-4.5, -1.6, tb, top, p); OFp(1.6, 4.5, tb, top, p); OSp(-2.5, 2.5, tb, top, p); OFp(-4.5, -1.6, top - 0.7, top, s); OFp(1.6, 4.5, top - 0.7, top, s); break;
+      case 'quilted': { const qc = L.fam === 'jungle' ? '#f0e8d0' : '#e2d4b0'; box(ctx, 0, 0, tb, 5.2, 9.2, th, qc); rows(D(qc, -0.14), 1.4); for (const l of [-2.4, 0, 2.4]) OFp(l - 0.15, l + 0.15, tb, top, D(qc, -0.1)); OFp(-4.6, 4.6, tb, tb + 0.8, p); OFp(-4.6, 4.6, top - 0.8, top, p); break; }
+      case 'plate': { box(ctx, 0, 0, tb, 5, 9, th, p); box(ctx, 0.25, 0, tb + 2.6, 5.4, 9.4, th - 2.6, m); OFp(-0.4, 0.4, tb + 3, top - 0.4, D(m, -0.22)); OFp(-4.6, 4.6, tb + 2.6, tb + 3.2, D(m, -0.25)); OFp(-1.6, 1.6, tb, tb + 2.6, s); break; }
+      case 'cuirass': { box(ctx, 0, 0, tb, 5, 9, th, '#f0ece0'); box(ctx, 0.25, 0, tb + 2.4, 5.4, 9.4, th - 2.4, m); OFp(-3, -1.4, tb + 5.6, tb + 6.6, D(m, -0.2)); OFp(1.4, 3, tb + 5.6, tb + 6.6, D(m, -0.2)); OFp(-0.3, 0.3, tb + 3, tb + 5, D(m, -0.2)); for (let l = -4; l < 4.5; l += 1.6) OFp(l, l + 1.2, tb, tb + 2.4, p); break; }
+      case 'mail': { const mc = '#8a929c'; box(ctx, 0, 0, tb, 5.1, 9.1, th, mc); for (let z = tb + 0.6; z < top; z += 0.9) for (let l = -4.2 + (Math.round(z * 2) % 2) * 0.5; l < 4.3; l += 1) OFp(l, l + 0.35, z, z + 0.3, '#6a727c'); OFp(-2, 2, tb, top - 0.6, p); OFp(-0.6, 0.6, tb + 4, tb + 7, s); OSp(-2.6, 2.6, top - 0.9, top, '#6a727c'); break; }
+      case 'lamellar': { const lc = p; box(ctx, 0, 0, tb, 5.2, 9.2, th, lc); rows(D(lc, -0.35), 1.3); OFp(-4.6, 4.6, top - 1, top, '#f2c230'); for (const l of [-2.6, 0, 2.6]) OFp(l - 0.1, l + 0.1, tb, top - 1, D(lc, 0.15)); break; }
+      case 'jack': { const jc = '#3a3036'; box(ctx, 0, 0, tb, 5.1, 9.1, th, jc); for (let z = tb + 1; z < top - 0.5; z += 1.5) for (let l = -3.6; l < 4; l += 1.8) OFp(l, l + 0.5, z, z + 0.5, '#c9a43a'); OFp(-4.5, 4.5, top - 0.8, top, p); OSp(-2.5, 2.5, top - 0.8, top, p); break; }
+      case 'tabard': { box(ctx, 0, 0, tb, 5, 9, th, '#8a929c'); OFp(-4.5, 0, tb, top - 1, p); OFp(0, 4.5, tb, top - 1, s); OSp(-2.5, 2.5, tb, top - 1, p); OFp(-1.2, 1.2, tb + 4, tb + 6.4, '#f2c230'); break; }
+      case 'dark': { box(ctx, 0, 0, tb, 5, 9, th, '#2a2a32'); for (let i = 0; i < 6; i++) OFp(-4 + i * 1.4, -2.6 + i * 1.4, top - 1.4 - i * 1.3, top - 0.6 - i * 1.3, D(s, -0.15)); break; }
+      case 'apron': { box(ctx, 0, 0, tb, 5, 9, th, U.mix(p, '#e8dcc0', 0.4)); box(ctx, 0.3, 0, mounted ? tb : 3.6, 5, 7, (mounted ? th : top - 3.6) - 1, '#6a4a2a', { noTop: true }); OFp(-3.6, -2.8, top - 1.4, top, '#6a4a2a'); OFp(2.8, 3.6, top - 1.4, top, '#6a4a2a'); OFp(-1.4, 1.4, tb + 3, tb + 5, '#5a3a1a'); break; }
+      case 'linen': { box(ctx, 0, 0, tb, 5, 9, th, '#f0ece0'); OFp(-4.5, 4.5, tb + 1.6, tb + 2.4, p); OFp(-4.5, 4.5, top - 2, top - 1.2, p); OSp(-2.5, 2.5, tb + 1.6, tb + 2.4, p); for (let l = -4; l < 4.5; l += 1.6) OFp(l, l + 1.2, tb - 2.4, tb, p); break; }
+      case 'robecoat': case 'coat': { box(ctx, 0, 0, mounted ? tb : 2.4, 5.4, 9.4, (mounted ? th : top - 2.4), p); OFp(-0.5, 0.5, mounted ? tb : 2.4, top, s); for (let z = tb + 1.2; z < top - 0.6; z += 2) OFp(-1.6, -1, z, z + 0.6, '#f2c230'); OFp(-4.6, 4.6, top - 1.2, top, s); OSp(-2.7, 2.7, top - 1.2, top, s); break; }
+      case 'sash': box(ctx, 0, 0, tb, 5, 9, th, sk); for (let i = 0; i < 7; i++) OFp(-4.4 + i * 1.3, -2.4 + i * 1.3, top - 1.8 - i * 1.4, top - 0.2 - i * 1.4, p); OSp(-2.5, 2.5, tb, tb + 4, p); break;
+      case 'parka': { const pc = '#b08a5a'; box(ctx, 0, 0, tb, 5.6, 9.6, th, pc); OFp(-4.8, 4.8, tb, tb + 1, '#f4f0e8'); OFp(-0.4, 0.4, tb, top, D(pc, -0.2)); for (let l = -3; l <= 3; l += 3) OFp(l - 0.5, l + 0.5, tb + 3, tb + 4, p); break; }
+      case 'gi': { box(ctx, 0, 0, tb, 5, 9, th, '#f4f0e8'); for (let i = 0; i < 4; i++) OFp(-2.4 + i * 0.6, -1.8 + i * 0.6, top - 1 - i * 1.2, top - i * 1.2, sk); OSp(-2.5, 2.5, top - 0.8, top, D(p, -0.1)); break; }
+      case 'poncho': { box(ctx, 0, 0, tb, 5, 9, th, p); box(ctx, 0, 0, top - 4.6, 6.4, 11, 4.6, p); for (const [z, c] of [[top - 4.4, s], [top - 3.2, '#f2c230'], [top - 2, s]]) { OFp(-5.5, 5.5, z, z + 0.6, c); onSide(ctx, 5.52, -3.2, 3.2, z, z + 0.6, c); } break; }
+      case 'silk': case 'doublet': { box(ctx, 0, 0, tb, 5, 9, th, p); for (let i = 0; i < 6; i++) OFp(-4.4 + i * 1.5, -3.6 + i * 1.5, tb + 0.6 + i * 1.5, top - 0.6, D(p, 0.12)); OFp(-4.5, 4.5, top - 1, top, '#f2c230'); if (L.torso === 'doublet') { box(ctx, 0, -5, top - 3, 3, 1.8, 3, s); box(ctx, 0, 5, top - 3, 3, 1.8, 3, s); } break; }
+      case 'scale': { box(ctx, 0, 0, tb, 5.1, 9.1, th, p); for (let z = tb + 0.5; z < top; z += 1.1) for (let l = -4.2 + (Math.round(z) % 2) * 0.6; l < 4.3; l += 1.2) OFp(l, l + 0.7, z, z + 0.5, D(p, 0.15)); break; }
+      case 'furs': { box(ctx, 0, 0, tb, 5, 9, th, D(p, -0.1)); box(ctx, 0, 0, top - 3.4, 6, 10.4, 3.4, '#6a4a2a'); OFp(-5.2, 5.2, top - 3.6, top - 3, '#f0ece0'); break; }
+      case 'feathers': { box(ctx, 0, 0, tb, 5, 9, th, p); for (let z = tb + 1; z < top; z += 1.8) for (let l = -4; l < 4.5; l += 1.6) OFp(l, l + 1.1, z, z + 1.4, (l + z) % 3 < 1.5 ? s : D(p, 0.15)); break; }
+      case 'leaves': { box(ctx, 0, 0, tb, 5, 9, th, '#3a7a2a'); for (let z = tb + 0.6; z < top; z += 1.6) for (let l = -4.2 + (Math.round(z) % 2) * 0.8; l < 4.3; l += 1.7) OFp(l, l + 1.2, z, z + 1.1, (l * 3 + z) % 2 < 1 ? '#5aa040' : '#4a8a30'); break; }
+      case 'bones': { box(ctx, 0, 0, tb, 5, 9, th, '#2a2a30'); for (let z = tb + 1.2; z < top - 1; z += 1.6) OFp(-3.8, 3.8, z, z + 0.7, '#ece6d2'); OFp(-0.5, 0.5, tb, top, '#ece6d2'); break; }
+      case 'wraps': { box(ctx, 0, 0, tb, 5, 9, th, '#e8dcc0'); for (let z = tb; z < top; z += 1.2) { OFp(-4.5, 4.5, z, z + 0.25, '#b8a888'); OSp(-2.5, 2.5, z + 0.4, z + 0.65, '#b8a888'); } break; }
+      case 'reeds': { box(ctx, 0, 0, tb, 5, 9, th, '#8a9a4a'); for (let l = -4.2; l < 4.3; l += 0.9) OFp(l, l + 0.4, tb, top, l % 1.8 < 0.9 ? '#b0b860' : '#6a7a3a'); break; }
+      case 'gems': { box(ctx, 0, 0, tb, 5, 9, th, p); box(ctx, 0.25, 0, tb + 2, 5.4, 9.4, th - 2, '#b890e8'); for (const [l, z] of [[-2.4, tb + 6], [2.4, tb + 6], [0, tb + 3.6]]) OFp(l - 1, l + 1, z - 1, z + 1, '#f0d0ff'); break; }
+      case 'coral': box(ctx, 0, 0, tb, 5, 9, th, '#f08a6a'); for (let z = tb + 1; z < top; z += 2) OFp(-4, 4, z, z + 0.7, '#ffc0a0'); break;
+      case 'void': { box(ctx, 0, 0, mounted ? tb : 1, 5.4, 9.4, mounted ? th : top - 1, '#1a1030'); ctx.save(); ctx.shadowColor = '#b08aff'; ctx.shadowBlur = 5; for (const [l, z] of [[-2.6, 10], [1.4, 13.6], [3.2, 8.4], [-1, 5.6]]) OFp(l - 0.4, l + 0.4, z - 0.4, z + 0.4, '#d0b0ff'); ctx.restore(); break; }
+      default: box(ctx, 0, 0, tb, 5, 9, th, p);
+    }
+  }
+  // what a unit carries on its back
+  function backItem(ctx, L, mounted) {
+    const leather = '#6a4a2a', z = mounted ? 10 : 9.5;
+    switch (L.back) {
+      case 'quiver': case 'bolts': box(ctx, -3.4, -1.8, z, 1.8, 2.4, L.back === 'bolts' ? 5 : 7.4, leather); for (const l of [-2.4, -1.8, -1.2]) box(ctx, -3.4, l, z + (L.back === 'bolts' ? 5 : 7.4), 0.5, 0.5, 1.6, l === -1.8 ? '#e8483a' : '#f4f0e0'); break;
+      case 'javelins': for (const l of [-2.6, -1.6, -0.6]) { box(ctx, -3.3, l, z - 2, 0.5, 0.5, 15, '#8a5a2a'); box(ctx, -3.3, l, z + 13, 0.7, 0.7, 1.6, '#d0d8e0'); } break;
+      case 'satchel': box(ctx, -3, 3.4, z - 2, 2, 3, 3.6, leather); box(ctx, -3.2, 3.4, z + 1.6, 2.2, 3.2, 0.6, D(leather, 0.1)); box(ctx, -3, -2, z - 1, 1.8, 2.4, 3, '#2a2a2a'); break;
+      case 'pack': box(ctx, -3.8, 0, z - 0.6, 2.6, 6, 6.4, leather); box(ctx, -3.8, 0, z + 5.8, 2.4, 6.6, 1.8, '#c8b080'); break;
+      case 'cloak': box(ctx, -3.3, 0, mounted ? 4 : 1.4, 1, 9.6, mounted ? 13 : 15.2, D(L.primary === L.secondary ? L.primary : L.secondary, -0.35)); break;
+      case 'tank': box(ctx, -3.8, -1.6, z - 1, 2.6, 2.6, 7.4, '#5a5a62'); box(ctx, -3.8, 1.6, z - 1, 2.6, 2.6, 7.4, '#6a6a72'); box(ctx, -3.8, 0, z + 6.4, 1, 1, 1.4, '#c03a2a'); break;
+      case 'net': box(ctx, -3.6, 0, z, 2, 6, 5, '#c8b890'); for (let l = -2.6; l < 3; l += 1.3) onSide(ctx, 3.02, -4.6, -2.6, z, z + 5, '#9a8a60'); break;
+      case 'sash': box(ctx, -3.2, -3, z + 2, 0.8, 1.6, 6, L.secondary); box(ctx, -3.8, -3.4, z - 1, 0.8, 1.4, 4, D(L.secondary, -0.1)); break;
+      case 'quiver2': break;
+    }
+  }
+  // hair under a band, a cap or an open helmet
+  function hair(ctx, L) {
+    const hc = L.hair || '#4a3020', HF = 4.2, HS = 8.4;
+    box(ctx, -HF - 0.3, 0, 18.4, 0.9, HS + 0.4, 6.6, D(hc, -0.06));
+    box(ctx, -0.4, 0, 25.2, HS + 0.3, HS + 0.3, 0.9, hc);
+    onSide(ctx, HF + 0.22, -HF - 0.3, -1.4, 20.4, 25.2, hc);
+    onFront(ctx, HF + 0.03, -HF, -1.6, 24.2, 25.2, hc);
+  }
   function humanoid(ctx, L, mounted) {
     const p = L.primary, s = L.secondary, sk = L.skin;
     const so = A.solid(EXT); // boxes shade themselves; the 2D extras keep the solid look
@@ -572,6 +773,7 @@
       wing(-1); wing(1);
     }
     if (L.cape) box(ctx, -3.3, 0, mounted ? 4 : 1, 1, 9.5, mounted ? 13 : 16, D(L.legendary ? L.secondary : p, -0.3));
+    else if (L.hero && L.back !== 'cloak' && !L.wings) { const cc = U.mix(L.secondary, '#a01a2a', 0.45); box(ctx, -3.4, 0, mounted ? 4 : 0.6, 1, 10, mounted ? 13 : 16.4, cc); box(ctx, -3.45, 0, mounted ? 4 : 0.6, 1.05, 10.1, 0.8, '#f2c230'); }
     if (L.tail) { const tc = L.head === 'ratears' ? '#c09090' : D(p, -0.2), sw = Math.sin(POSE.t * 2.4) * 0.8; box(ctx, -3.2, 0, 7.4, 2, 1.8, 1.8, tc); box(ctx, -5, sw * 0.5, 6.6, 2, 1.6, 1.6, tc); box(ctx, -6.7, sw, 6.2, 1.8, 1.4, 1.4, D(tc, -0.05)); box(ctx, -8.1, sw * 1.4, 6.6, 1.4, 1.2, 1.6, D(tc, -0.1)); }
     if (L.banner || L.deco.has('banner')) { // a tall banner pole carried on the back
       const wv = Math.sin(POSE.t * 3) * 0.6, big = !!L.banner;
@@ -580,31 +782,40 @@
       if (big) { onFront(ctx, -2.94, -11.2, -3.6, 29.6, 31, L.secondary); box(ctx, -3.2, -3, 35, 1.6, 1.6, 1.6, '#e6c35c'); }
     }
     if (L.plumes) for (const [l, h, c] of [[-2.4, 11, '#1fbf8f'], [0, 14, '#e83f6f'], [2.4, 11, '#1fbf8f']]) box(ctx, -3.4, l, 15, 0.9, 1.6, h, c);
+    if (L.back) backItem(ctx, L, mounted);
+    if ((L.fam === 'north' || L.fam === 'celt' || L.fam === 'fey') && L.torso !== null && !['hood', 'hood2', 'masked', 'closed', 'corinth', 'greathelm', 'darkhelm', 'skull', 'nemes', 'veil'].includes(L.head)) box(ctx, -4.6, 0, 13.2, 0.9, 5.6, 8.6, D(L.hair, -0.08)); // long hair down the back
     A.solid(EXT);
     A.solid(0);
     ctx.save(); ctx.translate(0, POSE.bob);
     // legs and chunky boots
     const zt = L.robe ? 0 : 7; // where the torso starts
     if (!mounted && !L.robe) {
-      const legC = D(s, -0.45);
-      box(ctx, -st * 1.6, -2.1, 0, 3, 3, 7, D(legC, -0.06)); box(ctx, -st * 1.6 + 0.3, -2.1, 0, 3.6, 3.4, 2.2, '#2e2018');
-      box(ctx, st * 1.6, 2.1, 0, 3, 3, 7, legC); box(ctx, st * 1.6 + 0.3, 2.1, 0, 3.6, 3.4, 2.2, '#3a2a20');
+      const lg = L.legs, legC = lg === 'greaves' ? L.metal : lg === 'bare' ? sk : L.torso === 'gi' ? '#f0ece0' : L.torso === 'dark' ? '#26262e' : D(s, -0.45);
+      const boot = lg === 'greaves' ? D(L.metal, -0.25) : lg === 'fur' ? '#7a5a3a' : L.fam === 'jungle' || lg === 'bare' ? '#8a5a2a' : '#2e2018', bh = lg === 'fur' ? 3.4 : L.fam === 'jungle' ? 1 : 2.2;
+      box(ctx, -st * 1.6, -2.1, 0, 3, 3, 7, D(legC, -0.06)); box(ctx, -st * 1.6 + 0.3, -2.1, 0, 3.6, 3.4, bh, D(boot, -0.05));
+      box(ctx, st * 1.6, 2.1, 0, 3, 3, 7, legC); box(ctx, st * 1.6 + 0.3, 2.1, 0, 3.6, 3.4, bh, boot);
+      if (lg === 'fur') { box(ctx, st * 1.6 + 0.3, 2.1, bh, 3.9, 3.7, 0.8, '#f0ece0'); }
+      if (lg === 'greaves') onFront(ctx, st * 1.6 + 1.52, 1.4, 2.8, 3, 6.4, D(L.metal, 0.15));
+      if (lg === 'kilt' || L.fam === 'classic' && !lg) box(ctx, 0, 0, 4.6, 5.4, 9.4, 3, lg === 'kilt' ? D(p, -0.1) : D(s, -0.2), { noTop: true });
     }
     // the far arm swings behind the body
-    box(ctx, st * 0.8, -5.6, 9.5, 2.4, 2.2, 7, D(p, -0.25));
+    const armC = L.arms === 'bare' ? sk : L.arms === 'steel' ? L.metal : L.arms === 'dark' ? '#26262e' : L.arms === 'lacquer' ? D(p, -0.3) : L.torso === 'jerkin' || L.torso === 'leather' ? U.mix(p, '#7a5230', 0.35) : p;
+    box(ctx, st * 0.8, -5.6, 9.5, 2.4, 2.2, 7, D(armC, -0.25));
     // torso
     const tb = mounted ? 7 : zt, th = 17 - tb;
     if (L.robe) { box(ctx, 0, 0, mounted ? 6 : 0, 6.5, 10.5, mounted ? 4 : 9, D(p, -0.08), { noTop: true }); box(ctx, 0, 0, mounted ? 10 : 9, 5.5, 9, mounted ? 7 : 8, p); }
+    else if (L.torso) torso(ctx, L, tb, th, mounted);
     else box(ctx, 0, 0, tb, 5, 9, th, p);
     // chest emblem, trims and markings, painted on the faces
     const F = 2.52;
-    if (!L.armor && !L.robe) { onFront(ctx, F, -1, 1, 12.6, 15.4, s); onFront(ctx, F, -0.4, 1, 13, 14.2, D(s, 0.25)); }
+    if (!L.armor && !L.robe && (!L.torso || L.torso === 'tunic')) { onFront(ctx, F, -1, 1, 12.6, 15.4, s); onFront(ctx, F, -0.4, 1, 13, 14.2, D(s, 0.25)); }
     if (L.pelt) for (const [l, z] of [[-3, 14], [2, 11.5], [-0.5, 10], [3, 15.5]]) onFront(ctx, F, l - 0.6, l + 0.6, z - 0.6, z + 0.6, '#3a2a1a');
     if (L.paint) { onFront(ctx, F, -4.5, 4.5, 14.5, 15.6, '#2a4ab0'); onSide(ctx, 4.52, -2.5, 2.5, 14.5, 15.6, '#2a4ab0'); }
-    if (L.armor) { const ac = U.mix(p, '#c8d0d8', 0.6); box(ctx, 0.2, 0, 11.5, 5.4, 9.4, 5.6, ac); onFront(ctx, 2.92, -0.5, 0.5, 12, 16.5, D(ac, -0.18)); }
+    if (L.armor && !L.torso) { const ac = U.mix(p, '#c8d0d8', 0.6); box(ctx, 0.2, 0, 11.5, 5.4, 9.4, 5.6, ac); onFront(ctx, 2.92, -0.5, 0.5, 12, 16.5, D(ac, -0.18)); }
     // belt with a buckle
-    box(ctx, 0, 0, 9.2, 5.3, 9.3, 1.5, L.gold ? '#f2c230' : s, { noTop: true }); onFront(ctx, 2.67, -0.8, 0.8, 9.1, 10.9, '#e6c35c');
-    if (L.gold) box(ctx, 0, 0, 16.2, 5.4, 9.4, 1, '#f2c230');
+    if (!['robecoat', 'coat', 'apron', 'void', 'wraps'].includes(L.torso)) { box(ctx, 0, 0, 9.2, 5.3, 9.3, 1.5, L.torso === 'gi' ? '#1a1a1a' : L.gold ? '#f2c230' : L.torso === 'dark' ? D(s, -0.2) : L.torso === 'plate' || L.torso === 'mail' ? '#5a3a20' : s, { noTop: true }); onFront(ctx, 2.67, -0.8, 0.8, 9.1, 10.9, '#e6c35c'); }
+    if (L.gold || L.hero) box(ctx, 0, 0, 16.2, 5.4, 9.4, 1, '#f2c230');
+    if (L.hero && !L.robe) { onFront(ctx, F + 0.02, -4.6, -3.2, 9.2, 16.2, '#f2c230'); onFront(ctx, F + 0.03, -3.4, -2.4, 9.2, 16.2, D(L.secondary, -0.1)); } // a sash of office
     if (L.runes) { ctx.save(); ctx.shadowColor = L.aura || '#8af'; ctx.shadowBlur = 5; onFront(ctx, F, -0.5, 0.5, 11.5, 15.5, L.aura || '#8af'); ctx.restore(); }
     if (L.deco.has('gears')) { onFront(ctx, F, 1.5, 3.5, 12, 14, '#c9a227'); onFront(ctx, F, 2.2, 2.8, 12.7, 13.3, D(p, -0.2)); }
     if (L.deco.has('spikes') && L.head !== 'spikes') { box(ctx, 0, -4.6, 17, 1.4, 1.4, 3, '#3a3a3a'); box(ctx, 0, 4.6, 17, 1.4, 1.4, 3, '#3a3a3a'); }
@@ -614,17 +825,21 @@
     if (L.ghost) ctx.globalAlpha *= 0.85;
     headgear3d(ctx, L.head, L, 'back');
     headBlock(ctx, L);
+    if (L.torso !== undefined && L.torso !== null && HAIR_SHOWS.has(L.head)) hair(ctx, L);
     const hg3 = headgear3d(ctx, L.head, L, 'front');
     A.solid(so[0]);
     if (!hg3) headgear(ctx, L.head, L, hx, hy);
     A.solid(0);
+    if (L.helm2) headgear3d(ctx, L.helm2, L, 'front');
     if (L.horn) { box(ctx, -0.6, 5.4, 9.2, 3.4, 1.4, 1.6, '#e0d0a0'); box(ctx, 1.6, 5.4, 9, 1.2, 2.2, 2.4, '#c8b888'); box(ctx, -2.6, 5.4, 9.8, 1, 1, 1, '#8a6a3a'); }
     if (L.rocket) { box(ctx, 0.4, -4.4, 17.4, 9.5, 2.4, 2.4, '#d03a2a'); onFront(ctx, 5.17, -5.4, -3.4, 17.6, 19.6, '#2a1a1a'); box(ctx, -3.4, -4.4, 17.2, 1.4, 2.8, 2.8, '#8a929c'); }
     if (L.pet === 'hawk' || L.pet === 'raven') { const pc = L.pet === 'raven' ? '#1a1a1a' : '#8a5a3a'; box(ctx, -0.2, 6.6, 17, 2.8, 1.8, 2.2, pc); box(ctx, -1.8, 6.6, 17.6, 1.4, 1.2, 1, D(pc, -0.1)); box(ctx, 1.2, 6.6, 19.2, 1.8, 1.6, 1.6, pc); box(ctx, 2.4, 6.6, 19.5, 0.8, 0.6, 0.6, '#f2c230'); onSide(ctx, 7.42, 1.3, 1.8, 20.2, 20.7, '#fff'); }
     A.solid(so[0]);
     // the near arm, with the shield on it
     A.solid(0);
-    box(ctx, -st * 0.8, 5.6, 9.5, 2.4, 2.2, 7, D(p, -0.12)); box(ctx, -st * 0.8 + 0.2, 5.6, 8.4, 2.2, 2.2, 1.8, sk);
+    box(ctx, -st * 0.8, 5.6, 9.5, 2.4, 2.2, 7, D(armC, -0.12)); box(ctx, -st * 0.8 + 0.2, 5.6, 8.4, 2.2, 2.2, 1.8, L.arms === 'steel' ? D(L.metal, -0.2) : sk);
+    if (L.torso === 'plate' || L.torso === 'cuirass' || L.torso === 'lamellar' || L.torso === 'gems' || L.torso === 'scale') box(ctx, 0, 5.4, 14.6, 4, 3, 2.6, L.torso === 'lamellar' ? D(p, -0.3) : L.torso === 'gems' ? '#c8a0ff' : L.torso === 'scale' ? D(p, 0.1) : L.metal); // pauldron
+    if (L.torso === 'furs' || L.torso === 'parka') box(ctx, 0, 0, 15.4, 6.4, 11, 2.2, '#7a5a3a');
     A.solid(so[0]);
     if (L.shield) { const sc = L.secondary; A.solid(0); box(ctx, 0.6 - st * 0.8, 7.5, 6, 6.4, 1, 8.6, sc); onSide(ctx, 8.02, -2.2 - st * 0.8, 3.4 - st * 0.8, 6.5, 14.1, D(sc, -0.12)); onSide(ctx, 8.03, -1.6 - st * 0.8, 2.8 - st * 0.8, 7.1, 13.5, sc); box(ctx, 0.6 - st * 0.8, 8.3, 9.4, 1.8, 0.6, 1.8, L.gold ? '#f2c230' : p); A.solid(so[0]); }
     // weapon arm: the far hand holds the weapon out to the side; it sways, swings and draws
@@ -969,9 +1184,10 @@
   };
   // bake a piece once into a sprite with its pop-out look; with halo, also a soft lit silhouette
   // used for the "ready to act" glow
+  A.bakes = 0; A.bakeMs = 0; // counters, for profiling
   A.popBake = function (scale, box, draw, opt) {
-    opt = opt || {};
-    const sc = Math.max(0.75, Math.min(6, scale)), pad = PADU + 1;
+    opt = opt || {}; A.bakes++;
+    const sc = Math.max(0.75, Math.min(7.5, scale)), pad = PADU + 1;
     const mkC = () => { const c = document.createElement('canvas'); c.width = Math.ceil((box.W + pad * 2) * sc); c.height = Math.ceil((box.H + pad * 2) * sc); c._ox = box.OX + pad; c._oy = box.OY + pad; c._w = box.W + pad * 2; c._h = box.H + pad * 2; return c; };
     const c = mkC(), x = c.getContext('2d'); x.scale(sc, sc);
     A.pop(x, box.OX + pad, box.OY + pad, 1, sc, box, draw, Object.assign({}, opt, { glow: null }));
@@ -1000,8 +1216,62 @@
     if (alpha != null && alpha !== 1) { const a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * alpha; ctx.drawImage(c, gx - c._ox * s, gy - c._oy * s, c._w * s, c._h * s); ctx.globalAlpha = a0; }
     else ctx.drawImage(c, gx - c._ox * s, gy - c._oy * s, c._w * s, c._h * s);
   };
+  // ---------------- Realistic Army ----------------
+  // How many soldiers a unit stands for, how many figures draw it, in what formation and at what size.
+  // Figures stay inside their tile's diamond. Counts follow the class (a company of foot, a troop of
+  // horse, a handful of engines), then the body (beasts, giants, spirits) and the faction (hordes and
+  // small folk field more, giants fewer). Wounds thin the ranks: figures shown follow health.
+  const TROOPS = {
+    warrior: [120, 9, 'block', 0.4], spearman: [160, 9, 'block', 0.4], swordsman: [100, 8, 'block', 0.4], defender: [120, 8, 'ranks', 0.4],
+    archer: [80, 8, 'ranks', 0.4], crossbowman: [80, 8, 'ranks', 0.4], skirmisher: [60, 6, 'loose', 0.4], berserker: [40, 6, 'loose', 0.42],
+    mystic: [5, 3, 'tri', 0.46], herald: [12, 4, 'tri', 0.46], assassin: [3, 2, 'pair', 0.46], sapper: [10, 3, 'tri', 0.46], scout: [10, 3, 'loose', 0.42],
+    rider: [50, 5, 'wedge', 0.38], knight: [30, 4, 'wedge', 0.4], glider: [6, 3, 'tri', 0.44],
+    catapult: [3, 2, 'pair', 0.5, 'engines', 24], ballista: [4, 2, 'pair', 0.5, 'engines', 20], warbeast: [4, 2, 'pair', 0.5, 'beasts', 12], colossus: [1, 1, 'one', 0.72], thrall: [40, 5, 'loose', 0.4],
+  };
+  A.troops = function (type, L) {
+    const d = SL.UNITS[type], cls = d.baseType || type;
+    let [men, n, shape, sc, what, crew] = TROOPS[cls] || [60, 5, 'loose', 0.42];
+    const fid = d.faction, f = fid && SL.FACTIONS[fid];
+    if (d.champion) return { men: 1, n: 5, shape: 'hero', sc: 0.6, guard: 24, what: 'champion' };
+    if (L.super || L.body === 'giant' || L.body === 'dragon' && !L.small || d.super) return { men: 1, n: 1, shape: 'one', sc: 0.72 };
+    if (L.body === 'serpent' || L.body === 'kraken') { men = 1; n = 1; shape = 'one'; sc = 0.62; }
+    else if (L.body === 'beast' && !L.mount) { if (L.swarm) { men = 400; n = 9; shape = 'loose'; sc = 0.42; what = 'rats'; } else { men = cls === 'warbeast' ? 4 : 3; n = Math.min(n, 3); shape = n === 2 ? 'pair' : 'tri'; sc = 0.5; what = 'beasts'; } }
+    else if (L.body === 'golem') { men = 6; n = 3; shape = 'tri'; sc = 0.5; }
+    else if (L.body === 'treant') { men = 4; n = 2; shape = 'pair'; sc = 0.56; }
+    else if (L.body === 'spirit') { men = 30; n = 6; shape = 'loose'; sc = 0.42; }
+    else if (L.body === 'construct' || L.body === 'machine') { men = 2; n = 2; shape = 'pair'; sc = 0.52; what = 'engines'; }
+    else if (L.body === 'bird') { men = 8; n = 3; shape = 'tri'; sc = 0.48; }
+    else if (L.body === 'dragon') { men = 2; n = 2; shape = 'pair'; sc = 0.52; what = 'drakes'; }
+    if (!L.body || L.body === 'humanoid') {
+      if (L.big) { men = Math.max(2, Math.round(men / 12)); n = Math.min(n, 3); shape = n >= 3 ? 'tri' : n === 2 ? 'pair' : 'one'; sc = Math.max(sc, 0.5); }
+      else if (L.small) { men = Math.round(men * 1.4); n = Math.min(12, n + 2); sc *= 0.9; }
+    }
+    if (f && f.trait === 'horde') { men = Math.round(men * 1.5); n = Math.min(12, n + 2); }
+    return { men, n, shape, sc, what, crew };
+  };
+  // formation spots as [u, v]: u across the screen, v into it, in half-tiles (a spot is drawn at
+  // cx + u * TW/2, cy + v * TH/2, so |u| + |v| <= 1 stays on the tile)
+  const FORMS = {};
+  A.formation = function (shape, n) {
+    const k = shape + n; if (FORMS[k]) return FORMS[k];
+    let pts = [];
+    if (shape === 'one') pts = [[0, 0.05]];
+    else if (shape === 'pair') pts = [[-0.3, -0.06], [0.3, 0.12]].slice(0, n);
+    else if (shape === 'tri') pts = [[0, -0.3], [-0.36, 0.1], [0.36, 0.1], [0, 0.38]].slice(0, n);
+    else if (shape === 'hero') pts = [[-0.22, -0.34], [0.22, -0.34], [-0.5, -0.02], [0.5, -0.02], [0, 0.22]]; // the hero is last, in front
+    else if (shape === 'wedge') pts = [[0, 0.38], [-0.28, 0.12], [0.28, 0.12], [-0.5, -0.14], [0.5, -0.14], [0, -0.12], [-0.24, -0.38]].slice(0, n);
+    else if (shape === 'ranks') { const per = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const back = i < per, c = back ? i : i - per, m = back ? per : n - per; pts.push([(c - (m - 1) / 2) * 0.27 + (back ? 0 : 0.1), back ? -0.2 : 0.22]); } }
+    else if (shape === 'block') { const cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols); for (let i = 0; i < n; i++) { const r = Math.floor(i / cols), c = i % cols, m = r === rows - 1 ? n - r * cols : cols; pts.push([(c - (m - 1) / 2) * 0.3 + (r % 2 ? 0.07 : -0.03), (r - (rows - 1) / 2) * 0.28]); } }
+    else { // loose: a scatter that is the same every frame
+      let seed = 7 + n * 13; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + rnd() * 0.7, r = i === 0 ? 0 : 0.3 + rnd() * 0.25; pts.push([Math.cos(a) * r * 1.15, Math.sin(a) * r * 0.9]); }
+    }
+    pts.sort((p, q) => p[1] - q[1]); // back to front
+    return (FORMS[k] = pts);
+  };
   // idle units breathe on this period; baked frames step through it
   A.BREATH = Math.PI * 2 / 2.3;
+  A.ZOOM_MAX = 7; // how close the camera can get (Realistic Army figures and city hubs read best up close)
   const UBOX = { OX: 52, OY: 84, W: 104, H: 112 }, UBIG = { OX: 76, OY: 122, W: 152, H: 162 };
   A.unitBox = L => (L.super || L.big || L.body === 'giant' || L.body === 'dragon') ? UBIG : UBOX;
   A.unitShadow = function (ctx, gx, gy, s, L, o) {

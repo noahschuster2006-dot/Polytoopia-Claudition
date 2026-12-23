@@ -31,7 +31,14 @@
     }
     return d;
   }
-  const unitValue = (g, u) => { const d = SL.UNITS[u.type]; return d.super ? 20 : d.wild ? 4 : d.cost + 2; };
+  const unitValue = (g, u) => { const d = SL.UNITS[u.type]; return d.super ? 20 : d.champion ? 16 : d.wild ? 4 : d.cost + 2; };
+  // a rough fighting worth of a unit type, for training and building choices
+  const unitPower = d => {
+    if (d.ab.includes('heal') && !d.ab.includes('convert') && d.atk === 0) return 2;
+    let pw = d.atk * 1.2 + d.def + d.hp * 0.12 + d.mv * 0.6 + (d.rng - 1) * 1.2 + (d.ab.includes('convert') ? 2 : 0);
+    for (const a of ['command', 'mend', 'tribute', 'unyielding', 'burn', 'swarm', 'rebirth', 'raise']) if (d.ab.includes(a)) pw += 0.6;
+    return pw;
+  };
 
   // Difficulty is skill, not bonus stars: better AIs focus fire, guard their wounded,
   // weigh danger, save up for big purchases and only commit to sieges in force.
@@ -218,6 +225,7 @@
     const mil = persOf(g, pid).mil;
     if (mil && ['riding', 'archery', 'smithing', 'chivalry', 'masonry'].includes(tech)) v += mil;
     if (T.faction) v += 3; // the faction's own exclusive tech
+    if (T.building) v += 3; // it unlocks the faction's own building
     if (f.uniqueB.tech === tech || (T.replaces && f.uniqueB.tech === T.replaces)) v += 5;
     if (f.uniqueA.tech === tech) v += 3;
     // hazard: islands need boats
@@ -264,25 +272,44 @@
     }
     // training
     for (const c of myCities) {
-      if (!G.canTrainAt(g, c)) continue;
-      const opts = G.trainable(g, c);
+      if (G.unitAt(g, c.x, c.y)) continue;
+      const full = !G.canTrainAt(g, c);
+      const opts = G.trainable(g, c).filter(o => !full || o.champion);
       const deficit = Math.max(0, armyTarget - myUnits.length);
+      // each unit takes one of the city's places: the fuller the city, the more a place is worth
+      const slot = 1.5 + 5 * G.supported(g, c) / G.unitCap(g, c);
+      const levies = myUnits.filter(u => SL.LEVY.has(SL.UNITS[u.type].baseType || u.type)).length;
       for (const o of opts) {
         const d = SL.UNITS[o.type];
-        let pw = d.atk * 1.2 + d.def + d.hp * 0.12 + d.mv * 0.6 + (d.rng - 1) * 1.2 + (d.ab.includes('convert') ? 2 : 0);
-        if (d.ab.includes('heal') && !d.ab.includes('convert') && d.atk === 0) pw = 2;
+        const pw = unitPower(d);
         let v = (deficit * 1.6 + (enemyNear ? 4 : 1)) * pw / 6;
+        // a champion is worth calling whenever it can be
+        if (o.champion) v = Math.max(v, 5 + pw * 0.6) * (enemyNear ? 1.4 : 1) * pers.army;
         const bt = d.baseType || o.type;
         if (bt === 'scout' && myUnits.some(u => (SL.UNITS[u.type].baseType || u.type) === 'scout')) v *= 0.3;
         if ((bt === 'herald' || bt === 'sapper' || bt === 'glider') && myUnits.filter(u => (SL.UNITS[u.type].baseType || u.type) === bt).length >= 2) v *= 0.3;
         if (d.ab.includes('rally') || d.ab.includes('guard')) v *= 0.85;
         if (pers.def > 2 && (d.def >= 3 || d.rng >= 2)) v *= 1.3;
-        cands.push({ kind: 'train', city: c.id, id: o.type, cost: o.cost, v });
+        if (SL.LEVY.has(bt) && myUnits.length >= 4 && levies > myUnits.length * 0.5) v *= 0.6;
+        cands.push({ kind: 'train', city: c.id, id: o.type, cost: o.cost, rank: o.cost + (o.champion ? 0 : slot), v });
       }
     }
-    // city upgrades
+    // city upgrades and production buildings
+    const bestHere = new Map();
+    const owned = {};
+    for (const c of myCities) for (const k of G.cityBuildings(c)) owned[k] = (owned[k] || 0) + 1;
     for (const c of myCities) for (const up of G.cityUpgrades(g, c)) if (up.ok) {
-      let v = up.id === 'bastion' ? (enemyNear ? 6 : 0.5) * pers.def : up.id === 'barracks' ? 1.5 * pers.army : up.id === 'sanctum' ? 1 : (f.ai.naval > 0.6 ? 2 : 0.3);
+      let v;
+      if (up.mil) {
+        // worth the best unit it would add over what this city can already train
+        if (!bestHere.has(c.id)) bestHere.set(c.id, Math.max(0, ...G.trainable(g, c).map(o => unitPower(SL.UNITS[o.type]))));
+        const gain = Math.max(...up.trains.map(t => unitPower(SL.UNITS[t]))) - bestHere.get(c.id) * 0.8;
+        const deficit = Math.max(0, armyTarget - myUnits.length);
+        v = Math.max(0.3, gain) * (deficit * 0.5 + (enemyNear ? 2 : 1)) / 3 * pers.army;
+        if (up.id.startsWith('fb:')) v *= 1.4;
+        if (owned[up.id]) v *= 0.35 / owned[up.id];
+        if (c.level < 2 && owned[up.id]) v *= 0.5;
+      } else v = up.id === 'bastion' ? (enemyNear ? 6 : 0.5) * pers.def : up.id === 'barracks' ? 1.5 * pers.army : up.id === 'sanctum' ? 1 : (f.ai.naval > 0.6 ? 2 : 0.3);
       cands.push({ kind: 'upgrade', city: c.id, id: up.id, cost: up.cost, v });
     }
     // boat upgrades
@@ -298,7 +325,7 @@
       if (sk.plan && !st.ok && !enemyNear && p.stars + G.income(g, pid) * 2 >= SL.WONDER_COST && pers.wonder >= 1) saveFor = cand;
       break;
     }
-    cands.sort((a, b) => b.v / Math.max(1, b.cost) - a.v / Math.max(1, a.cost));
+    cands.sort((a, b) => b.v / Math.max(1, b.rank || b.cost) - a.v / Math.max(1, a.rank || a.cost));
     const saveRatio = saveFor ? saveFor.v / saveFor.cost : 0;
     for (const c of cands) {
       if (c.cost > p.stars || c.v <= 0.3) continue;
@@ -338,6 +365,11 @@
       }
       if (s.ab.has('explode') && g.units.filter(o => G.enemy(g, o.owner, pid) && U.dist(o.x, o.y, u.x, u.y) === 1).length >= 2) {
         const x = u.x, y = u.y; const r = G.doUnitAction(g, u, 'explode'); yield { type: 'explode', x, y, res: r }; continue;
+      }
+      // builders lay roads at home when no enemy is close
+      if (s.ab.has('builder') && !u.moved && !u.attacked && G.terrOwner(g, G.T(g, u.x, u.y)) === pid && G.roadSpots(g, u).length >= 3 &&
+          !g.units.some(o => G.enemy(g, o.owner, pid) && U.dist(o.x, o.y, u.x, u.y) <= 3)) {
+        const r = G.doUnitAction(g, u, 'build'); yield { type: 'build', uid: u.id, x: u.x, y: u.y, res: r }; continue;
       }
       let t = bestAttack(g, u);
       if (t) { const r = G.attack(g, u, t); yield { type: 'attack', res: r }; }

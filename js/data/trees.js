@@ -149,6 +149,7 @@
     const f = SL.FACTIONS[fid];
     const list = SL.BASE_TRAINABLE.map(cls => (f.kit && f.kit[cls]) || (f.uniqueA.replaces === cls ? f.uniqueA.id : cls));
     list.push(f.uniqueB.id);
+    if (f.fbUnit) list.push(f.fbUnit.id); // the unit of the faction's own building (js/data/heroes.js)
     return list;
   };
   // the faction's version of a class (for spawns that are not trained, like ruins)

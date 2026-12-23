@@ -19,7 +19,7 @@
       this.g = null; this.viewer = null;
       this.sel = null; this.moves = null; this.attacks = []; this.hover = null; this.hl = [];
       this.anims = []; this.ghosts = []; this.particles = []; this.offsets = {}; this.poses = {};
-      this.projectiles = []; this.ufx = new Map(); this.cfx = new Map(); this.impFx = new Map(); this.reveal = new Map();
+      this.projectiles = []; this.ufx = new Map(); this.cfx = new Map(); this.impFx = new Map(); this.reveal = new Map(); this.tfx = new Map();
       this.birds = []; this.nextBird = 4; this.nextFish = 1; this.shake = 0; this.gid = 0; this.snap = null; this.dt = 0;
       this.t = 0; this.last = performance.now();
       this.fxOn = true; this.grid = false;
@@ -39,7 +39,7 @@
     }
     setGame(g, viewer) {
       this.g = g; this.viewer = viewer; this.anims = []; this.ghosts = []; this.particles = []; this.offsets = {}; this.poses = {};
-      this.projectiles = []; this.ufx = new Map(); this.cfx = new Map(); this.impFx = new Map(); this.reveal = new Map(); this.birds = []; this.snap = null; this._bl = null; this.shore = null;
+      this.projectiles = []; this.ufx = new Map(); this.cfx = new Map(); this.impFx = new Map(); this.reveal = new Map(); this.tfx = new Map(); this.birds = []; this.snap = null; this._bl = null; this.shore = null;
       this.clouds = [0, 1, 2].map(i => ({ x: Math.random(), y: Math.random(), r: 90 + Math.random() * 80, v: 6 + Math.random() * 5 }));
       this.hclouds = [...Array(7)].map(() => ({ x: Math.random(), y: Math.random(), s: 0.5 + Math.random() * 0.6, v: 0.6 + Math.random() * 0.6, k: (Math.random() * 3) | 0 }));
       this.wx = []; this.env = null; this.envT = 0; this._fam = {};
@@ -88,12 +88,17 @@
     }
     zoomAt(f, sx, sy) {
       const before = this.screenToIso(sx, sy);
-      this.cam.z = U.clamp(this.cam.z * f, 0.3, 3.2);
+      this.cam.z = U.clamp(this.cam.z * f, 0.3, A.ZOOM_MAX);
       const after = this.screenToIso(sx, sy);
       this.cam.x += before[0] - after[0]; this.cam.y += before[1] - after[1];
     }
+    // eased zoom toward a goal, keeping the point under the cursor still (wheel, keys and buttons)
+    zoomSmooth(f, sx, sy) {
+      const goal = U.clamp((this.zoomGoal ? this.zoomGoal.z : this.cam.z) * f, 0.3, A.ZOOM_MAX);
+      this.zoomGoal = { z: goal, sx, sy };
+    }
     screenToIso(sx, sy) { return [(sx - this.W / 2) / this.cam.z + this.cam.x, (sy - this.H / 2) / this.cam.z + this.cam.y]; }
-    pan(dx, dy) { this.cam.x -= dx / this.cam.z; this.cam.y -= dy / this.cam.z; this.camTarget = null; }
+    pan(dx, dy) { this.cam.x -= dx / this.cam.z; this.cam.y -= dy / this.cam.z; this.camTarget = null; if (this.zoomGoal) { this.zoomGoal.sx += dx; this.zoomGoal.sy += dy; } }
 
     skinOf(pid) { if (pid < 0) return this._wild || (this._wild = SL.getSkin('wilds', 0)); const p = this.g.players[pid]; return SL.getSkin(p.faction, p.skin); }
     fid(pid) { return pid < 0 ? 'wilds' : this.g.players[pid].faction; }
@@ -155,10 +160,11 @@
         retFlight = retRanged ? 0.14 + dist * 0.07 + (BIG_SHOTS.has(retProj) ? 0.12 : 0) : 0.08;
         retImpact = retStart + retWind + retFlight;
       }
-      const end = (retImpact || impact) + (r.killed || r.died ? 0.45 : 0.3) + (r.advanced ? 0.15 : 0);
+      const pushAt = r.pushed ? (retImpact || impact) + 0.12 : null;
+      const end = (retImpact || impact) + (r.killed || r.died ? 0.45 : 0.3) + (r.advanced ? 0.15 : 0) + (r.pushed ? 0.3 : 0);
       const a = { type: 'attack', res: r, t0: now, dur: end * k, done, ranged, proj, dist, flight: flight * k,
         wind: wind * k, impact: impact * k, retStart: retStart != null ? retStart * k : null, retImpact: retImpact != null ? retImpact * k : null,
-        retWind: retWind * k, retFlight: retFlight * k, retRanged, retProj, fired: {}, aKey: r.attacker, dKey: r.target };
+        retWind: retWind * k, retFlight: retFlight * k, retRanged, retProj, fired: {}, aKey: r.attacker, dKey: r.target, pushAt: pushAt != null ? pushAt * k : null };
       for (const gh of this.ghosts) if (gh.t0 === now && !gh.key) {
         if (r.killed && gh.x === r.dx && gh.y === r.dy && gh.owner === r.dSnap.owner) { gh.key = 'g' + (++this.gid); a.dKey = gh.key; gh.dieAt = now + a.impact; }
         else if (r.died && gh.x === r.ax && gh.y === r.ay && gh.owner === r.aSnap.owner) { gh.key = 'g' + (++this.gid); a.aKey = gh.key; gh.dieAt = now + a.retImpact; }
@@ -213,6 +219,7 @@
     step(now) {
       const dt = Math.max(0, Math.min(0.05, (now - this.last) / 1000)); this.last = now; this.t += dt; this.dt = dt;
       const t = this.t, g = this.g;
+      if (this.zoomGoal) { const zg = this.zoomGoal, k = Math.min(1, dt * 14), nz = this.cam.z + (zg.z - this.cam.z) * k; this.zoomAt(nz / this.cam.z, zg.sx, zg.sy); if (Math.abs(zg.z - this.cam.z) < 0.002 * zg.z) { this.zoomAt(zg.z / this.cam.z, zg.sx, zg.sy); this.zoomGoal = null; } }
       if (this.camTarget) { this.cam.x += (this.camTarget[0] - this.cam.x) * Math.min(1, dt * 7); this.cam.y += (this.camTarget[1] - this.cam.y) * Math.min(1, dt * 7); if (Math.hypot(this.camTarget[0] - this.cam.x, this.camTarget[1] - this.cam.y) < 1) this.camTarget = null; }
       this.shake *= Math.exp(-dt * 9); if (this.shake < 0.05 || SL.settings.reduceMotion) this.shake = 0;
       this.offsets = {}; this.poses = {};
@@ -305,7 +312,12 @@
           else { const k = E.out(cl((rs - a.retWind) / (0.3 / sp), 0, 1)); dArm = -0.9 * (1 - k); }
         }
       }
-      this.offsets[a.dKey] = { x: r.dx - ux * dL, y: r.dy - uy * dL, flip: r.converted ? flipD : flipD };
+      let dx0 = r.dx, dy0 = r.dy;
+      if (r.pushed && a.pushAt != null && e >= a.pushAt) { // shoved back or hooked in: slide to the new tile with a stumble
+        const k = E.inOut(cl((e - a.pushAt) / (0.26 / sp), 0, 1)); dx0 += (r.pushed.x - r.dx) * k; dy0 += (r.pushed.y - r.dy) * k; dHop = Math.max(dHop, Math.sin(k * Math.PI) * 4); dSq -= Math.sin(k * Math.PI) * 0.06;
+        if (!a.fired.push) { a.fired.push = true; this.burst(r.dx, r.dy, '#ffe0a0', r.pushed.hook ? 'Hooked!' : 'Shoved!'); this.dust(r.dx, r.dy, 6); }
+      }
+      this.offsets[a.dKey] = { x: dx0 - ux * dL, y: dy0 - uy * dL, flip: flipD };
       this.poses[a.dKey] = { arm: dArm, lean: dLean, hop: dHop, squash: dSq, flash: dFlash };
       this.uf(a.aKey).flip = flipA; this.uf(a.dKey).flip = flipD;
       // ---- one-shot events ----
@@ -325,6 +337,7 @@
           this.uSound(r.killed ? 'death' : 'hurt', r.dSnap.type, r.dSnap.owner, r.dSnap.boat, r.dx, r.dy, r.killed ? 1 : 0.7);
           this.shake = Math.max(this.shake, Math.min(6, 1 + r.dmg * 0.45));
           for (const s of r.splash || []) { this.burst(s.x, s.y, '#ff8040', '-' + s.dmg); this.ring(s.x, s.y, 'rgba(255,170,80,0.9)', 2); }
+          if (r.drained) this.burst(r.ax, r.ay, '#ffd23f', '+1★');
           if (r.killed) { this.soul(dsx, dsy, this.skinOf(r.dSnap.owner).aura); this.dust(r.dx, r.dy, 8); }
         }
       }
@@ -377,18 +390,20 @@
       if (S.units.size !== seen.size) for (const id of [...S.units.keys()]) if (!seen.has(id)) S.units.delete(id);
       for (const c of g.cities) {
         const p = S.cities.get(c.id);
-        if (!p) { S.cities.set(c.id, { lv: c.level, own: c.owner, w: c.wonder || null }); if (!first && this.canSee(c.x, c.y)) { this.wSound('found', c.x, c.y); this.cf(c.id).rise = t; this.dust(c.x, c.y, 16); this.ring(c.x, c.y, '#ffe680', 3, true); } continue; }
+        const nb = Object.keys(c.upgrades).length;
+        if (!p) { S.cities.set(c.id, { lv: c.level, own: c.owner, w: c.wonder || null, nb }); if (!first && this.canSee(c.x, c.y)) { this.wSound('found', c.x, c.y); this.cf(c.id).rise = t; this.dust(c.x, c.y, 16); this.ring(c.x, c.y, '#ffe680', 3, true); } continue; }
         if (!first && this.canSee(c.x, c.y)) {
           if ((c.wonder || null) !== p.w && c.wonder) { this.wSound('wonder', c.x, c.y); this.cf(c.id).bump = t; this.confetti(c.x, c.y); this.ring(c.x, c.y, '#ffe680', 4, true); }
           if (c.level > p.lv) { this.wSound('grow', c.x, c.y); this.wSound('pop', c.x, c.y, 0.7); this.cf(c.id).bump = t; this.confetti(c.x, c.y); this.ring(c.x, c.y, '#ffe680', 3, true); }
+          if (nb > p.nb && c.owner === p.own) { this.wSound('build', c.x, c.y); this.cf(c.id).bump = t; this.dust(c.x, c.y, 12); this.sparkles(c.x, c.y, '#ffe680', 10); }
           if (c.owner !== p.own) { this.wSound('seize', c.x, c.y); this.cf(c.id).bump = t; this.ring(c.x, c.y, c.owner >= 0 ? this.ownerColor(c.owner) : '#fff', 4, true); this.dust(c.x, c.y, 14); this.shake = Math.max(this.shake, 3); const [sx, sy] = this.wp(c.x, c.y); this.sparks(sx, sy - 16, c.owner >= 0 ? this.ownerColor(c.owner) : '#fff', 14); }
         }
-        p.lv = c.level; p.own = c.owner; p.w = c.wonder || null;
+        p.lv = c.level; p.own = c.owner; p.w = c.wonder || null; p.nb = nb;
       }
       const T = g.map.tiles, n = T.length, w = g.map.w;
       const vp = this.viewer != null && this.viewer >= 0 ? g.players[this.viewer] : null;
       if (first || S.n !== n) {
-        S.n = n; S.imp = T.map(x => x.imp || ''); S.res = T.map(x => x.res || ''); S.road = T.map(x => !!x.road); S.ruin = T.map(x => !!x.ruin); S.camp = T.map(x => !!x.camp);
+        S.n = n; S.bio = T.map(x => x.biome); S.imp = T.map(x => x.imp || ''); S.res = T.map(x => x.res || ''); S.road = T.map(x => !!x.road); S.ruin = T.map(x => !!x.ruin); S.camp = T.map(x => !!x.camp);
         S.exp = vp ? T.map((_, i) => !!vp.explored[i]) : null;
         return;
       }
@@ -401,6 +416,15 @@
         if (!!tl.road !== S.road[i]) { if (tl.road && this.canSee(x, y)) { this.dust(x, y, 6); this.wSound('road', x, y); } S.road[i] = !!tl.road; }
         if (!!tl.camp !== S.camp[i]) { if (!tl.camp && this.canSee(x, y)) { this.wSound('raze', x, y); this.explosion(...this.wp(x, y), false); this.dust(x, y, 12); } S.camp[i] = !!tl.camp; }
         if (!!tl.ruin !== S.ruin[i]) { if (!tl.ruin && this.canSee(x, y)) { this.wSound('ruin', x, y); this.dust(x, y, 12); this.sparkles(x, y, '#ffe680', 16); } S.ruin[i] = !!tl.ruin; }
+        // land changing hands remakes itself in a wave that rolls out from the city
+        if (tl.biome !== S.bio[i]) {
+          if (this.canSee(x, y) && SL.settings.reduceMotion !== true) {
+            const c = tl.terr >= 0 ? G.city(g, tl.terr) : null, d = c ? U.dist(x, y, c.x, c.y) : 0;
+            this.tfx.set(i, { from: S.bio[i], t0: t + 0.35 + d * 0.22 + Math.random() * 0.08 });
+            if (!this.tfxSndT || t - this.tfxSndT > 1) { this.tfxSndT = t; this.wSound('grow', x, y, 0.6); }
+          }
+          S.bio[i] = tl.biome;
+        }
         if (S.exp) { const ex = !!vp.explored[i]; if (ex !== S.exp[i]) { if (ex) { this.reveal.set(i, t + Math.random() * 0.18); if (t - this.revealSndT > 0.8) { this.revealSndT = t; this.wSound('reveal', x, y); } } S.exp[i] = ex; } }
       }
     }
@@ -705,17 +729,30 @@
       }
       return c;
     }
+    // the size a piece is baked at: formation figures are small on screen, so they bake small
+    // (on the same ladder of sizes, so they stay sharp), and their keys say which size
+    pieceBake() {
+      const m = this.pieceScale || 1;
+      if (m === 1) return [this.spriteScale, ''];
+      const z = this.spriteScale * m, q = Math.min(7.5, Math.max(0.5, 0.5 * Math.pow(1.2, Math.ceil(Math.log(Math.max(0.5, z) / 0.5) / Math.log(1.2) - 1e-6))));
+      return [q, '@' + q.toFixed(2)];
+    }
     // animated pieces baked per animation frame: frames steps through period seconds
     popCached(key, box, draw, opt, t, period, frames) {
+      const [bs, bk] = this.pieceBake(), raw = key;
+      key += bk;
+      if (bs > 4.2 && frames > 4) frames = 4; // big sprites are costly to bake: fewer breathing steps
       const f = Math.floor(((t % period) + period) % period / period * frames), k = key + '#' + f;
       let c = this.sprites.get(k);
       if (!c) {
         if (this.bakeBudget <= 0 || performance.now() > this.bakeUntil) { // over budget: reuse another frame, or this frame at the old zoom
-          const o = this.oldSprites, any = this.sprites.get(key + '#last') || (o && (o.get(k) || o.get(key + '#last')));
+          const o = this.oldSprites, any = this.sprites.get(key + '#last') || (o && (o.get(k) || o.get(key + '#last')))
+            || (bk && (this.sprites.get(raw + '#last') || (o && o.get(raw + '#last')))); // a formation figure can borrow the full-size piece
           if (any) return any;
+          if (bk) return null; // a figure waits a frame rather than stall this one
         }
         this.bakeBudget--;
-        c = A.popBake(this.spriteScale, box, (b, x, y) => draw(b, x, y, f / frames * period), opt);
+        c = A.popBake(bs, box, (b, x, y) => draw(b, x, y, f / frames * period), opt);
         this.sprites.set(k, c); this.sprites.set(key + '#last', c);
         if (this.sprites.size > 3000) { let n = 0; for (const key of this.sprites.keys()) { this.sprites.delete(key); if (++n >= 800) break; } } // drop the oldest quarter, never everything at once
       }
@@ -757,7 +794,7 @@
       // sprites are baked on a ladder of sizes ~20% apart (rounded up, so they stay sharp); the last
       // few sizes are kept, so zooming back and forth reuses them, and while a new size bakes the
       // previous one stands in
-      const want = Math.min(6, Math.max(0.5, 0.5 * Math.pow(1.2, Math.ceil(Math.log(Math.max(0.5, this.cam.z * this.dpr) / 0.5) / Math.log(1.2) - 1e-6))));
+      const want = Math.min(7.5, Math.max(0.5, 0.5 * Math.pow(1.2, Math.ceil(Math.log(Math.max(0.5, this.cam.z * this.dpr) / 0.5) / Math.log(1.2) - 1e-6))));
       if (!this.sprites || this.spriteScale !== want) {
         if (!this.scaleCache) this.scaleCache = new Map();
         if (this.sprites) { this.oldSprites = this.sprites; this.scaleCache.set(this.spriteScale, this.sprites); }
@@ -766,7 +803,8 @@
       }
       const lod = this.cam.z * this.dpr >= 1.1; // fine details only when they are big enough to see
       if (!this.treeFn) this.treeFn = (k, c, sz, dk) => this.treeSprite(k, c, sz, dk);
-      const popScale = this.cam.z * this.dpr, POPB = { OX: 36, OY: 46, W: 72, H: 60 }, CITYB = { OX: 46, OY: 74, W: 92, H: 92 };
+      const popScale = this.cam.z * this.dpr, POPB = { OX: 36, OY: 46, W: 72, H: 60 }, CITYB = { OX: 46, OY: 74, W: 92, H: 92 }, BLDB = { OX: 14, OY: 22, W: 28, H: 28 };
+      const BSPOT = [[-21, 6], [21, 6], [-11, 12], [11, 12], [-27, 0], [27, 0]];
       // buildings and camps are drawn as raised toy pieces (outline, thickness and rim light)
       this.bakeBudget = 24; this.bakeUntil = performance.now() + 7; // new baked frames allowed per rendered frame, and at most ~7 ms of baking (the rest reuse a neighbour)
       const POPO = { thick: 2, outline: 0.8, rim: 0.55 };
@@ -802,8 +840,12 @@
           if (cx < vx0 || cx > vx1 || cy < vy0 || cy > vy1) continue;
           const seed = (x * 73856093 ^ y * 19349663) >>> 0;
           if (!visibleTile(x, y)) { A.drawCloud(ctx, cx, cy, s, seed, t); continue; }
-          const bl = this.seasonLook(this.biomeLook(tile.biome), tile.biome, G.snowy(g, tile));
+          // a tile being remade by a capture shows its old land until the wave reaches it, then pops
+          let bio = tile.biome, lift = 0;
+          if (this.tfx.size) { const tf = this.tfx.get(i); if (tf) { if (t < tf.t0) bio = tf.from; else { const k = (t - tf.t0) / 0.45; if (k >= 1) this.tfx.delete(i); else { lift = Math.sin(k * Math.PI) * 5; if (!tf.fx) { tf.fx = true; this.sparkles(x, y, '#d8ffa0', 6); this.dust(x, y, 4); } } } } }
+          const bl = this.seasonLook(this.biomeLook(bio), bio, G.snowy(g, tile));
           const water = tile.t === 'water' || tile.t === 'ocean';
+          if (lift) { ctx.save(); ctx.translate(0, -lift); }
           if (water) {
             this.stamp(ctx, this.sprite('water', tile.t, 0), cx, cy);
             A.waterDetail(ctx, cx, cy, s, tile.t === 'ocean', t, seed % 13, lod);
@@ -850,6 +892,7 @@
             if (A.popEnabled) { ctx.globalAlpha = 0.2; A.ell(ctx, cx + 4, gy + 4, 17, 5.5, '#000'); ctx.globalAlpha = 1; this.stamp(ctx, this.mountainSprite(bl.mountain, seed), cx, gy); }
             else A.drawMountain(ctx, cx, gy, s, bl.mountain, seed);
           }
+          if (lift) { ctx.restore(); ctx.globalAlpha = lift / 5 * 0.5; A.poly(ctx, A.diamond(cx, gy - lift, hw, hh), '#fff8d8'); ctx.globalAlpha = 1; }
           if (tile.res && !tile.imp) { if (A.popEnabled && (tile.res === 'fruit' || tile.res === 'game' || tile.res === 'ore')) popDraw((b, x, y, tq) => A.drawResource(b, x, y, s, tile.res, tq), cx, gy, null, 'res|' + tile.res); else A.drawResource(ctx, cx, gy, s, tile.res, t + (seed % 7)); }
           if (tile.imp) {
             const o = G.terrOwner(g, tile), t0 = this.impFx.get(i);
@@ -887,6 +930,8 @@
             const cityOpt = { style: f ? f.city : 'hut', level: c.level, primary: sk ? sk.primary : '#aaa', secondary: sk ? sk.secondary : '#ddd', capital: c.capital && c.owner === c.founder, walls: c.walls, legendary: sk && sk.legendary, aura: sk && sk.aura, deco: sk && sk.deco, t, ground: bl.ground };
             popDraw((b, x, y, tq) => A.drawCity(b, x, y, s, Object.assign(cityOpt, { t: tq })), cx, gy, CITYB, 'city|' + cityOpt.style + '|' + c.level + '|' + cityOpt.primary + '|' + cityOpt.secondary + '|' + cityOpt.capital + '|' + cityOpt.walls + '|' + cityOpt.ground + '|' + (sk ? sk.name : ''));
             if (sy !== 1 || sxs !== 1) ctx.restore();
+            // the city's production buildings stand around its edge
+            if (lod && c.owner >= 0) { const bs = this.cityProps(c); for (let q = 0; q < bs.length && q < BSPOT.length; q++) { const b = bs[q], [bx, by] = BSPOT[q]; popDraw((bb, x, y, tq) => A.drawBuilding(bb, x, y, 0.5, b.look, cityOpt.primary, cityOpt.secondary, tq, b.icon), cx + bx, gy + by, BLDB, 'bld|' + b.look + '|' + cityOpt.primary + '|' + cityOpt.secondary + '|' + (b.icon || '')); } }
             if (c.level >= 2) smoke.push([cx, gy, Math.min(4, c.level - 1)]);
             if (sk && sk.fx && this.fxOn && Math.random() < 0.04) this.particles.push(Object.assign(A.fxSpawn(sk.fx, cx, gy, 1, sk.aura), { world: true }));
           }
@@ -952,6 +997,10 @@
         if (viewer != null && !G.explored(g, viewer, c.x, c.y)) continue;
         this.drawCityLabel(ctx, c);
       }
+      // zoomed all the way in on a city centre: the city hub opens
+      let hub = null;
+      if (this.cam.z >= A.ZOOM_MAX * 0.8 && !this.zoomGoal) for (const c of g.cities) { if (viewer != null && !G.explored(g, viewer, c.x, c.y)) continue; const [ix, iy] = this.iso(c.x, c.y); if (Math.abs(ix - this.cam.x) < 22 && Math.abs(iy - 10 - this.cam.y) < 18) { hub = c; break; } }
+      if ((hub && hub.id) !== this.hubCity) { this.hubCity = hub && hub.id; if (this.onHub) this.onHub(hub); }
       ctx.restore();
       if (this.fxOn) this.drawWeather(ctx); else this.setTint(null);
     }
@@ -989,7 +1038,14 @@
       // pieces the player can still use glow softly, like they are ready to be picked up
       const ready = p.human && u.owner === g.current && u.owner === this.viewer && !this.anims.length && !o && !u.frozen && (!u.moved || G.attackTargets(g, u).length > 0) && SL.settings.idleGlow !== false;
       const uo = { type: u.type, faction: p.faction, skin: sk, boat: u.boat, t: t + u.id, flip, alpha: stealthMine ? 0.6 : (spent ? 0.72 : 1), pose };
-      this.drawPiece(ctx, cx, cy, uo, ready ? '#fff6c8' : null, !o && !this.poses[u.id] && !Object.keys(pose).length);
+      const still = !o && !this.poses[u.id] && !Object.keys(pose).length;
+      let troops = null;
+      if (this.realArmy && !u.boat && A.popEnabled) troops = this.drawFormation(ctx, cx, cy, u, uo, ready ? '#fff6c8' : null, still);
+      else this.drawPiece(ctx, cx, cy, uo, ready ? '#fff6c8' : null, still);
+      if (SL.UNITS[u.type].champion && !troops) { const k = 0.6 + 0.4 * Math.sin(t * 2.4 + u.id); ctx.save(); ctx.globalAlpha = 0.85; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe04a'; ctx.shadowColor = '#ffb020'; ctx.shadowBlur = 4 + 4 * k; ctx.fillText('♛', cx, cy - 46 - k * 1.5); ctx.restore(); }
+      if (u.burn > 0) { if (this.fxOn && Math.random() < 0.25) this.add({ kind: 'ember', x: cx + (Math.random() - 0.5) * 16, y: cy - 6 - Math.random() * 18, vy: -22, life: 0.6, color: Math.random() < 0.5 ? '#ff6a1a' : '#ffd04a', world: true }); ctx.globalAlpha = 0.85; A.circ(ctx, cx - 9, cy - 32 + Math.sin(t * 6) * 1.2, 2.4, '#ff7a1a', 6); ctx.globalAlpha = 1; }
+      if (u.pinned > 0) { ctx.save(); ctx.globalAlpha = 0.7; ctx.strokeStyle = '#e8e0c8'; ctx.lineWidth = 1.1; for (let q = 0; q < 3; q++) { ctx.beginPath(); ctx.ellipse(cx, cy - 2 - q * 2.2, 11 - q * 1.5, 4.5 - q * 0.6, 0, 0, Math.PI * 2); ctx.stroke(); } ctx.restore(); }
+      if (u.shaken > 0) { ctx.save(); ctx.globalAlpha = 0.8; ctx.strokeStyle = '#c8a0ff'; ctx.lineWidth = 1.2; ctx.beginPath(); for (let q = 0; q < 14; q++) { const a = t * 5 + q * 0.6, r = 1 + q * 0.35; ctx.lineTo(cx + 9 + Math.cos(a) * r, cy - 38 + Math.sin(a) * r * 0.6); } ctx.stroke(); ctx.restore(); }
       if (u.frozen) { ctx.globalAlpha = 0.45 + Math.sin(t * 3) * 0.08; A.poly(ctx, [cx - 10, cy, cx - 8, cy - 30, cx + 8, cy - 30, cx + 10, cy], '#bff0ff'); ctx.globalAlpha = 1; if (Math.random() < 0.03) this.add({ kind: 'snow', x: cx + (Math.random() - 0.5) * 16, y: cy - 28, vy: 8, life: 1, color: '#fff' }); }
       if (u.poison) { ctx.globalAlpha = 0.8; A.circ(ctx, cx + 9, cy - 32 + Math.sin(t * 4) * 1.5, 2.6, '#7aff3a', 6); ctx.globalAlpha = 1; if (Math.random() < 0.04) this.add({ kind: 'bubble', x: cx + (Math.random() - 0.5) * 12, y: cy - 20, vy: -10, life: 0.8, color: '#9aff5a' }); }
       if (sk.fx && this.fxOn && sk.legendary && Math.random() < 0.06) this.particles.push(Object.assign(A.fxSpawn(sk.fx, cx, cy, 1, sk.aura), { world: true }));
@@ -1004,19 +1060,62 @@
       ctx.fillStyle = U.hex2rgb(bc).reduce((a, b) => a + b, 0) > 420 ? '#111' : '#fff'; ctx.fillText(hp, bx, by + 0.5);
       if (u.owner < 0) { ctx.font = 'bold 8px sans-serif'; ctx.fillStyle = '#e8d8b0'; ctx.fillText('☠', bx, by - 9); }
       else if (SL.cbGlyph && SL.cbGlyph(u.owner)) { ctx.font = 'bold 7px sans-serif'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.strokeText(SL.cbGlyph(u.owner), bx, by - 9); ctx.fillText(SL.cbGlyph(u.owner), bx, by - 9); }
+      if (troops && this.cam.z * this.dpr >= 1.5) { ctx.font = 'bold 6px sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.fillStyle = '#fff'; const tx = troops.label; ctx.strokeText(tx, bx, by + 10); ctx.fillText(tx, bx, by + 10); }
       if (u.promos.length || G.canPromote(u)) { const cp = G.canPromote(u); ctx.fillStyle = cp ? '#ffe04a' : '#f2c230'; ctx.font = 'bold 7px sans-serif'; ctx.fillText('★'.repeat(Math.max(1, u.promos.length)) + (cp ? '!' : ''), cx + 12, cy + 2 - (cp ? Math.abs(Math.sin(t * 4)) * 2 : 0)); }
+    }
+    // Realistic Army: the unit as a body of troops, each figure a small copy of its model, all inside the tile
+    drawFormation(ctx, cx, cy, u, uo, glow, still) {
+      const L = this.look(uo.type, uo.faction, uo.skin), T = A.troops(u.type, L), s = G.stats(this.g, u);
+      const frac = Math.max(0, Math.min(1, u.hp / s.maxHp));
+      const n = T.shape === 'hero' ? 5 : Math.max(1, Math.ceil(T.n * frac));
+      const pts = A.formation(T.shape, n), hw = A.TW / 2, hh = A.TH / 2;
+      if (glow) { const k = 0.55 + 0.45 * Math.sin(uo.t * 3.2); ctx.save(); ctx.globalAlpha = (uo.alpha == null ? 1 : uo.alpha) * (0.22 + 0.16 * k); const gr = ctx.createRadialGradient(cx, cy, 2, cx, cy, 26); gr.addColorStop(0, glow); gr.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(cx, cy, 27, 13, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+      let guard = null;
+      if (T.shape === 'hero') { const fid = uo.faction; guard = this.guardType || (this.guardType = {}); if (!guard[fid]) guard[fid] = SL.rosterFor(fid).find(t => (SL.UNITS[t].baseType || t) === 'defender') || SL.rosterFor(fid)[0]; guard = guard[fid]; }
+      for (let i = 0; i < pts.length; i++) {
+        const [pu, pv] = pts[i], hero = T.shape === 'hero' && i === pts.length - 1;
+        const fx = cx + pu * hw, fy = cy + pv * hh, sc = hero ? T.sc : guard ? 0.36 : T.sc;
+        const fuo = Object.assign({}, uo, { t: uo.t + i * 0.37, type: guard && !hero ? guard : uo.type });
+        fuo.L = guard && !hero ? this.look(guard, uo.faction, uo.skin) : L;
+        ctx.save(); ctx.translate(fx, fy); ctx.scale(sc, sc);
+        this.pieceScale = sc;
+        try { this.drawPiece(ctx, 0, 0, fuo, null, still); } finally { this.pieceScale = 1; }
+        ctx.restore();
+      }
+      const men = T.shape === 'hero' ? 'Hero +' + Math.round(T.guard) : (Math.max(1, Math.round(T.men * frac)) + (T.what === 'engines' ? ' engines' : T.what === 'beasts' ? ' beasts' : T.what === 'drakes' ? ' drakes' : T.what === 'rats' ? ' rats' : '') + (T.crew ? ' · ' + T.crew + ' crew' : ''));
+      return { label: men };
+    }
+    // the buildings to show around a city: production halls first (the faction's own first of all)
+    cityProps(c) {
+      const out = [];
+      for (const k of Object.keys(c.upgrades)) {
+        if (!c.upgrades[k]) continue;
+        if (k.includes(':')) { const b = SL.buildingDef(k); if (b) out.unshift({ k, look: 'faction', icon: b.icon }); }
+        else if (SL.CITY_BUILDINGS[k]) out.push({ k, look: SL.CITY_BUILDINGS[k].look });
+        else if (k === 'barracks') out.push({ k, look: 'hall' });
+        else if (k === 'sanctum') out.push({ k, look: 'temple' });
+        else if (k === 'shipyard') out.push({ k, look: 'workshop' });
+      }
+      return out;
+    }
+    // a unit's resolved look, kept (a faction's units do not change mid-game)
+    look(type, fid, skin) {
+      const k = type + '|' + fid + '|' + (skin && skin.name || '');
+      let L = this.lookCache && this.lookCache.get(k);
+      if (!L) { if (!this.lookCache || this.lookCache.size > 4000) this.lookCache = new Map(); L = A.resolve(type, fid, skin); this.lookCache.set(k, L); }
+      return L;
     }
     // a unit as a pop-out piece: idle ones use baked frames, animated ones are composed live
     drawPiece(ctx, cx, cy, uo, glow, still) {
       if (!A.popEnabled) { A.drawUnit(ctx, cx, cy, 1, uo); return; }
-      const L = A.resolve(uo.type, uo.faction, uo.skin);
+      const L = uo.L || this.look(uo.type, uo.faction, uo.skin);
       uo.L = L;
       if (!still) { this.drawPosed(ctx, cx, cy, uo, L); return; }
       A.unitShadow(ctx, cx, cy, 1, L, uo);
       const key = 'u|' + uo.type + '|' + uo.faction + '|' + (uo.skin.name || '') + '|' + (uo.boat || '') + '|' + (uo.flip ? 1 : 0);
       const c = this.popCached(key, A.unitBox(L), (b, x, y, tq) => A.drawUnit(b, x, y, 1, { type: uo.type, faction: uo.faction, skin: uo.skin, boat: uo.boat, flip: uo.flip, t: tq, noShadow: true, L }),
         { thick: uo.boat ? 2 : 3, rim: 0.5, halo: true, ink: L.ghost ? 'rgba(20,40,60,0.5)' : null, top: L.ghost ? 0.85 : 1 }, uo.t, A.BREATH, 8);
-      A.stampPop(ctx, c, cx, cy, 1, uo.alpha, glow, uo.t, A.unitBox(L).W > 110 ? 22 : 16);
+      if (c) A.stampPop(ctx, c, cx, cy, 1, uo.alpha, glow, uo.t, A.unitBox(L).W > 110 ? 22 : 16);
     }
     // an animated unit: the model is baked once per walk-cycle step (8 per stride) and weapon-swing
     // step; hops, leans, squashes, falls and hit flashes are applied to that sprite as transforms,
@@ -1025,23 +1124,25 @@
       const ps = uo.pose || {}, TAU = Math.PI * 2;
       const walk = ps.walkAmp ? Math.round((((ps.walkPh || 0) % TAU) + TAU) % TAU / TAU * 8) % 8 : -1;
       const arm = ps.arm ? Math.max(-2.5, Math.min(2.5, Math.round(ps.arm * 4) / 4)) : 0;
+      const [bs, bk] = this.pieceBake();
       const base = 'u|' + uo.type + '|' + uo.faction + '|' + (uo.skin.name || '') + '|' + (uo.boat || '') + '|' + (uo.flip ? 1 : 0);
-      const key = 'p|' + base + '|' + walk + '|' + arm;
+      const key = 'p|' + base + bk + '|' + walk + '|' + arm;
       const box = A.unitBox(L);
       let c = this.sprites.get(key);
       if (!c) {
         if (this.bakeBudget > 0 && performance.now() < this.bakeUntil) {
           this.bakeBudget--;
           const pose = walk >= 0 ? { walkPh: walk / 8 * TAU, walkAmp: ps.walkAmp, arm } : { arm };
-          c = A.popBake(this.spriteScale, box, (b, x, y) => A.drawUnit(b, x, y, 1, { type: uo.type, faction: uo.faction, skin: uo.skin, boat: uo.boat, flip: uo.flip, t: 0, noShadow: true, L, pose }),
+          c = A.popBake(bs, box, (b, x, y) => A.drawUnit(b, x, y, 1, { type: uo.type, faction: uo.faction, skin: uo.skin, boat: uo.boat, flip: uo.flip, t: 0, noShadow: true, L, pose }),
             { thick: uo.boat ? 2 : 3, rim: 0.5, ink: L.ghost ? 'rgba(20,40,60,0.5)' : null, top: L.ghost ? 0.85 : 1 });
           this.sprites.set(key, c);
-        } else c = this.sprites.get(base + '#last') || (this.oldSprites && (this.oldSprites.get(key) || this.oldSprites.get(base + '#last')));
+        } else c = this.sprites.get(base + bk + '#last') || (this.oldSprites && (this.oldSprites.get(key) || this.oldSprites.get(base + bk + '#last')));
         if (!c) { // nothing baked yet for this unit: bake its still frame now
           c = this.popCached(base, box, (b, x, y, tq) => A.drawUnit(b, x, y, 1, { type: uo.type, faction: uo.faction, skin: uo.skin, boat: uo.boat, flip: uo.flip, t: tq, noShadow: true, L }),
             { thick: uo.boat ? 2 : 3, rim: 0.5, halo: true, ink: L.ghost ? 'rgba(20,40,60,0.5)' : null, top: L.ghost ? 0.85 : 1 }, uo.t, A.BREATH, 8);
         }
       }
+      if (!c) return;
       if (!uo.noShadow) A.unitShadow(ctx, cx, cy, 1, L, uo);
       ctx.save();
       ctx.translate(cx, cy);
