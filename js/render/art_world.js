@@ -79,29 +79,38 @@
 
   // ---- trees ----
   A.drawTree = function (ctx, x, y, s, kind, col) {
+    const dk = D(col, -0.12), lt = D(col, 0.1), trunk = '#7a5230';
+    // palms, dead trees and coral keep their branching shapes (thick rods); the rest are blocks
+    if (kind === 'palm' || kind === 'dead' || kind === 'coral') return flatTree(ctx, x, y, s, kind, col);
+    A.isoAt(ctx, x, y, s, (B, Pyr, Gab, OS) => {
+      switch (kind) {
+        case 'pine': case 'snowpine':
+          B(0, 0, 0, 1.8, 1.8, 4, trunk);
+          for (let i = 0; i < 3; i++) { const w = 9 - i * 2.4, z = 3 + i * 4.2; Pyr(0, 0, z, w, w, 6.2, i % 2 ? dk : col); if (kind === 'snowpine') Pyr(0, 0, z + 3.4, w * 0.45, w * 0.45, 2.8, '#f4f8fa'); }
+          break;
+        case 'cypress': B(0, 0, 0, 1.6, 1.6, 3, trunk); B(0, 0, 2.5, 4.6, 4.6, 10, col); Pyr(0, 0, 12.5, 4.6, 4.6, 7, col); break;
+        case 'bamboo': for (const [df, dl, h] of [[-1.5, -2, 15], [1.5, 0, 18], [-0.5, 2.2, 13]]) { B(df, dl, 0, 1.3, 1.3, h, col); for (let k = 1; k * 4.5 < h; k++) B(df, dl, k * 4.5, 1.6, 1.6, 0.6, dk); B(df + 1, dl, h - 3, 3, 0.6, 1, D(col, 0.15)); } break;
+        case 'mushroom': B(0, 0, 0, 2.4, 2.4, 7, '#f0e8d8'); B(0, 0, 7, 9, 9, 2.4, col); B(0, 0, 9.4, 6, 6, 1.8, col); OS(4.52, -2.6, -1.4, 7.6, 8.6, '#fff'); OS(4.52, 1.2, 2.2, 7.8, 8.8, '#fff'); B(1, -1, 11.2, 1.4, 1.4, 0.5, '#fff'); break;
+        case 'crystal': Pyr(-0.5, -2.6, 0, 3, 3, 10, col); Pyr(0, 0.5, 0, 3.6, 3.6, 16, lt); Pyr(0.6, 3, 0, 2.6, 2.6, 8, dk); break;
+        case 'cactus': B(0, 0, 0, 3, 3, 13, col); B(0, 3, 4, 2.4, 2.4, 1.8, col); B(0, 3.6, 5.6, 1.8, 1.8, 4, col); B(0, -3, 6, 2.4, 2.4, 1.8, dk); B(0, -3.6, 7.6, 1.8, 1.8, 3.6, dk); B(0, 0, 13, 1.6, 1.6, 0.8, '#f06a8a'); break;
+        case 'acacia': B(0, 0, 0, 1.8, 1.8, 9, trunk); B(0, 0, 9, 13, 9, 2.4, col); B(0.5, -0.5, 11.4, 8, 6, 1.4, lt); break;
+        case 'willow': B(0, 0, 0, 2.2, 2.2, 8, trunk); B(0, 0, 7, 10, 10, 5.5, col); for (let i = -4; i <= 4; i += 2) OS(5.02, i - 0.3, i + 0.3, 2.5, 7.4, dk); break;
+        case 'baobab': B(0, 0, 0, 4.6, 4.6, 10, '#9a7a5a'); B(0, -2.5, 10, 5, 5, 3.4, col); B(0, 2.5, 10.5, 5, 5, 3.6, dk); break;
+        case 'jungle': B(0, 0, 0, 2.2, 2.2, 6, trunk); B(0, 0, 5, 10, 10, 5, dk); B(0.6, -0.6, 10, 7, 7, 4.4, col); B(0, 0, 14.4, 4, 4, 2, lt); break;
+        case 'silver': B(0, 0, 0, 1.8, 1.8, 6, '#e8e8f0'); B(0, 0, 5.5, 8.6, 8.6, 7.5, col); B(0, 0, 13, 5, 5, 2, lt); break;
+        case 'cherry': B(0, 0, 0, 1.8, 1.8, 6, '#5a3a2a'); B(-0.5, -1.5, 5.5, 8, 8, 6, col); B(1, 2, 8, 5.5, 5.5, 5, lt); break;
+        case 'oak': default: B(0, 0, 0, 2.2, 2.2, 5, trunk); B(0, 0, 4.5, 9, 9, 7.5, col); B(0.4, -0.4, 12, 6, 6, 2.2, lt); break;
+      }
+    });
+  };
+  function flatTree(ctx, x, y, s, kind, col) {
     const dk = D(col, -0.25), trunk = '#7a5230';
     switch (kind) {
-      case 'pine': case 'snowpine':
-        R(ctx, x - 1 * s, y - 4 * s, 2 * s, 4 * s, trunk);
-        for (let i = 0; i < 3; i++) { const w = (7 - i * 1.8) * s, yy = y - (4 + i * 5) * s; P(ctx, [x - w, yy, x, yy - 8 * s, x + w, yy], i % 2 ? dk : col); P(ctx, [x, yy - 8 * s, x + w, yy, x, yy], D(col, -0.15)); if (kind === 'snowpine') P(ctx, [x - w * 0.4, yy - 5 * s, x, yy - 8 * s, x + w * 0.4, yy - 5 * s], '#f4f8fa'); }
-        break;
-      case 'cypress': R(ctx, x - 1 * s, y - 3 * s, 2 * s, 3 * s, trunk); P(ctx, [x - 3.5 * s, y - 3 * s, x - 3 * s, y - 14 * s, x, y - 21 * s, x + 3 * s, y - 14 * s, x + 3.5 * s, y - 3 * s], col); P(ctx, [x, y - 21 * s, x + 3 * s, y - 14 * s, x + 3.5 * s, y - 3 * s, x, y - 3 * s], dk); break;
       case 'palm': A.line(ctx, [x, y, x + 2 * s, y - 9 * s, x + 1 * s, y - 16 * s], trunk, 1.8 * s); for (const a of [-2.6, -1.9, -1.2, -0.5, 0.2]) P(ctx, [x + 1 * s, y - 16 * s, x + 1 * s + Math.cos(a) * 9 * s, y - 16 * s + Math.sin(a) * 6 * s + 3 * s, x + 1 * s + Math.cos(a + 0.3) * 7 * s, y - 16 * s + Math.sin(a + 0.3) * 4 * s + 2 * s], a > -1 ? dk : col); break;
-      case 'bamboo': for (const dx of [-3, 0, 3]) { R(ctx, x + dx * s - 0.8 * s, y - 18 * s - dx, 1.6 * s, 18 * s + dx, col); for (let k = 1; k < 4; k++) R(ctx, x + dx * s - 1 * s, y - k * 5 * s, 2 * s, 0.8 * s, dk); P(ctx, [x + dx * s, y - 14 * s, x + dx * s + 5 * s, y - 16 * s, x + dx * s + 1 * s, y - 13 * s], dk); } break;
       case 'dead': A.line(ctx, [x, y, x, y - 12 * s, x - 4 * s, y - 17 * s], col, 1.6 * s); A.line(ctx, [x, y - 9 * s, x + 4 * s, y - 14 * s], col, 1.3 * s); A.line(ctx, [x, y - 6 * s, x - 3 * s, y - 9 * s], col, 1 * s); break;
-      case 'mushroom': R(ctx, x - 1.5 * s, y - 8 * s, 3 * s, 8 * s, '#f0e8d8'); P(ctx, [x - 7 * s, y - 7 * s, x - 5 * s, y - 12 * s, x, y - 14 * s, x + 5 * s, y - 12 * s, x + 7 * s, y - 7 * s], col); C(ctx, x - 2.5 * s, y - 10.5 * s, 1 * s, '#fff', 5); C(ctx, x + 3 * s, y - 9.5 * s, 0.8 * s, '#fff', 5); break;
-      case 'crystal': for (const [dx, h] of [[-3, 10], [1, 16], [4, 8]]) { P(ctx, [x + (dx - 2) * s, y, x + dx * s, y - h * s, x + (dx + 2) * s, y], col); P(ctx, [x + dx * s, y - h * s, x + (dx + 2) * s, y, x + dx * s, y], dk); } break;
-      case 'cactus': R(ctx, x - 1.6 * s, y - 13 * s, 3.2 * s, 13 * s, col); R(ctx, x - 5 * s, y - 9 * s, 2 * s, 5 * s, col); R(ctx, x - 5 * s, y - 5 * s, 4 * s, 1.6 * s, col); R(ctx, x + 3 * s, y - 11 * s, 2 * s, 5 * s, dk); R(ctx, x + 1 * s, y - 7 * s, 4 * s, 1.6 * s, dk); break;
-      case 'acacia': A.line(ctx, [x, y, x, y - 8 * s, x - 3 * s, y - 12 * s], trunk, 1.4 * s); A.line(ctx, [x, y - 8 * s, x + 3 * s, y - 12 * s], trunk, 1.2 * s); P(ctx, [x - 9 * s, y - 12 * s, x - 5 * s, y - 15 * s, x + 6 * s, y - 15 * s, x + 9 * s, y - 12 * s], col); P(ctx, [x, y - 15 * s, x + 6 * s, y - 15 * s, x + 9 * s, y - 12 * s, x, y - 12 * s], dk); break;
-      case 'willow': R(ctx, x - 1.2 * s, y - 8 * s, 2.4 * s, 8 * s, trunk); C(ctx, x, y - 12 * s, 6 * s, col, 8); for (let i = -5; i <= 5; i += 2.5) A.line(ctx, [x + i * s, y - 10 * s, x + i * 1.1 * s, y - 3 * s], dk, 1 * s); break;
-      case 'baobab': P(ctx, [x - 3 * s, y, x - 2 * s, y - 11 * s, x + 2 * s, y - 11 * s, x + 3 * s, y], '#9a7a5a'); C(ctx, x - 4 * s, y - 13 * s, 3.4 * s, col, 6); C(ctx, x + 3 * s, y - 14 * s, 3.6 * s, dk, 6); break;
-      case 'jungle': R(ctx, x - 1.2 * s, y - 6 * s, 2.4 * s, 6 * s, trunk); C(ctx, x - 3 * s, y - 10 * s, 5 * s, dk, 7); C(ctx, x + 3 * s, y - 12 * s, 5.5 * s, col, 7); C(ctx, x, y - 16 * s, 4.5 * s, D(col, 0.1), 7); break;
       case 'coral': for (const [dx, h, c] of [[-3, 9, col], [1, 13, D(col, -0.1)], [4, 7, '#ffd08a']]) { A.line(ctx, [x + dx * s, y, x + dx * s, y - h * s], c, 2 * s); A.line(ctx, [x + dx * s, y - h * 0.6 * s, x + (dx + 2.5) * s, y - h * 0.9 * s], c, 1.4 * s); } break;
-      case 'silver': R(ctx, x - 1 * s, y - 7 * s, 2 * s, 7 * s, '#e8e8f0'); C(ctx, x, y - 12 * s, 5.5 * s, col, 7); P(ctx, [x, y - 17 * s, x + 5.5 * s, y - 12 * s, x, y - 7 * s], D(col, -0.1)); break;
-      case 'cherry': R(ctx, x - 1 * s, y - 7 * s, 2 * s, 7 * s, '#5a3a2a'); C(ctx, x - 2 * s, y - 11 * s, 5 * s, col, 7); C(ctx, x + 3 * s, y - 13 * s, 4 * s, D(col, 0.12), 7); break;
-      case 'oak': default: R(ctx, x - 1.3 * s, y - 6 * s, 2.6 * s, 6 * s, trunk); C(ctx, x, y - 11 * s, 6 * s, col, 7); P(ctx, [x, y - 17 * s, x + 6 * s, y - 11 * s, x, y - 5 * s], dk); break;
     }
-  };
+  }
   A.drawForest = function (ctx, cx, cy, s, kind, col, seed, t, sprite) {
     const spots = [[-9, 1], [6, -2], [-1, 6], [10, 5]];
     const n = 3 + (seed % 2);
@@ -134,10 +143,10 @@
   // ---- resources ----
   A.drawResource = function (ctx, cx, cy, s, res, t) {
     switch (res) {
-      case 'fruit': for (const [dx, dy] of [[-6, 2], [5, 4]]) { const r = 4 * s * (1 + Math.sin(t * 2 + dx) * 0.04); C(ctx, cx + dx * s, cy + (dy - 3) * s, r, '#3f8f3a', 7); for (const [a, b] of [[-2, -4], [1.5, -2.5], [-0.5, -1]]) C(ctx, cx + (dx + a) * s, cy + (dy + b - 1) * s, 1.1 * s, '#e8483a', 5); } break;
+      case 'fruit': for (const [dx, dy] of [[-6, 2], [5, 4]]) A.isoAt(ctx, cx + dx * s, cy + dy * s, s, (B, Pyr, Gab, OS, OF) => { B(0, 0, 0, 6.4, 6.4, 4.6 + Math.sin(t * 2 + dx) * 0.15, '#3f8f3a'); B(0, 0, 4.6, 4, 4, 1.4, '#4fa045'); for (const [l, z] of [[-1.6, 2.2], [1.4, 3.4], [0.2, 1.2]]) OS(3.22, l - 0.6, l + 0.6, z, z + 1.2, '#e8483a'); OF(3.22, -0.6, 0.6, 2.4, 3.6, '#e8483a'); }); break;
       case 'crop': for (let i = -2; i <= 2; i++) { const x = cx + i * 4 * s, y = cy + Math.abs(i) * 1 * s, w = Math.sin(t * 2.2 + i * 0.8) * 1.6 * s; A.line(ctx, [x, y + 3 * s, x + w * 0.5, y - 2 * s, x + w, y - 6 * s], '#c8a030', 1.2 * s); P(ctx, [x + w - 1.5 * s, y - 5 * s, x + w * 1.3, y - 9 * s, x + w + 1.5 * s, y - 5 * s], '#f0c840'); } break;
-      case 'game': { const hop = Math.max(0, Math.sin(t * 1.1) - 0.93) * 40 * s, x = cx + 4 * s, y = cy + 3 * s - hop; P(ctx, [x - 5 * s, y - 6 * s, x + 4 * s, y - 6 * s, x + 4 * s, y - 2 * s, x - 5 * s, y - 2 * s], '#a0703a'); for (const dx of [-4, -2, 2, 3]) R(ctx, x + dx * s, y - 2 * s, 1 * s, 3 * s, '#7a5028'); P(ctx, [x + 3 * s, y - 6 * s, x + 7 * s, y - 9 * s, x + 7 * s, y - 6 * s], '#a0703a'); A.line(ctx, [x + 6 * s, y - 9 * s, x + 5 * s, y - 13 * s], '#d8c8a0', 0.8 * s); break; }
-      case 'ore': for (const [dx, dy, c] of [[-4, 4, '#8a8a9a'], [3, 5, '#a0a0b0'], [0, 2, '#c8a0ff']]) { P(ctx, [cx + (dx - 3) * s, cy + dy * s, cx + dx * s, cy + (dy - 5) * s, cx + (dx + 3) * s, cy + dy * s], c); } break;
+      case 'game': { const hop = Math.max(0, Math.sin(t * 1.1) - 0.93) * 40 * s; A.isoAt(ctx, cx + 4 * s, cy + 3 * s - hop, s, (B) => { for (const [df, dl] of [[-2.4, -1], [2.4, -1]]) B(df, dl, 0, 1, 1, 3, '#7a5028'); B(0, 0, 3, 7, 3, 3, '#a0703a'); for (const [df, dl] of [[-2.4, 1], [2.4, 1]]) B(df, dl, 0, 1, 1, 3, '#8a5a30'); B(4, 0, 5, 1.6, 1.6, 2.4, '#a0703a'); B(5, 0, 6.6, 3, 2.4, 2.2, '#a0703a'); B(4.6, 0, 8.8, 0.6, 0.6, 3, '#d8c8a0'); B(-3.8, 0, 5, 1, 1, 1, '#f0e8d8'); }); break; }
+      case 'ore': for (const [dx, dy, c, hh] of [[-4, 4, '#8a8a9a', 4], [3, 5, '#a0a0b0', 3.4], [0, 2, '#c8a0ff', 6]]) A.isoAt(ctx, cx + dx * s, cy + dy * s, s, (B, Pyr) => { if (c === '#c8a0ff') Pyr(0, 0, 0, 2.8, 2.8, hh, c); else { B(0, 0, 0, 3.4, 3.4, hh * 0.6, c); B(0, 0, hh * 0.6, 2.2, 2.2, hh * 0.4, D(c, 0.08)); } }); break;
       case 'fish': { const j = Math.sin(t * 3) * 2 * s; for (const [dx, dy] of [[-6, 4], [5, 8]]) { const x = cx + dx * s, y = cy + dy * s + j; P(ctx, [x - 4 * s, y, x, y - 2 * s, x + 3 * s, y, x, y + 2 * s], '#f0a040'); P(ctx, [x - 4 * s, y, x - 7 * s, y - 2 * s, x - 7 * s, y + 2 * s], '#e08a30'); } break; }
       case 'leviathan': { const j = Math.sin(t * 1.5) * 2 * s, x = cx, y = cy + 6 * s + j; P(ctx, [x - 10 * s, y, x - 4 * s, y - 5 * s, x + 6 * s, y - 4 * s, x + 10 * s, y, x, y + 1 * s], '#3a4a6a'); P(ctx, [x + 9 * s, y - 1 * s, x + 14 * s, y - 8 * s, x + 12 * s, y - 1 * s, x + 16 * s, y - 5 * s, x + 13 * s, y + 1 * s], '#3a4a6a'); A.line(ctx, [x - 4 * s, y - 5 * s, x - 6 * s, y - 10 * s], '#e0f0ff', 1 * s); break; }
     }
@@ -145,18 +154,24 @@
   // ---- improvements ----
   A.drawImprovement = function (ctx, cx, cy, s, imp, col, t) {
     const roof = D(col, -0.1), wall = '#f0e6d0';
-    const house = (x, y, w, h, rc) => { P(ctx, [x - w, y, x - w, y - h, x + w, y - h, x + w, y], wall); P(ctx, [x, y - h, x + w, y - h, x + w, y, x, y], D(wall, -0.15)); P(ctx, [x - w - 1 * s, y - h, x, y - h - w, x + w + 1 * s, y - h], rc || roof); };
+    const at = (x, y, fn) => A.isoAt(ctx, cx + x * s, cy + y * s, s, fn);
     switch (imp) {
-      case 'farm': for (let i = -2; i <= 2; i++) A.line(ctx, [cx - 12 * s + i * 3 * s, cy + i * 2 * s, cx + 4 * s + i * 3 * s, cy - 6 * s + i * 2 * s], i % 2 ? '#c8a030' : '#e8c048', 2.4 * s); break;
-      case 'mine': P(ctx, [cx - 6 * s, cy + 3 * s, cx - 6 * s, cy - 6 * s, cx, cy - 10 * s, cx + 6 * s, cy - 6 * s, cx + 6 * s, cy + 3 * s], '#5a4a3a'); P(ctx, [cx - 3 * s, cy + 3 * s, cx - 3 * s, cy - 4 * s, cx + 3 * s, cy - 4 * s, cx + 3 * s, cy + 3 * s], '#1a1a1a'); R(ctx, cx + 5 * s, cy, 6 * s, 3 * s, '#8a6a4a'); break;
-      case 'hut': house(cx + 5 * s, cy + 4 * s, 4 * s, 4 * s, '#8a5a2a'); break;
-      case 'port': R(ctx, cx - 10 * s, cy + 2 * s, 20 * s, 3 * s, '#9a6a3a'); for (const dx of [-8, 0, 8]) R(ctx, cx + dx * s, cy + 2 * s, 1.4 * s, 6 * s, '#6a4a2a'); A.line(ctx, [cx + 4 * s, cy, cx + 4 * s, cy - 14 * s], '#5a3a1a', 1 * s); P(ctx, [cx + 5 * s, cy - 14 * s, cx + 5 * s, cy - 3 * s, cx + 12 * s, cy - 4 * s], col); break;
-      case 'shrine': P(ctx, [cx - 8 * s, cy + 2 * s, cx + 8 * s, cy + 2 * s, cx + 6 * s, cy - 1 * s, cx - 6 * s, cy - 1 * s], '#d8d0c0'); for (const dx of [-5, 5]) R(ctx, cx + (dx - 1) * s, cy - 10 * s, 2 * s, 9 * s, '#f0ece0'); P(ctx, [cx - 8 * s, cy - 10 * s, cx, cy - 15 * s, cx + 8 * s, cy - 10 * s], col); break;
-      case 'mill': house(cx, cy + 3 * s, 4 * s, 8 * s, '#9a5a3a'); { const a = t * 1.5; for (let k = 0; k < 4; k++) { const b = a + k * Math.PI / 2; A.line(ctx, [cx, cy - 7 * s, cx + Math.cos(b) * 10 * s, cy - 7 * s + Math.sin(b) * 10 * s], '#f0e0c0', 2 * s); } } break;
-      case 'sawmill': house(cx, cy + 3 * s, 6 * s, 5 * s, '#7a4a2a'); for (let k = 0; k < 3; k++) R(ctx, cx + 7 * s, cy + (2 - k * 2) * s, 7 * s, 1.6 * s, '#b0804a'); C(ctx, cx - 7 * s, cy, 3 * s, '#c0c0c8', 10); break;
-      case 'forge': house(cx, cy + 3 * s, 5 * s, 6 * s, '#5a5a62'); R(ctx, cx + 2 * s, cy - 13 * s, 3 * s, 7 * s, '#4a4a4a'); ctx.save(); ctx.globalAlpha = 0.45; C(ctx, cx + 4 * s, cy - 17 * s - (t * 8 % 6) * s, 3 * s, '#bbb'); ctx.restore(); ctx.save(); ctx.shadowColor = '#ff8a1a'; ctx.shadowBlur = 6; R(ctx, cx - 2 * s, cy - 1 * s, 3 * s, 3 * s, '#ff8a1a'); ctx.restore(); break;
-      case 'market': for (const [dx, c] of [[-6, col], [5, '#e8c040']]) { R(ctx, cx + (dx - 4) * s, cy - 2 * s, 8 * s, 5 * s, '#9a6a3a'); P(ctx, [cx + (dx - 5) * s, cy - 2 * s, cx + dx * s, cy - 7 * s, cx + (dx + 5) * s, cy - 2 * s], c); } break;
-      case 'customs': house(cx, cy + 4 * s, 8 * s, 6 * s, '#2a6ab0'); for (const dx of [-5, 0, 5]) R(ctx, cx + (dx - 1.5) * s, cy, 3 * s, 3 * s, '#a07040'); break;
+      case 'farm': for (let i = -2; i <= 2; i++) A.line(ctx, [cx - 12 * s + i * 3 * s, cy + i * 2 * s, cx + 4 * s + i * 3 * s, cy - 6 * s + i * 2 * s], i % 2 ? '#c8a030' : '#e8c048', 2.4 * s);
+        at(8, 3, (B) => { B(0, 0, 0, 3, 3, 3, '#e8c048'); B(0, 0, 3, 2, 2, 1.2, '#d8b038'); }); break;
+      case 'mine': at(0, 0, (B, Pyr, Gab, OS) => { B(0, 0, 0, 9, 8, 6, '#6a5a4a'); B(0, 0, 6, 6, 6, 2.5, '#5a4a3a'); OS(4.02, -1.8, 1.8, 0, 4, '#1a1a1a'); OS(4.03, -2.2, 2.2, 4, 4.6, '#8a6a4a'); });
+        at(8, 2, (B) => { B(0, 0, 0, 4, 2.6, 2, '#8a6a4a'); B(0, 0, 2, 3, 2, 0.8, '#8a8a9a'); }); break;
+      case 'hut': at(5, 4, (B, Pyr, Gab, OS) => { B(0, 0, 0, 6, 5.5, 4, wall); OS(2.77, -0.8, 0.8, 0, 2.6, '#6a4a2a'); Gab(0, 0, 4, 6, 5.5, 3.6, '#8a5a2a', wall); }); break;
+      case 'port': at(0, 2, (B) => { for (const df of [-6, 0, 6]) { B(df, -2, -4, 1, 1, 5, '#6a4a2a'); B(df, 2, -4, 1, 1, 5, '#6a4a2a'); } B(0, 0, 1, 16, 6, 1, '#9a6a3a'); });
+        A.line(ctx, [cx + 4 * s, cy, cx + 4 * s, cy - 14 * s], '#5a3a1a', 1 * s); P(ctx, [cx + 5 * s, cy - 14 * s, cx + 5 * s, cy - 3 * s, cx + 12 * s, cy - 4 * s], col); break;
+      case 'shrine': at(0, 1, (B, Pyr) => { B(0, 0, 0, 12, 9, 1.2, '#d8d0c0'); for (const [df, dl] of [[-4, -3], [4, -3], [-4, 3], [4, 3]]) B(df, dl, 1.2, 1.6, 1.6, 7, '#f0ece0'); B(0, 0, 8.2, 11, 8, 1, '#d8d0c0'); Pyr(0, 0, 9.2, 11, 8, 4, col); }); break;
+      case 'mill': at(0, 3, (B, Pyr, Gab, OS) => { B(0, 0, 0, 6, 6, 9, wall); OS(3.02, -0.8, 0.8, 0, 2.8, '#6a4a2a'); Pyr(0, 0, 9, 7, 7, 4, '#9a5a3a'); });
+        { const a = t * 1.5, hx = cx + 3 * s, hy = cy - 7 * s; for (let k = 0; k < 4; k++) { const b = a + k * Math.PI / 2; A.line(ctx, [hx, hy, hx + Math.cos(b) * 10 * s, hy + Math.sin(b) * 10 * s], '#f0e0c0', 2 * s); } C(ctx, hx, hy, 1.4 * s, '#6a4a2a', 6); } break;
+      case 'sawmill': at(0, 3, (B, Pyr, Gab, OS) => { B(0, 0, 0, 8, 7, 5, '#a0703a'); OS(3.52, -1, 1, 0, 2.8, '#3a2a1a'); Gab(0, 0, 5, 8, 7, 4, '#7a4a2a', '#a0703a'); });
+        at(8, 3, (B) => { for (let k = 0; k < 3; k++) B(0, 0, k * 1.5, 6, 1.4, 1.4, '#b0804a'); }); C(ctx, cx - 7 * s, cy, 3 * s, '#c0c0c8', 10); break;
+      case 'forge': at(0, 3, (B, Pyr, Gab, OS) => { B(0, 0, 0, 8, 7, 6, '#5a5a62'); ctx.save(); ctx.shadowColor = '#ff8a1a'; ctx.shadowBlur = 6; OS(3.52, -1.2, 1.2, 0, 3, '#ff8a1a'); ctx.restore(); Gab(0, 0, 6, 8, 7, 3, '#3a3a42', '#5a5a62'); B(-2, -2, 7, 2, 2, 6, '#4a4a4a'); });
+        ctx.save(); ctx.globalAlpha = 0.45; C(ctx, cx + 3 * s, cy - 20 * s - (t * 8 % 6) * s, 3 * s, '#bbb'); ctx.restore(); break;
+      case 'market': for (const [dx, dy, c] of [[-6, -1, col], [5, 2, '#e8c040']]) at(dx, dy, (B, Pyr, Gab) => { for (const [df, dl] of [[-2.4, -2], [2.4, -2], [-2.4, 2], [2.4, 2]]) B(df, dl, 0, 0.6, 0.6, 4, '#6a4a2a'); B(0, 0, 0, 5, 4, 2, '#9a6a3a'); B(-1, 0.5, 2, 1.4, 1.4, 1, '#e86a3a'); B(1, -0.5, 2, 1.4, 1.4, 1, '#7ac04a'); Gab(0, 0, 4, 5, 4, 2, c); }); break;
+      case 'customs': at(0, 4, (B, Pyr, Gab, OS) => { B(0, 0, 0, 10, 8, 6, '#f0e6d0'); OS(4.02, -1.2, 1.2, 0, 3.4, '#3a2a1a'); Gab(0, 0, 6, 10, 8, 4, '#2a6ab0', '#f0e6d0'); }); at(9, 6, (B) => { B(0, 0, 0, 2.6, 2.6, 2.6, '#a07040'); B(0, -3, 0, 2.4, 2.4, 2.4, '#b08050'); B(0, -1.5, 2.6, 2.2, 2.2, 2.2, '#a07040'); }); break;
     }
   };
   A.drawRoad = function (ctx, cx, cy, s, dirs) {
@@ -167,16 +182,19 @@
     C(ctx, cx, cy, 2.2 * s, '#c8a878', 6);
   };
   A.drawVillage = function (ctx, cx, cy, s, t) {
-    for (const [dx, dy] of [[-7, 2], [6, 0], [0, 6]]) {
-      const x = cx + dx * s, y = cy + dy * s;
-      P(ctx, [x - 4 * s, y, x - 4 * s, y - 4 * s, x + 4 * s, y - 4 * s, x + 4 * s, y], '#e8dcc0');
-      P(ctx, [x - 5 * s, y - 4 * s, x, y - 9 * s, x + 5 * s, y - 4 * s], '#a07850');
-    }
+    const roofs = ['#a07850', '#b8603a', '#8a6a40'];
+    [[-7, 2], [6, 0], [0, 6]].sort((a, b) => a[1] - b[1]).forEach(([dx, dy], i) => A.isoAt(ctx, cx + dx * s, cy + dy * s, s, (B, Pyr, Gab, OS, OF) => {
+      B(0, 0, 0, 6, 5, 4, '#e8dcc0'); OS(2.52, -0.8, 0.8, 0, 2.6, '#6a4a2a'); OF(3.02, -0.6, 0.6, 1.6, 2.8, '#3a3040'); Gab(0, 0, 4, 6, 5, 3.4, roofs[i % 3], '#e8dcc0');
+    }));
     ctx.save(); ctx.globalAlpha = 0.35; C(ctx, cx + 6 * s, cy - 14 * s - (t * 5 % 5) * s, 2.5 * s, '#ddd'); ctx.restore();
   };
   A.drawRuin = function (ctx, cx, cy, s) {
-    for (const [dx, dy, h] of [[-7, 3, 10], [-2, 5, 6], [6, 1, 12], [3, 6, 3]]) { P(ctx, [cx + (dx - 2) * s, cy + dy * s, cx + (dx - 2) * s, cy + (dy - h) * s, cx + (dx + 2) * s, cy + (dy - h - 1) * s, cx + (dx + 2) * s, cy + dy * s], '#c8c0b0'); P(ctx, [cx + dx * s, cy + (dy - h) * s, cx + (dx + 2) * s, cy + (dy - h - 1) * s, cx + (dx + 2) * s, cy + dy * s, cx + dx * s, cy + dy * s], '#a8a090'); }
-    P(ctx, [cx - 9 * s, cy - 8 * s, cx + 8 * s, cy - 11 * s, cx + 8 * s, cy - 9 * s, cx - 9 * s, cy - 6 * s], '#b8b0a0');
+    A.isoAt(ctx, cx, cy, s, (B) => {
+      B(-4, 2, 0, 12, 10, 1, '#b8b0a0');
+      for (const [df, dl, h] of [[-4, -3, 10], [2, -3, 7], [-4, 4, 4], [2, 4, 11]]) { B(df, dl, 1, 2.2, 2.2, h, '#c8c0b0'); B(df, dl, 1 + h, 2.6, 2.6, 0.7, '#d8d0c0'); }
+      B(-1, 7.5, 1, 6, 2, 1.6, '#a8a090');
+      B(-1, -3, 11, 8.4, 2.4, 1.4, '#c0b8a8');
+    });
   };
   A.drawCloud = function (ctx, cx, cy, s, seed, t) {
     const hw = A.TW / 2 * s, hh = A.TH / 2 * s;
@@ -198,98 +216,114 @@
     monolith: ['menhir', { void: 1 }], crypt: ['menhir', { tomb: 1 }], crystal: ['crystal', {}], obsidian: ['crystal', { obsidian: 1 }], grove: ['organic', { grove: 1 }],
     flower: ['organic', { flower: 1 }], burrow: ['organic', { burrow: 1 }], web: ['organic', { web: 1 }], trench: ['organic', { trench: 1 }], warren: ['organic', { warren: 1 }],
   };
+  // every building is built from shaded boxes, pyramids and gabled roofs in the same corner view
+  // as the units; (x, y) is where it stands, s its size
   function building(ctx, shape, o, x, y, s, p, sc, t, k) {
     const wall = o.stone ? '#a8a8b0' : o.mud ? '#c89a6a' : o.white ? '#f4f0e8' : o.dark ? '#4a4a52' : o.ice ? '#d8f0ff' : o.wood ? '#a0703a' : '#efe3c8';
     const roof = o.roof || (o.red ? '#c0302a' : o.gold ? '#e0b030' : p);
-    const W = 5 * s, H = 6 * s;
-    switch (shape) {
-      case 'gable': {
-        const w = W * (o.long ? 1.4 : 1);
-        P(ctx, [x - w, y, x - w, y - H, x + w, y - H, x + w, y], wall); P(ctx, [x, y - H, x + w, y - H, x + w, y, x, y], D(wall, -0.15));
-        P(ctx, [x - w - s, y - H, x - w * 0.3, y - H - W * 1.1, x + w * 0.3, y - H - W * 1.1, x + w + s, y - H], roof); P(ctx, [x, y - H - W * 1.1, x + w * 0.3, y - H - W * 1.1, x + w + s, y - H, x, y - H], D(roof, -0.2));
-        R(ctx, x - 1.2 * s, y - 3.5 * s, 2.4 * s, 3.5 * s, D(wall, -0.5));
-        if (o.beams) { A.line(ctx, [x - w, y - H, x - w * 0.2, y], '#5a3a2a', 0.8 * s); }
-        if (o.chimney) { R(ctx, x + w * 0.5, y - H - W * 1.3, 2 * s, 4 * s, '#5a5a5a'); ctx.save(); ctx.globalAlpha = 0.4; C(ctx, x + w * 0.6, y - H - W * 1.6 - (t * 6 % 5) * s, 2 * s, '#ccc'); ctx.restore(); }
-        if (o.lantern) { ctx.save(); ctx.shadowColor = '#ffd76a'; ctx.shadowBlur = 6; C(ctx, x + w, y - H + s, 1.2 * s, '#ffd76a', 5); ctx.restore(); }
-        break;
+    const dkDoor = '#3a2a1a', win = '#3a3040', glow = '#ffd86a';
+    A.isoAt(ctx, x, y, s, (B, Pyr, Gab, OS, OF) => {
+      const smoke = (f, l, z) => { const P0 = A.isoPX(f, l), Y0 = A.isoPY(f, l, z); ctx.save(); ctx.globalAlpha = 0.4; C(ctx, P0 + 1, Y0 - 3 - (t * 6 % 5), 2, '#ccc'); ctx.restore(); };
+      switch (shape) {
+        case 'gable': {
+          const L = o.long ? 1.4 : 1, sf = 8 * L, sl = 7;
+          B(0, 0, 0, sf, sl, 6, wall);
+          OS(sl / 2 + 0.02, -1.1, 1.1, 0, 3.6, dkDoor); OS(sl / 2 + 0.02, -sf / 2 + 1.2, -sf / 2 + 2.6, 2.6, 4.2, win); OF(sf / 2 + 0.02, -1, 1, 2.6, 4.4, win);
+          if (o.beams) { OS(sl / 2 + 0.03, sf / 2 - 1.2, sf / 2 - 0.6, 0, 6, '#5a3a2a'); OS(sl / 2 + 0.03, -sf / 2 + 0.4, sf / 2 - 0.4, 5.2, 5.8, '#5a3a2a'); }
+          if (o.gold) OS(sl / 2 + 0.03, -sf / 2, sf / 2, 5.4, 6, '#f2c230');
+          Gab(0, 0, 6, sf, sl, 5, roof, wall);
+          if (o.chimney) { B(-sf / 4, -1.5, 8.5, 1.6, 1.6, 4, '#5a5a5a'); smoke(-sf / 4, -1.5, 12.5); }
+          if (o.gear) { OF(sf / 2 + 0.03, -3, -1.6, 4.6, 6, '#c9a227'); }
+          if (o.lantern) { ctx.save(); ctx.shadowColor = glow; ctx.shadowBlur = 6; C(ctx, A.isoPX(sf / 2, sl / 2), A.isoPY(sf / 2, sl / 2, 5), 1.2, glow, 5); ctx.restore(); }
+          break;
+        }
+        case 'cone': {
+          const c = o.cloth ? (k % 2 ? sc : '#f0e6d0') : o.thatch ? '#c8a050' : '#b08850';
+          if (o.round) B(0, 0, 0, 9, 9, 3, c);
+          Pyr(0, 0, o.round ? 3 : 0, 9.6, 9.6, o.round ? 7 : 12, c);
+          // a flap door on the lit face
+          ctx.beginPath(); ctx.moveTo(A.isoPX(-1.3, 4.8), A.isoPY(-1.3, 4.8, 0)); ctx.lineTo(A.isoPX(1.3, 4.8), A.isoPY(1.3, 4.8, 0)); ctx.lineTo(A.isoPX(0, 3.6), A.isoPY(0, 3.6, 3.8)); ctx.closePath(); ctx.fillStyle = '#3a2a1a'; ctx.fill();
+          if (o.cloth) { const zb = o.round ? 4.5 : 4, k2 = 1 - (zb - (o.round ? 3 : 0)) / (o.round ? 7 : 12), e = 4.8 * k2; OS(e + 0.05, -e, e, zb, zb + 1.1, p); OF(e + 0.05, -e, e, zb, zb + 1.1, D(p, -0.2)); }
+          if (o.spikes) for (const dl of [-1, 1]) A.line(ctx, [A.isoPX(0, 0), A.isoPY(0, 0, 11), A.isoPX(0, dl * 2), A.isoPY(0, dl * 2, 15)], '#e8e0c8', 1);
+          break;
+        }
+        case 'dome': {
+          const c = o.grass ? '#5aa04a' : o.ice ? '#e8f6ff' : o.mud ? '#c89a6a' : o.shell ? '#f0c8b8' : '#f4f0e8';
+          B(0, 0, 0, 9.5, 9.5, 4, c); B(0, 0, 4, 8, 8, 3, c); B(0, 0, 7, 6, 6, 2.4, c); B(0, 0, 9.4, 3.4, 3.4, 1.6, c);
+          OS(4.77, -1.3, 1.3, 0, 3.2, dkDoor);
+          if (o.arch) { OF(4.77, -1.2, 1.2, 0, 3.2, dkDoor); OS(4.78, -3.6, -2.6, 1, 2.6, win); }
+          if (o.white || o.mud) B(0, 0, 11, 1.2, 1.2, 1.8, o.white ? p : sc);
+          if (o.ice) { OS(4.78, -4.7, 4.7, 1.9, 2.2, '#b8d8f0'); OF(4.78, -4.7, 4.7, 1.9, 2.2, '#a8c8e0'); }
+          if (o.shell) for (let i = -3; i <= 3; i += 2) OS(4.78, i - 0.15, i + 0.15, 0.4, 4, '#d8a890');
+          break;
+        }
+        case 'pagoda': {
+          const rc = o.red ? '#c0302a' : roof;
+          B(0, 0, 0, 6, 6, 13, wall); OS(3.02, -0.9, 0.9, 0, 3, dkDoor); OS(3.02, -0.7, 0.7, 6, 7.6, win); OS(3.02, -0.7, 0.7, 10.3, 11.8, win);
+          for (let i = 0; i < 3; i++) { const z = 4 + i * 4.4, w = 11 - i * 2.2; B(0, 0, z, w, w, 1, rc); Pyr(0, 0, z + 1, w * 0.82, w * 0.82, 1.5, rc); }
+          B(0, 0, 15.6, 0.8, 0.8, 4, '#e0b030');
+          break;
+        }
+        case 'pyramid': {
+          const c = o.green ? '#8aa060' : o.gold ? '#e0c060' : '#d8c08a';
+          for (let i = 0; i < 4; i++) B(0, 0, i * 3, 12 - i * 2.6, 12 - i * 2.6, 3, i % 2 ? D(c, -0.06) : c);
+          OS(6.02, -1, 1, 0, 2.6, dkDoor); B(0, 0, 12, 2.4, 2.4, 2.6, p); Pyr(0, 0, 14.6, 3, 3, 1.6, p);
+          break;
+        }
+        case 'tower': {
+          const c = o.dark ? '#3a3a44' : o.red ? '#6a1a1a' : o.ice ? '#c8ecff' : o.rock ? '#a09080' : o.white ? '#f4f0e8' : '#a8a8b0';
+          B(0, 0, 0, 7, 7, 15, c);
+          OS(3.52, -1.1, 1.1, 0, 3.4, '#2a2a2a'); OS(3.52, -0.6, 0.6, 9, 11, o.lava ? '#ff8a1a' : win); OF(3.52, -0.6, 0.6, 7, 9, win);
+          if (o.spike || o.gold) Pyr(0, 0, 15, 7.6, 7.6, 8, o.gold ? '#e0b030' : (o.red ? '#2a0a0a' : '#2a2a3a'));
+          else for (const [df, dl] of [[-2.8, -2.8], [2.8, -2.8], [-2.8, 2.8], [2.8, 2.8], [0, 2.8], [2.8, 0]]) B(df, dl, 15, 1.5, 1.5, 1.8, c);
+          if (o.flag) { A.line(ctx, [0, -15, 0, -27], '#5a3a1a', 0.8); const wv = Math.sin(t * 3) * 0.8; P(ctx, [0, -27, 5, -26 + wv, 0, -23], p); }
+          if (o.nest) B(0, 0, 15, 6, 6, 1.6, '#8a6a3a');
+          if (o.lava) { ctx.save(); ctx.shadowColor = '#ff6a00'; ctx.shadowBlur = 6; OS(3.53, -0.6, 0.6, 9, 11, '#ff8a1a'); ctx.restore(); }
+          break;
+        }
+        case 'stilt': {
+          if (o.tree) {
+            B(0, 0, 0, 2.2, 2.2, 10, '#7a5230'); B(0, 0, 8, 11, 11, 5, '#4a8a3a'); B(0.5, -0.5, 13, 7, 7, 3, '#5a9a44');
+            B(0, 0, 16, 6, 6, 4, '#c8a878'); OS(3.02, -0.8, 0.8, 16, 18.6, dkDoor); Pyr(0, 0, 20, 7.6, 7.6, 4, p);
+          } else {
+            for (const [df, dl] of [[-2.6, -2.6], [2.6, -2.6], [-2.6, 2.6], [2.6, 2.6]]) B(df, dl, 0, 0.9, 0.9, 5, '#6a4a2a');
+            B(0, 0, 5, 8.4, 8.4, 0.8, '#8a6a3a'); B(0, 0, 5.8, 6.4, 6.4, 4.4, '#c8a878'); OS(3.22, -0.9, 0.9, 5.8, 8.6, dkDoor);
+            Pyr(0, 0, 10.2, 8.4, 8.4, 5, '#c8a050');
+          }
+          break;
+        }
+        case 'block': {
+          const bg = o.big ? 1.4 : 1, c = wall;
+          B(0, 0, 0, 9 * bg, 9 * bg, 6 * bg, c); B(0, 0, 6 * bg, 6 * bg, 6 * bg, 5.5 * bg, c);
+          OS(4.5 * bg + 0.02, -1.5, 1.5, 0, 3.6, dkDoor); OS(3 * bg + 0.02, -1, 1, 6 * bg + 1.6, 6 * bg + 3.4, win); OF(4.5 * bg + 0.02, -2.4, -0.8, 2.4, 4.2, p);
+          if (o.door) { OS(4.5 * bg + 0.03, -2, 2, 0, 4.4, '#5a4a3a'); OS(4.5 * bg + 0.04, -1.4, 1.4, 0, 3.8, dkDoor); }
+          if (o.chimney) { B(-1.5 * bg, -1.5 * bg, 11.5 * bg, 1.8, 1.8, 4, '#2a2a2a'); smoke(-1.5 * bg, -1.5 * bg, 11.5 * bg + 4); }
+          break;
+        }
+        case 'menhir': {
+          const c = o.void ? '#1a1030' : o.tomb ? '#9a9a9a' : '#8a929a';
+          for (const [dl, h] of [[-4.2, 8.5], [0, 12], [4.2, 7.5]]) { B(0, dl, 0, 2.4, 2.4, h, c); if (o.tomb) OS(dl + 1.22, -1.2, 1.2, h * 0.6, h * 0.6 + 0.8, '#6a6a6a'); }
+          if (o.void) { ctx.save(); ctx.shadowColor = '#d040ff'; ctx.shadowBlur = 8; C(ctx, 0, -15, 1.6, '#d040ff', 6); ctx.restore(); }
+          else B(0, -2.1, 8.5, 2.6, 7.4, 1.4, c);
+          break;
+        }
+        case 'crystal': {
+          const cs = o.obsidian ? ['#2a1a2a', '#1a1a1a', '#3a2a2a'] : [sc, p, sc];
+          Pyr(-0.5, -3.2, 0, 3.2, 3.2, 10, cs[0]); Pyr(0, 0, 0, 4, 4, 16, cs[1]); Pyr(0.5, 3.4, 0, 3, 3, 8, cs[2]);
+          if (o.obsidian) { ctx.save(); ctx.shadowColor = '#ff4a1a'; ctx.shadowBlur = 5; A.line(ctx, [0, -13, 0, -2], '#ff6a1a', 0.8); ctx.restore(); }
+          break;
+        }
+        case 'organic': {
+          if (o.grove) { A.drawTree(ctx, 0, 0, 1.15, 'oak', '#3a8a2a'); OS(1.12, -0.7, 0.7, 0, 2.4, dkDoor); C(ctx, 2, -11, 0.9, '#ffe04a', 4); }
+          else if (o.flower) { B(0, 0, 0, 1.2, 1.2, 9, '#3a9a3a'); for (const [df, dl] of [[-2.2, 0], [2.2, 0], [0, -2.2], [0, 2.2]]) B(df, dl, 9, 2.4, 2.4, 1.6, k % 2 ? p : sc); B(0, 0, 9.4, 2.2, 2.2, 1.8, '#ffe04a'); }
+          else if (o.burrow) { B(0, 0, 0, 11, 11, 2.4, '#6aa848'); B(0, 0, 2.4, 8, 8, 2, '#6aa848'); B(0, 0, 4.4, 4.6, 4.6, 1.4, '#7ab858'); OS(5.52, -1.6, 1.6, 0, 2.3, p); OS(5.53, 0.6, 0.9, 0.9, 1.3, '#f2c230'); B(-2, -2, 5.8, 1.2, 1.2, 2.4, '#8a6a5a'); }
+          else if (o.web) { ctx.beginPath(); ctx.ellipse(0, 0, 6, 8.4, 0, Math.PI, 0); ctx.fillStyle = 'rgba(240,240,240,0.85)'; ctx.fill(); for (let i = -2; i <= 2; i++) A.line(ctx, [0, -8.4, i * 2.5, 0], '#bbb', 0.5); B(0, 0, 0, 2.6, 2.6, 2, '#1a1a1a'); }
+          else if (o.trench) { for (const [dl, h] of [[-3.4, 7], [0, 10], [3.4, 6]]) { B(0, dl, 0, 1.8, 1.8, h, '#1a3a4a'); ctx.save(); ctx.shadowColor = '#3affc0'; ctx.shadowBlur = 5; C(ctx, A.isoPX(0, dl), A.isoPY(0, dl, h + 0.8), 1.2, '#3affc0', 5); ctx.restore(); } }
+          else { B(0, 0, 0, 10, 10, 2.6, '#7a6a4a'); B(0, 0, 2.6, 6.4, 6.4, 2, '#8a7a5a'); OS(5.02, -1.4, 1.4, 0, 2.2, '#1a1a1a'); }
+          break;
+        }
       }
-      case 'cone': {
-        const c = o.cloth ? (k % 2 ? sc : '#f0e6d0') : o.thatch ? '#c8a050' : '#b08850';
-        P(ctx, [x - W * 1.1, y, x, y - H * 1.8, x + W * 1.1, y], c); P(ctx, [x, y - H * 1.8, x + W * 1.1, y, x, y], D(c, -0.2));
-        P(ctx, [x - 1.5 * s, y, x, y - 3.5 * s, x + 1.5 * s, y], '#3a2a1a');
-        if (o.cloth) R(ctx, x - W * 0.6, y - H * 0.7, W * 1.2, 1.2 * s, p);
-        if (o.spikes) for (const dx of [-1, 1]) A.line(ctx, [x + dx * s, y - H * 1.7, x + dx * 3 * s, y - H * 2.3], '#e8e0c8', 1 * s);
-        break;
-      }
-      case 'dome': {
-        const c = o.grass ? '#5aa04a' : o.ice ? '#e8f6ff' : o.mud ? '#c89a6a' : o.shell ? '#f0c8b8' : '#f4f0e8';
-        ctx.beginPath(); ctx.moveTo(x - W * 1.2, y); ctx.quadraticCurveTo(x - W * 1.2, y - H * 1.9, x, y - H * 1.9); ctx.quadraticCurveTo(x + W * 1.2, y - H * 1.9, x + W * 1.2, y); ctx.closePath(); ctx.fillStyle = c; ctx.fill();
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - H * 1.9); ctx.quadraticCurveTo(x + W * 1.2, y - H * 1.9, x + W * 1.2, y); ctx.closePath(); ctx.fillStyle = D(c, -0.12); ctx.fill();
-        if (o.white || o.mud) { C(ctx, x, y - H * 1.95, 1.4 * s, o.white ? p : sc, 5); }
-        if (o.ice) for (let i = 1; i < 3; i++) A.line(ctx, [x - W * 1.1, y - H * i * 0.6, x + W * 1.1, y - H * i * 0.6], '#b8d8f0', 0.6 * s);
-        if (o.shell) for (let i = -2; i <= 2; i++) A.line(ctx, [x, y - 0.5 * s, x + i * W * 0.45, y - H * 1.7], '#d8a890', 0.6 * s);
-        ctx.beginPath(); ctx.arc(x, y, 2 * s, Math.PI, 0); ctx.fillStyle = '#3a2a1a'; ctx.fill();
-        break;
-      }
-      case 'pagoda': {
-        R(ctx, x - W * 0.7, y - H * 2.2, W * 1.4, H * 2.2, wall);
-        for (let i = 0; i < 3; i++) { const yy = y - H * (0.8 + i * 0.75), w = W * (1.4 - i * 0.25); P(ctx, [x - w, yy, x - w * 0.5, yy - 3 * s, x + w * 0.5, yy - 3 * s, x + w, yy], o.red ? '#c0302a' : roof); P(ctx, [x, yy - 3 * s, x + w * 0.5, yy - 3 * s, x + w, yy, x, yy], D(o.red ? '#c0302a' : roof, -0.2)); }
-        A.line(ctx, [x, y - H * 3.1, x, y - H * 3.6], '#e0b030', 1 * s);
-        break;
-      }
-      case 'pyramid': {
-        const c = o.green ? '#8aa060' : o.gold ? '#e0c060' : '#d8c08a';
-        for (let i = 0; i < 4; i++) { const w = W * (1.4 - i * 0.3), yy = y - i * 3 * s; P(ctx, [x - w, yy, x - w, yy - 3 * s, x + w, yy - 3 * s, x + w, yy], i % 2 ? D(c, -0.06) : c); P(ctx, [x, yy, x, yy - 3 * s, x + w, yy - 3 * s, x + w, yy], D(c, -0.2)); }
-        R(ctx, x - 2 * s, y - 15 * s, 4 * s, 3 * s, p);
-        break;
-      }
-      case 'tower': {
-        const c = o.dark ? '#3a3a44' : o.red ? '#6a1a1a' : o.ice ? '#c8ecff' : o.rock ? '#a09080' : o.white ? '#f4f0e8' : '#a8a8b0';
-        R(ctx, x - W * 0.8, y - H * 2.4, W * 1.6, H * 2.4, c); R(ctx, x, y - H * 2.4, W * 0.8, H * 2.4, D(c, -0.15));
-        for (let i = -1; i <= 1; i++) R(ctx, x + i * W * 0.55 - s, y - H * 2.4 - 2 * s, 2 * s, 2 * s, c);
-        R(ctx, x - s, y - H * 1.6, 2 * s, 3 * s, '#2a2a2a');
-        if (o.spike || o.gold) P(ctx, [x - W * 0.8, y - H * 2.4, x, y - H * 3.6, x + W * 0.8, y - H * 2.4], o.gold ? '#e0b030' : (o.red ? '#2a0a0a' : '#2a2a3a'));
-        if (o.flag) { A.line(ctx, [x, y - H * 2.4, x, y - H * 3.5], '#5a3a1a', 0.8 * s); P(ctx, [x, y - H * 3.5, x + 5 * s, y - H * 3.3, x, y - H * 3.0], p); }
-        if (o.nest) { C(ctx, x, y - H * 2.5, 3 * s, '#8a6a3a', 7); }
-        if (o.lava) { ctx.save(); ctx.shadowColor = '#ff6a00'; ctx.shadowBlur = 6; R(ctx, x - s, y - H * 1.2, 2 * s, 2 * s, '#ff8a1a'); ctx.restore(); }
-        break;
-      }
-      case 'stilt': {
-        if (o.tree) { R(ctx, x - 1.2 * s, y - H * 1.6, 2.4 * s, H * 1.6, '#7a5230'); C(ctx, x, y - H * 3, 7 * s, '#4a8a3a', 8); }
-        else for (const dx of [-0.8, 0.8]) R(ctx, x + dx * W - 0.6 * s, y - H, 1.2 * s, H, '#6a4a2a');
-        const yy = y - H * (o.tree ? 1.8 : 1);
-        P(ctx, [x - W, yy, x - W, yy - H * 0.8, x + W, yy - H * 0.8, x + W, yy], '#c8a878'); P(ctx, [x - W - s, yy - H * 0.8, x, yy - H * 1.6, x + W + s, yy - H * 0.8], o.tree ? p : '#c8a050');
-        break;
-      }
-      case 'block': {
-        const big = o.big ? 1.4 : 1, c = wall;
-        for (let i = 0; i < 2; i++) { const w = W * (1.1 - i * 0.35) * big, yy = y - i * H * big; P(ctx, [x - w, yy, x - w, yy - H * big, x + w, yy - H * big, x + w, yy], c); P(ctx, [x, yy, x, yy - H * big, x + w, yy - H * big, x + w, yy], D(c, -0.15)); P(ctx, [x - w, yy - H * big, x + w, yy - H * big, x + w * 0.8, yy - H * big - 1.4 * s, x - w * 0.8, yy - H * big - 1.4 * s], D(c, 0.1)); }
-        R(ctx, x - 1.5 * s, y - 3.5 * s, 3 * s, 3.5 * s, '#3a2a1a'); R(ctx, x - W * 0.7, y - H * 1.4, 2 * s, 2 * s, p);
-        if (o.chimney) { R(ctx, x + W * 0.5, y - H * 2.6, 2.4 * s, H, '#2a2a2a'); ctx.save(); ctx.globalAlpha = 0.5; C(ctx, x + W * 0.6, y - H * 2.9 - (t * 6 % 5) * s, 2.4 * s, '#888'); ctx.restore(); }
-        break;
-      }
-      case 'menhir': {
-        const c = o.void ? '#1a1030' : o.tomb ? '#9a9a9a' : '#8a929a';
-        for (const [dx, h] of [[-5, 1.4], [0, 2], [5, 1.2]]) { const xx = x + dx * s; P(ctx, [xx - 1.8 * s, y, xx - 1.4 * s, y - H * h, xx + 1.4 * s, y - H * h - s, xx + 1.8 * s, y], c); if (o.tomb) R(ctx, xx - 1.4 * s, y - H * h * 0.7, 2.8 * s, 0.8 * s, '#6a6a6a'); }
-        if (o.void) { ctx.save(); ctx.shadowColor = '#d040ff'; ctx.shadowBlur = 8; C(ctx, x, y - H * 2.4, 1.6 * s, '#d040ff', 6); ctx.restore(); }
-        else { P(ctx, [x - 7 * s, y - H * 1.4, x + 7 * s, y - H * 1.6, x + 7 * s, y - H * 1.3, x - 7 * s, y - H * 1.1], c); }
-        break;
-      }
-      case 'crystal': {
-        for (const [dx, h, cc] of [[-4, 1.6, o.obsidian ? '#2a1a2a' : sc], [0, 2.6, o.obsidian ? '#1a1a1a' : p], [4, 1.3, o.obsidian ? '#3a2a2a' : sc]]) { const xx = x + dx * s; P(ctx, [xx - 2.4 * s, y, xx, y - H * h, xx + 2.4 * s, y], cc); P(ctx, [xx, y - H * h, xx + 2.4 * s, y, xx, y], D(cc, -0.25)); }
-        if (o.obsidian) { ctx.save(); ctx.shadowColor = '#ff4a1a'; ctx.shadowBlur = 5; A.line(ctx, [x, y - H * 2.2, x, y - 2 * s], '#ff6a1a', 0.8 * s); ctx.restore(); }
-        break;
-      }
-      case 'organic': {
-        if (o.grove) { A.drawTree(ctx, x, y, s * 1.2, 'oak', '#3a8a2a'); R(ctx, x - 1.5 * s, y - 3 * s, 3 * s, 3 * s, '#3a2a1a'); C(ctx, x + 3 * s, y - 10 * s, 1 * s, '#ffe04a', 4); }
-        else if (o.flower) { R(ctx, x - 0.8 * s, y - H * 1.6, 1.6 * s, H * 1.6, '#3a9a3a'); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; C(ctx, x + Math.cos(a) * 3.5 * s, y - H * 1.8 + Math.sin(a) * 2.5 * s, 2.6 * s, k % 2 ? p : sc, 6); } C(ctx, x, y - H * 1.8, 2 * s, '#ffe04a', 6); }
-        else if (o.burrow) { ctx.beginPath(); ctx.ellipse(x, y, W * 1.4, H * 1.1, 0, Math.PI, 0); ctx.fillStyle = '#6aa848'; ctx.fill(); C(ctx, x, y - 2.5 * s, 2.6 * s, p, 10); C(ctx, x + 1.2 * s, y - 2.5 * s, 0.5 * s, '#f2c230', 4); R(ctx, x + 4 * s, y - H * 1.4, 1.6 * s, 3 * s, '#8a6a5a'); }
-        else if (o.web) { ctx.beginPath(); ctx.ellipse(x, y, W * 1.2, H * 1.4, 0, Math.PI, 0); ctx.fillStyle = 'rgba(240,240,240,0.85)'; ctx.fill(); for (let i = -2; i <= 2; i++) A.line(ctx, [x, y - H * 1.4, x + i * W * 0.5, y], '#bbb', 0.5 * s); C(ctx, x, y - 2 * s, 1.6 * s, '#1a1a1a', 6); }
-        else if (o.trench) { for (const [dx, h] of [[-4, 1.5], [0, 2.2], [4, 1.3]]) { A.line(ctx, [x + dx * s, y, x + dx * s + s, y - H * h], '#1a3a4a', 2.2 * s); ctx.save(); ctx.shadowColor = '#3affc0'; ctx.shadowBlur = 5; C(ctx, x + dx * s + s, y - H * h, 1.2 * s, '#3affc0', 5); ctx.restore(); } }
-        else { ctx.beginPath(); ctx.ellipse(x, y, W * 1.2, H * 0.9, 0, Math.PI, 0); ctx.fillStyle = '#7a6a4a'; ctx.fill(); C(ctx, x, y - 1.6 * s, 1.8 * s, '#1a1a1a', 6); }
-        break;
-      }
-    }
+    });
   }
   A.drawCity = function (ctx, cx, cy, s, o) {
     // o: {style, level, primary, secondary, capital, walls, legendary, aura, t, name}
@@ -312,16 +346,16 @@
       // a second storey under the main building of larger towns
       if (i === 0 && o.level >= 3 && ['gable', 'cone', 'dome', 'pagoda', 'stilt'].includes(shape)) {
         const wall = opt.stone ? '#a8a8b0' : opt.mud ? '#c89a6a' : opt.white ? '#f4f0e8' : opt.dark ? '#4a4a52' : opt.ice ? '#d8f0ff' : opt.wood ? '#a0703a' : '#e6d6b4';
-        const w = 6 * bs, h = 5 * bs;
-        P(ctx, [bx - w, by, bx - w, by - h, bx + w, by - h, bx + w, by], wall); R(ctx, bx - 3.5 * bs, by - h * 0.7, 2 * bs, 2 * bs, '#3a2a1a'); R(ctx, bx + 1.5 * bs, by - h * 0.7, 2 * bs, 2 * bs, '#3a2a1a');
+        const h = 5 * bs;
+        A.isoAt(ctx, bx, by, bs, (B, Pyr, Gab, OS) => { B(0, 0, 0, 9.4, 9.4, 5, wall); OS(4.72, -3.4, -2, 1.6, 3.4, '#3a3040'); OS(4.72, 1.4, 2.8, 1.6, 3.4, '#3a3040'); B(0, 0, 4.6, 10, 10, 0.6, D(wall, -0.15)); });
         building(ctx, shape, opt, bx, by - h, bs * 0.95, o.primary, o.secondary, t, i);
       } else building(ctx, shape, opt, bx, by, bs, o.primary, o.secondary, t, i);
     }
     if (o.walls) {
       const hw = A.TW * 0.46 * s, hh = A.TH * 0.46 * s, wy = cy + 2 * s;
       const pts = [[cx - hw, wy], [cx, wy + hh], [cx + hw, wy]];
-      for (let i = 0; i < 2; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[i + 1]; P(ctx, [x1, y1, x2, y2, x2, y2 - 4 * s, x1, y1 - 4 * s], i ? '#8a8a92' : '#a8a8b0'); }
-      for (const [x, y] of pts) R(ctx, x - 2 * s, y - 7 * s, 4 * s, 7 * s, '#9a9aa2');
+      for (let i = 0; i < 2; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[i + 1]; P(ctx, [x1, y1, x2, y2, x2, y2 - 4 * s, x1, y1 - 4 * s], i ? '#8a8a92' : '#a8a8b0'); P(ctx, [x1, y1 - 4 * s, x2, y2 - 4 * s, x2 + 1.6 * s, y2 - 5 * s, x1 + 1.6 * s, y1 - 5 * s], '#c8c8d0'); }
+      for (const [x, y] of pts) A.isoAt(ctx, x, y, s, (B) => { B(0, 0, 0, 3.6, 3.6, 7, '#9a9aa2'); for (const [df, dl] of [[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]]) B(df, dl, 7, 1, 1, 1.2, '#9a9aa2'); });
     }
     if (o.capital) { const fx = cx + 14 * s, fy = cy - 8 * s; A.line(ctx, [fx, fy + 10 * s, fx, fy - 12 * s], '#5a3a1a', 1.2 * s); P(ctx, [fx, fy - 12 * s, fx + 8 * s, fy - 10 * s + Math.sin(t * 3) * s, fx, fy - 7 * s], o.primary); C(ctx, fx, fy - 13 * s, 1.3 * s, '#f2c230', 5); }
     if (o.legendary) {
@@ -336,10 +370,10 @@
   };
 
   // ---- wild camps: one look per camp type, all built as chunky toy pieces ----
-  function tent(ctx, x, y, s, c, h) { h = h || 9; P(ctx, [x - 6 * s, y, x, y - h * s, x + 6 * s, y], c); P(ctx, [x, y - h * s, x + 6 * s, y, x + 1 * s, y], D(c, -0.25)); P(ctx, [x - 1.5 * s, y, x, y - 4 * s, x + 1.5 * s, y], '#2a1a10'); }
+  function tent(ctx, x, y, s, c, h) { h = h || 9; A.isoAt(ctx, x, y, s, (B, Pyr) => { Pyr(0, 0, 0, 9, 9, h, c); }); P(ctx, [x - 1.5 * s, y + 2.6 * s, x - 0.3 * s, y - 1.6 * s, x + 0.9 * s, y + 3 * s], '#2a1a10'); }
   function fire(ctx, x, y, s, t, c1, c2) {
     const fl = 0.8 + Math.sin(t * 11) * 0.15 + Math.sin(t * 7.3) * 0.1;
-    A.line(ctx, [x - 3 * s, y + 1 * s, x + 3 * s, y - 1 * s], '#4a2a10', 1.4 * s); A.line(ctx, [x - 3 * s, y - 1 * s, x + 3 * s, y + 1 * s], '#4a2a10', 1.4 * s);
+    A.isoAt(ctx, x, y, s, (B) => { B(0, 0, 0, 6, 1.3, 1.3, '#4a2a10'); B(0, 0, 1.3, 1.3, 6, 1.3, '#5a3418'); for (const [df, dl] of [[-3.4, -2], [3.4, -2], [-3.4, 2], [3.4, 2], [0, 3.6], [0, -3.6]]) B(df * 0.8, dl * 0.8, 0, 1.4, 1.4, 1, '#7a7a80'); });
     ctx.save(); ctx.shadowColor = c1 || '#ff7a1a'; ctx.shadowBlur = 8 * s;
     P(ctx, [x - 2.6 * s, y, x, y - 7 * s * fl, x + 2.6 * s, y], c1 || '#ff7a1a'); P(ctx, [x - 1.3 * s, y, x, y - 4 * s * fl, x + 1.3 * s, y], c2 || '#ffe04a'); ctx.restore();
   }
@@ -349,8 +383,8 @@
     P(ctx, [x, y - 22 * s, x + 9 * s, y - 20 * s + wv, x + 8 * s, y - 14 * s + wv, x, y - 15 * s], c);
     if (mark) C(ctx, x + 4 * s, y - 18 * s + wv * 0.6, 1.8 * s, mark, 6);
   }
-  function stakes(ctx, cx, cy, s, c1, c2, n) { for (let i = -(n || 4); i <= (n || 4); i++) { const x = cx + i * 3.2 * s, y = cy + (8 - Math.abs(i) * 1.6) * s; P(ctx, [x - 1.1 * s, y, x - 1.1 * s, y - 6 * s, x, y - 8 * s, x + 1.1 * s, y - 6 * s, x + 1.1 * s, y], i % 2 ? c1 : c2); } }
-  function rock(ctx, x, y, s, r, c) { P(ctx, [x - r * s, y, x - r * 0.7 * s, y - r * s, x + r * 0.3 * s, y - r * 1.2 * s, x + r * s, y - r * 0.4 * s, x + r * 0.9 * s, y], c); P(ctx, [x + r * 0.3 * s, y - r * 1.2 * s, x + r * s, y - r * 0.4 * s, x + r * 0.9 * s, y, x + r * 0.2 * s, y], D(c, -0.22)); }
+  function stakes(ctx, cx, cy, s, c1, c2, n) { for (let i = -(n || 4); i <= (n || 4); i++) { const x = cx + i * 3.2 * s, y = cy + (8 - Math.abs(i) * 1.6) * s; A.isoAt(ctx, x, y, s, (B, Pyr) => { B(0, 0, 0, 1.6, 1.6, 5.5, i % 2 ? c1 : c2); Pyr(0, 0, 5.5, 1.6, 1.6, 2, i % 2 ? c1 : c2); }); } }
+  function rock(ctx, x, y, s, r, c) { A.isoAt(ctx, x, y, s, (B) => { B(0, 0, 0, r * 1.2, r * 1.2, r * 0.7, c); B(-r * 0.1, r * 0.15, r * 0.7, r * 0.8, r * 0.75, r * 0.4, D(c, 0.05)); B(-r * 0.2, -r * 0.1, r * 1.1, r * 0.4, r * 0.4, r * 0.25, D(c, 0.1)); }); }
   A.drawCamp = function (ctx, cx, cy, s, t, type) {
     P(ctx, A.diamond(cx, cy + 2 * s, A.TW * 0.36 * s, A.TH * 0.36 * s), 'rgba(50,35,20,0.35)');
     switch (type) {
@@ -435,29 +469,37 @@
   // ---- faction wonders: one monument per faction, drawn behind its city ----
   A.drawWonder = function (ctx, x, y, s, shape, p, sc, t) {
     const gold = '#f2c230', st = '#d8d0c0', dk = D(p, -0.3);
+    const glowW = fn => { ctx.save(); ctx.shadowColor = '#ffd86a'; ctx.shadowBlur = 6; fn(); ctx.restore(); };
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
     A.ell(ctx, 0, 1, 11, 4, 'rgba(0,0,0,0.2)');
     let top = -30;
-    switch (shape) {
-      case 'obelisk': P(ctx, [-4, 0, -2.5, -28, 0, -32, 2.5, -28, 4, 0], st); P(ctx, [0, -32, 2.5, -28, 4, 0, 0, 0], D(st, -0.18)); R(ctx, -6, -3, 12, 3, dk); top = -34; break;
-      case 'ziggurat': for (let i = 0; i < 4; i++) { const w = 12 - i * 2.6, yy = -i * 6; P(ctx, [-w, yy, -w, yy - 6, w, yy - 6, w, yy], i % 2 ? st : D(st, -0.1)); P(ctx, [0, yy, w, yy - 3, w, yy - 6, 0, yy - 3], D(st, -0.22)); } R(ctx, -1.5, -30, 3, 6, p); top = -32; break;
-      case 'pagoda': for (let i = 0; i < 4; i++) { const w = 10 - i * 1.8, yy = -i * 7; R(ctx, -w * 0.6, yy - 6, w * 1.2, 6, i % 2 ? sc : D(p, 0.1)); P(ctx, [-w - 3, yy - 5, 0, yy - 9, w + 3, yy - 5, w, yy - 7, -w, yy - 7], dk); } A.line(ctx, [0, -28, 0, -36], gold, 1.4); top = -37; break;
-      case 'gate': R(ctx, -10, -22, 3, 22, p); R(ctx, 7, -22, 3, 22, p); P(ctx, [-14, -22, 14, -22, 12, -26, -12, -26], dk); R(ctx, -11, -18, 22, 2.5, p); top = -28; break;
-      case 'columns': P(ctx, [-13, 0, 13, 0, 13, -3, -13, -3], st); for (const cx of [-10, -5, 0, 5, 10]) R(ctx, cx - 1.3, -21, 2.6, 18, '#f0ece2'); P(ctx, [-14, -21, 14, -21, 0, -29], st); P(ctx, [-12, -22, 12, -22, 0, -27], p); top = -31; break;
-      case 'tree': R(ctx, -2.5, -14, 5, 14, '#6a4a2a'); for (const [dx, dy, r] of [[-7, -18, 7], [6, -19, 7], [0, -26, 8], [0, -17, 7]]) C(ctx, dx, dy + Math.sin(t * 1.4 + dx) * 0.6, r, dx ? D(p, 0.05) : D(p, -0.05), 9); top = -34; break;
-      case 'tower': P(ctx, [-5, 0, -4, -30, 4, -30, 5, 0], st); P(ctx, [0, 0, 0, -30, 4, -30, 5, 0], D(st, -0.18)); P(ctx, [-6, -30, 0, -38, 6, -30], p); R(ctx, -1.2, -22, 2.4, 4, '#2a2a3a'); top = -40; break;
-      case 'spire': P(ctx, [-7, 0, -5, -14, 0, -40, 5, -14, 7, 0], dk); P(ctx, [0, -40, 5, -14, 7, 0, 0, 0], D(dk, -0.25)); for (const dx of [-9, 9]) P(ctx, [dx - 2, 0, dx, -18, dx + 2, 0], dk); top = -42; break;
-      case 'dome': R(ctx, -11, -10, 22, 10, st); ctx.beginPath(); ctx.ellipse(0, -10, 10, 12, 0, Math.PI, 0); ctx.fillStyle = p; ctx.fill(); R(ctx, -0.8, -26, 1.6, 4, gold); top = -28; break;
-      case 'lighthouse': P(ctx, [-5, 0, -3, -26, 3, -26, 5, 0], '#f0f0f0'); for (const yy of [-6, -16]) P(ctx, [-4.6, yy, -4, yy - 4, 4, yy - 4, 4.6, yy], p); R(ctx, -3.5, -31, 7, 5, '#3a3a44'); { ctx.save(); ctx.globalAlpha = 0.25 + Math.max(0, Math.sin(t * 2)) * 0.35; P(ctx, [0, -29, 30 * Math.cos(t), -33, 30 * Math.cos(t), -25], '#fff6b0'); ctx.restore(); } top = -33; break;
-      case 'totem': for (let i = 0; i < 4; i++) { R(ctx, -4, -8 * (i + 1), 8, 8, i % 2 ? p : sc); R(ctx, -2.5, -8 * i - 5, 1.6, 1.6, '#111'); R(ctx, 0.9, -8 * i - 5, 1.6, 1.6, '#111'); } P(ctx, [-11, -26, -4, -28, -4, -24], p); P(ctx, [11, -26, 4, -28, 4, -24], p); top = -34; break;
-      case 'anvil': R(ctx, -4, -8, 8, 8, '#4a4a54'); P(ctx, [-12, -8, 12, -8, 9, -14, -8, -14, -14, -12], '#6a6a74'); { const k = (t * 1.3) % 1; C(ctx, 9, -16 - k * 12, 1.2, '#ffb030', 5); } R(ctx, -6, -14, 3, 4, '#ff7a1a'); top = -18; break;
-      case 'crystal': for (const [dx, h, c] of [[-6, 18, D(p, 0.2)], [6, 15, D(sc, 0.1)], [0, 30, p]]) { P(ctx, [dx - 4, 0, dx, -h, dx + 4, 0], c); P(ctx, [dx, -h, dx + 4, 0, dx, 0], D(c, -0.2)); } top = -32; break;
-      case 'stones': for (const [dx, dy, h] of [[-11, 2, 14], [-5, -3, 17], [3, -3, 16], [10, 2, 14]]) { R(ctx, dx - 2, dy - h, 4, h, '#a8a8a0'); R(ctx, dx, dy - h, 2, h, '#8a8a82'); } R(ctx, -7, -21, 12, 3, '#9a9a92'); top = -24; break;
-      case 'shell': ctx.beginPath(); ctx.moveTo(-12, 0); ctx.quadraticCurveTo(-12, -24, 0, -26); ctx.quadraticCurveTo(12, -24, 12, 0); ctx.closePath(); ctx.fillStyle = '#f8e0d0'; ctx.fill(); for (let i = -2; i <= 2; i++) A.line(ctx, [0, -2, i * 5, -22 + Math.abs(i) * 3], '#e0b8a8', 1); top = -28; break;
-      case 'ship': P(ctx, [-14, -4, 14, -4, 10, 2, -10, 2], '#6a4a2a'); A.line(ctx, [0, -4, 0, -28], '#4a3020', 1.4); P(ctx, [0, -27, 9, -18, 0, -12], sc); P(ctx, [14, -4, 18, -12, 16, -4], dk); { const k = (t * 1.6) % 1; ctx.save(); ctx.globalAlpha = 0.8 * (1 - k); C(ctx, -6, -6 - k * 14, 2 + k * 2, '#ff8a2a', 6); ctx.restore(); } top = -30; break;
-      case 'skull': C(ctx, 0, -14, 11, '#ece6d2', 10); R(ctx, -6, -6, 12, 6, '#ece6d2'); C(ctx, -4, -15, 3, '#1a1a1a', 6); C(ctx, 4, -15, 3, '#1a1a1a', 6); { ctx.save(); ctx.globalAlpha = 0.6 + Math.sin(t * 3) * 0.3; C(ctx, -4, -15, 1.3, p, 5); C(ctx, 4, -15, 1.3, p, 5); ctx.restore(); } top = -27; break;
-      default: P(ctx, [-4, 0, 0, -28, 4, 0], st);
-    }
+    const so = A.solid(0);
+    A.isoAt(ctx, 0, 0, 1, (B, Pyr, Gab, OS, OF) => {
+      switch (shape) {
+        case 'obelisk': B(0, 0, 0, 8, 8, 2.4, dk); B(0, 0, 2.4, 4.4, 4.4, 24, st); Pyr(0, 0, 26.4, 4.4, 4.4, 5, gold); top = -34; break;
+        case 'ziggurat': for (let i = 0; i < 4; i++) B(0, 0, i * 5.5, 17 - i * 3.6, 17 - i * 3.6, 5.5, i % 2 ? st : D(st, -0.08)); OS(8.52, -1.4, 1.4, 0, 4, '#3a2a1a'); B(0, 0, 22, 3.2, 3.2, 5, p); top = -30; break;
+        case 'pagoda': B(0, 0, 0, 7, 7, 26, D(p, 0.1)); for (let i = 0; i < 4; i++) { const z = 5 + i * 6, w = 15 - i * 2.4; B(0, 0, z, w, w, 1.2, dk); Pyr(0, 0, z + 1.2, w * 0.8, w * 0.8, 2, dk); } B(0, 0, 29, 0.9, 0.9, 6, gold); top = -37; break;
+        case 'gate': B(0, -8, 0, 2.6, 2.6, 22, p); B(0, 8, 0, 2.6, 2.6, 22, p); B(0, 0, 16.5, 2, 18, 1.8, p); B(0, 0, 22, 3.4, 24, 2.2, dk); top = -27; break;
+        case 'columns': B(0, 0, 0, 12, 24, 2, st); for (const f of [-4, 4]) for (const l of [-9.5, -4.75, 0, 4.75, 9.5]) B(f, l, 2, 2, 2, 15, '#f0ece2'); B(0, 0, 17, 12, 24, 1.6, st); Pyr(0, 0, 18.6, 12, 24, 6, p); top = -27; break;
+        case 'tree': B(0, 0, 0, 4, 4, 14, '#6a4a2a'); B(0, 0, 12, 15, 15, 8, D(p, -0.05)); B(-3, 3, 19, 7, 7, 5, D(p, 0.05)); B(1.5, -1.5, 20, 9, 9, 7 + Math.sin(t * 1.4) * 0.3, p); top = -30; break;
+        case 'tower': B(0, 0, 0, 8, 8, 28, st); OS(4.02, -1, 1, 18, 21, '#2a2a3a'); OF(4.02, -1, 1, 10, 13, '#2a2a3a'); B(0, 0, 28, 9.4, 9.4, 1, D(st, -0.1)); Pyr(0, 0, 29, 9.4, 9.4, 8, p); top = -39; break;
+        case 'spire': Pyr(0, -8, 0, 3.4, 3.4, 16, dk); B(0, 0, 0, 8, 8, 8, dk); Pyr(0, 0, 8, 8, 8, 32, dk); Pyr(0, 8, 0, 3.4, 3.4, 16, D(dk, 0.05)); top = -42; break;
+        case 'dome': B(0, 0, 0, 18, 18, 9, st); OS(9.02, -1.6, 1.6, 0, 5, '#3a2a1a'); B(0, 0, 9, 14, 14, 4, p); B(0, 0, 13, 10, 10, 3, p); B(0, 0, 16, 5.6, 5.6, 2.2, p); B(0, 0, 18.2, 1, 1, 4, gold); top = -24; break;
+        case 'lighthouse': B(0, 0, 0, 9, 9, 3, '#a8a8b0'); B(0, 0, 3, 7, 7, 21, '#f0f0f0'); for (const z of [7, 15]) { OS(3.52, -3.5, 3.5, z, z + 3, p); OF(3.52, -3.5, 3.5, z, z + 3, D(p, -0.2)); } B(0, 0, 24, 6, 6, 5, '#3a3a44'); glowW(() => OS(3.03, -2, 2, 25, 28, '#fff6b0')); Pyr(0, 0, 29, 7, 7, 3, p); top = -33; break;
+        case 'totem': for (let i = 0; i < 4; i++) { const c = i % 2 ? p : sc; B(0, 0, i * 7, 7, 7, 7, c); OF(3.52, -2.4, -1, i * 7 + 3.6, i * 7 + 5, '#111'); OF(3.52, 1, 2.4, i * 7 + 3.6, i * 7 + 5, '#111'); OF(3.52, -1.6, 1.6, i * 7 + 1.2, i * 7 + 2, '#fff'); } B(0, -6, 19, 2, 6, 2.4, p); B(0, 6, 19, 2, 6, 2.4, p); top = -32; break;
+        case 'anvil': B(0, 0, 0, 10, 10, 2, '#3a3a44'); B(0, 0, 2, 6, 6, 6, '#4a4a54'); B(0, 0, 8, 7, 16, 4.6, '#6a6a74'); Pyr(0, 9.5, 8.6, 3.6, 3.6, 3.4, '#6a6a74'); glowW(() => OS(3.52, -2, 0, 9, 11.5, '#ff7a1a')); { const k = (t * 1.3) % 1; C(ctx, 4, -16 - k * 12, 1.2, '#ffb030', 5); } top = -18; break;
+        case 'crystal': Pyr(-1, -6, 0, 5, 5, 18, D(p, 0.2)); Pyr(1, 6, 0, 5, 5, 15, D(sc, 0.1)); Pyr(0, 0, 0, 7, 7, 30, p); top = -32; break;
+        case 'stones': for (const [f, l, h] of [[-4, -9, 14], [3, -5, 17], [3, 5, 16], [-4, 9, 14]]) B(f, l, 0, 3.4, 3.4, h, '#a8a8a0'); B(3, 0, 16.5, 3.6, 14, 2.4, '#9a9a92'); top = -22; break;
+        case 'ship': B(0, 0, 0, 22, 9, 4.5, '#6a4a2a'); OS(4.52, -11, 11, 2, 3, sc); Pyr(13, 0, 0, 5, 9, 4.5, '#6a4a2a'); B(0, 0, 4.5, 1.2, 1.2, 22, '#4a3020'); { const k = (t * 1.6) % 1; ctx.save(); ctx.globalAlpha = 0.8 * (1 - k); C(ctx, -4, -8 - k * 14, 2 + k * 2, '#ff8a2a', 6); ctx.restore(); } break;
+        case 'skull': B(0, 0, 0, 12, 12, 6, '#ece6d2'); B(0, 0, 6, 15, 15, 12, '#ece6d2'); OF(7.52, -5.5, -1.5, 10, 14, '#1a1a1a'); OF(7.52, 1.5, 5.5, 10, 14, '#1a1a1a'); OF(7.52, -1, 1, 7.5, 9.5, '#3a3a3a'); OS(7.52, -4, 4, 2.5, 4, '#bdb6a0');
+          ctx.save(); ctx.globalAlpha = 0.6 + Math.sin(t * 3) * 0.3; OF(7.53, -4.4, -2.6, 11, 13, p); OF(7.53, 2.6, 4.4, 11, 13, p); ctx.restore(); top = -26; break;
+        case 'shell': ctx.beginPath(); ctx.moveTo(-12, 0); ctx.quadraticCurveTo(-12, -24, 0, -26); ctx.quadraticCurveTo(12, -24, 12, 0); ctx.closePath(); ctx.fillStyle = '#f8e0d0'; ctx.fill(); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -26); ctx.quadraticCurveTo(12, -24, 12, 0); ctx.closePath(); ctx.fillStyle = '#e8c8b8'; ctx.fill(); for (let i = -2; i <= 2; i++) A.line(ctx, [0, -2, i * 5, -22 + Math.abs(i) * 3], '#e0b8a8', 1); top = -28; break;
+        default: B(0, 0, 0, 4, 4, 26, st); Pyr(0, 0, 26, 4, 4, 4, gold); top = -32;
+      }
+    });
+    if (shape === 'ship') { const mx = A.isoPX(0, 0), my = -26; P(ctx, [mx + 0.6, my, mx + 10, my + 9, mx + 0.6, my + 14], sc); }
+    if (shape === 'lighthouse') { ctx.save(); ctx.globalAlpha = 0.25 + Math.max(0, Math.sin(t * 2)) * 0.35; P(ctx, [0, -26, 30 * Math.cos(t), -30, 30 * Math.cos(t), -22], '#fff6b0'); ctx.restore(); }
+    A.solidRestore(so);
     // every wonder wears a glowing keystone
     const pulse = 0.6 + Math.sin(t * 2.4) * 0.25;
     ctx.save(); ctx.globalAlpha = pulse; const gr = ctx.createRadialGradient(0, top, 0, 0, top, 7); gr.addColorStop(0, '#fffbe0'); gr.addColorStop(1, 'rgba(255,230,120,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, top, 7, 0, Math.PI * 2); ctx.fill(); ctx.restore();

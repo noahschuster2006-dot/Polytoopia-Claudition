@@ -693,7 +693,7 @@
       const f = Math.floor(((t % period) + period) % period / period * frames), k = key + '#' + f;
       let c = this.sprites.get(k);
       if (!c) {
-        if (this.bakeBudget <= 0) { // over budget: reuse another frame, or this frame at the old zoom
+        if (this.bakeBudget <= 0 || performance.now() > this.bakeUntil) { // over budget: reuse another frame, or this frame at the old zoom
           const o = this.oldSprites, any = this.sprites.get(key + '#last') || (o && (o.get(k) || o.get(key + '#last')));
           if (any) return any;
         }
@@ -741,7 +741,7 @@
       if (!this.treeFn) this.treeFn = (k, c, sz, dk) => this.treeSprite(k, c, sz, dk);
       const popScale = this.cam.z * this.dpr, POPB = { OX: 36, OY: 46, W: 72, H: 60 }, CITYB = { OX: 46, OY: 74, W: 92, H: 92 };
       // buildings and camps are drawn as raised toy pieces (outline, thickness and rim light)
-      this.bakeBudget = 24; // new baked frames allowed per rendered frame (the rest reuse a neighbour)
+      this.bakeBudget = 24; this.bakeUntil = performance.now() + 7; // new baked frames allowed per rendered frame, and at most ~7 ms of baking (the rest reuse a neighbour)
       const POPO = { thick: 2, outline: 0.8, rim: 0.55 };
       const popDraw = (fn, x, y, box, key) => {
         if (!A.popEnabled) { fn(ctx, x, y, t); return; }
@@ -823,7 +823,7 @@
             if (A.popEnabled) { ctx.globalAlpha = 0.2; A.ell(ctx, cx + 4, gy + 4, 17, 5.5, '#000'); ctx.globalAlpha = 1; this.stamp(ctx, this.mountainSprite(bl.mountain, seed), cx, gy); }
             else A.drawMountain(ctx, cx, gy, s, bl.mountain, seed);
           }
-          if (tile.res && !tile.imp) A.drawResource(ctx, cx, gy, s, tile.res, t + (seed % 7));
+          if (tile.res && !tile.imp) { if (A.popEnabled && (tile.res === 'fruit' || tile.res === 'game' || tile.res === 'ore')) popDraw((b, x, y, tq) => A.drawResource(b, x, y, s, tile.res, tq), cx, gy, null, 'res|' + tile.res); else A.drawResource(ctx, cx, gy, s, tile.res, t + (seed % 7)); }
           if (tile.imp) {
             const o = G.terrOwner(g, tile), t0 = this.impFx.get(i);
             const k = t0 != null ? cl((t - t0) / 0.55, 0, 1) : 1;

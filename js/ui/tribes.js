@@ -130,7 +130,28 @@
     const stars = []; const r = U.makeRng(idx * 13 + 5);
     for (let i = 0; i < 40; i++) stars.push([r(), r() * 0.8, 0.6 + r() * 1.6, r() * 6]);
     const t0 = performance.now();
+    const baked = new Map();
+    let bakesLeft = 0;
+    const stampUnit = (x, gx, gy, s, o, tt, nF, poseFn, d) => {
+      const period = 4, f = Math.floor(((tt % period) + period) % period / period * nF);
+      const base = o.type + '|' + (o.flip ? 1 : 0) + '|' + s.toFixed(2) + '|' + d, k = base + '#' + f;
+      let c = baked.get(k);
+      if (!c && bakesLeft <= 0) c = baked.get(base + '#last');
+      if (!c) {
+        bakesLeft--;
+        const A = SL.Art, L = A.resolve(o.type, o.faction, o.skin), bx = A.unitBox(L), pad = 10;
+        const W = (bx.W + pad * 2) * s, H = (bx.H + pad * 2) * s, ox = (bx.OX + pad) * s, oy = (bx.OY + pad) * s;
+        c = document.createElement('canvas'); c.width = Math.ceil(W * d); c.height = Math.ceil(H * d);
+        const cx = c.getContext('2d'); cx.setTransform(d, 0, 0, d, 0, 0);
+        const ft = f / nF * period;
+        A.drawUnitPop(cx, ox, oy, s, Object.assign({}, o, { t: ft, pose: poseFn ? poseFn(ft) : undefined }), d);
+        c._ox = ox; c._oy = oy; c._w = W; c._h = H;
+        baked.set(k, c); baked.set(base + '#last', c);
+      }
+      x.drawImage(c, gx - c._ox, gy - c._oy, c._w, c._h);
+    };
     const loop = now => {
+      bakesLeft = 2;
       if (!cv.isConnected) return;
       const d = dpr(), w = cv.clientWidth, ht = cv.clientHeight;
       if (cv.width !== Math.round(w * d) || cv.height !== Math.round(ht * d)) { cv.width = w * d; cv.height = ht * d; }
@@ -147,11 +168,11 @@
       x.fillStyle = g; x.fillRect(0, 0, w, ht);
       const G = [[-24, -18, 5], [24, -18, 5], [-30, 6, 6], [30, 6, 6], [-12, 16, 3], [12, 16, 3]];
       G.forEach(([gx, gy, gr], i) => gem(x, cx + gx * S, cy + gy * S, gr * S, i % 2 ? c2 : c1, i % 2 ? c1 : c2, t, i * 1.3));
-      const pose = {}; const cyc = t % 4;
-      if (cyc < 0.6) { const k = cyc / 0.6; pose.arm = k < 0.4 ? -1.8 * (k / 0.4) : -1.8 + 3 * Math.min(1, (k - 0.4) / 0.25) * (1 - Math.max(0, (k - 0.65) / 0.35)); pose.hop = Math.sin(k * Math.PI) * 3; }
-      SL.Art.drawUnitPop(x, cx, cy + 16 * S + Math.sin(t * 1.4) * S * 0.8, S * 1.05, { type: hero.id, faction: fid, skin, t, pose, noShadow: true }, d);
-      SL.Art.drawUnitPop(x, w * 0.1 + 4 * S, ht * 0.97, S * 0.62, { type: sideA, faction: fid, skin, t: t + 1.1, noShadow: true }, d);
-      SL.Art.drawUnitPop(x, w * 0.9 - 4 * S, ht * 0.97, S * 0.62, { type: sideB, faction: fid, skin, t: t + 2.3, flip: true, noShadow: true }, d);
+      // the three figures are baked once per animation frame and stamped (they are big, solid 3D models)
+      const heroPose = (tt) => { const pose = {}, cyc = tt % 4; if (cyc < 0.6) { const k = cyc / 0.6; pose.arm = k < 0.4 ? -1.8 * (k / 0.4) : -1.8 + 3 * Math.min(1, (k - 0.4) / 0.25) * (1 - Math.max(0, (k - 0.65) / 0.35)); pose.hop = Math.sin(k * Math.PI) * 3; } return pose; };
+      stampUnit(x, cx, cy + 16 * S + Math.sin(t * 1.4) * S * 0.8, S * 1.05, { type: hero.id, faction: fid, skin, noShadow: true }, t, 32, heroPose, d);
+      stampUnit(x, w * 0.1 + 4 * S, ht * 0.97, S * 0.62, { type: sideA, faction: fid, skin, noShadow: true }, t + 1.1, 16, null, d);
+      stampUnit(x, w * 0.9 - 4 * S, ht * 0.97, S * 0.62, { type: sideB, faction: fid, skin, flip: true, noShadow: true }, t + 2.3, 16, null, d);
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
