@@ -4,7 +4,7 @@
   const U = SL.U, A = SL.Art;
   const P = A.poly, C = A.circ, D = (c, a) => U.shade(c, a);
   const R = (ctx, x, y, w, h, f) => { ctx.fillStyle = f; ctx.fillRect(x, y, w, h); };
-  A.TW = 64; A.TH = 32; A.DEPTH = 7;
+  A.TW = 64; A.TH = 32; A.DEPTH = 11;
 
   // diamond top at center (cx,cy)
   A.diamond = (cx, cy, hw, hh) => [cx, cy - hh, cx + hw, cy, cx, cy + hh, cx - hw, cy];
@@ -15,7 +15,12 @@
     const top = D(col, v), r = U.makeRng(seed % 7 + 1 + (col.charCodeAt(1) || 0) * 7);
     // earth sides with layered strata
     const L = [cx - hw, cy, cx, cy + hh, cx, cy + hh + d, cx - hw, cy + d], Rt = [cx + hw, cy, cx, cy + hh, cx, cy + hh + d, cx + hw, cy + d];
-    P(ctx, L, D(col, -0.28)); P(ctx, Rt, D(col, -0.4));
+    P(ctx, L, D(col, -0.24)); P(ctx, Rt, D(col, -0.4));
+    if (ctx.createLinearGradient) { // sides darken toward the base, like a lit toy block
+      const gs = ctx.createLinearGradient(0, cy, 0, cy + hh + d); gs.addColorStop(0, 'rgba(255,255,255,0.08)'); gs.addColorStop(1, 'rgba(0,8,20,0.28)');
+      P(ctx, L, gs); P(ctx, Rt, gs);
+    }
+    ctx.globalAlpha = 0.35; A.line(ctx, [cx, cy + hh, cx, cy + hh + d], D(col, 0.15), 0.8 * s); ctx.globalAlpha = 1;
     const soilL = D(D(col, -0.45), 0), dirt = '#6a4a30';
     ctx.globalAlpha = 0.35; P(ctx, [cx - hw, cy + d * 0.45, cx, cy + hh + d * 0.45, cx, cy + hh + d, cx - hw, cy + d], dirt); P(ctx, [cx + hw, cy + d * 0.45, cx, cy + hh + d * 0.45, cx, cy + hh + d, cx + hw, cy + d], soilL); ctx.globalAlpha = 1;
     ctx.globalAlpha = 0.25; A.line(ctx, [cx - hw, cy + d * 0.45, cx, cy + hh + d * 0.45, cx + hw, cy + d * 0.45], '#000', 0.6 * s); ctx.globalAlpha = 1;
@@ -36,9 +41,14 @@
       else if (q < 0.8) { A.ell(ctx, x, y, 1.3 * s, 0.8 * s, D(top, -0.25)); A.ell(ctx, x - 0.3 * s, y - 0.3 * s, 0.8 * s, 0.45 * s, D(top, 0.2)); }
       else { ctx.globalAlpha = 0.85; C(ctx, x, y, 0.75 * s, ['#fff4d0', '#ffd8e8', '#f8f070', '#d0e0ff'][(r() * 4) | 0], 5); ctx.globalAlpha = 1; }
     }
-    // rim light on the sun-facing edges and a dark crease at the base
-    ctx.globalAlpha = 0.32; A.line(ctx, [cx - hw + 1, cy, cx, cy - hh + 0.5, cx + hw - 1, cy], D(top, 0.4), 1.2 * s); ctx.globalAlpha = 1;
-    ctx.globalAlpha = 0.22; A.line(ctx, [cx - hw, cy + d, cx, cy + hh + d, cx + hw, cy + d], '#000', 1 * s); ctx.globalAlpha = 1;
+    // bevel: a bright band on the back edges and a shaded band on the front ones make the top look rounded
+    const bv = 2.2 * s;
+    ctx.globalAlpha = 0.45; P(ctx, [cx - hw, cy, cx, cy - hh, cx + hw, cy, cx + hw - bv * 2, cy, cx, cy - hh + bv, cx - hw + bv * 2, cy], D(top, 0.3)); ctx.globalAlpha = 1;
+    ctx.globalAlpha = 0.3; P(ctx, [cx - hw, cy, cx, cy + hh, cx + hw, cy, cx + hw - bv * 2, cy, cx, cy + hh - bv, cx - hw + bv * 2, cy], D(top, -0.25)); ctx.globalAlpha = 1;
+    ctx.globalAlpha = 0.6; A.line(ctx, [cx - hw + 1, cy, cx, cy - hh + 0.5, cx + hw - 1, cy], D(top, 0.5), 1 * s); ctx.globalAlpha = 1;
+    // crisp toy outline on the outer edges and a dark crease at the base
+    ctx.globalAlpha = 0.35; A.line(ctx, [cx - hw, cy, cx - hw, cy + d, cx, cy + hh + d, cx + hw, cy + d, cx + hw, cy], '#0a1420', 1 * s); ctx.globalAlpha = 1;
+    ctx.globalAlpha = 0.18; A.line(ctx, [cx - hw, cy, cx, cy + hh, cx + hw, cy], '#0a1420', 0.8 * s); ctx.globalAlpha = 1;
   };
   // the flat base of a water tile: a depth gradient, a faint lighter rim and glints
   A.drawWaterBase = function (ctx, cx, cy, s, deep) {
@@ -92,7 +102,7 @@
       case 'oak': default: R(ctx, x - 1.3 * s, y - 6 * s, 2.6 * s, 6 * s, trunk); C(ctx, x, y - 11 * s, 6 * s, col, 7); P(ctx, [x, y - 17 * s, x + 6 * s, y - 11 * s, x, y - 5 * s], dk); break;
     }
   };
-  A.drawForest = function (ctx, cx, cy, s, kind, col, seed, t) {
+  A.drawForest = function (ctx, cx, cy, s, kind, col, seed, t, sprite) {
     const spots = [[-9, 1], [6, -2], [-1, 6], [10, 5]];
     const n = 3 + (seed % 2);
     for (let i = 0; i < n; i++) {
@@ -102,13 +112,14 @@
       // skew about the trunk base, then undo (cheaper than save/restore per tree)
       ctx.globalAlpha = 0.16; A.ell(ctx, x + 2 * s, y + 0.5 * s, 6 * s, 2.2 * s, '#000'); ctx.globalAlpha = 1;
       if (sw) ctx.transform(1, 0, -sw, 1, sw * y, 0);
-      A.drawTree(ctx, x, y, s * (0.85 + ((seed >> i) % 3) * 0.08), kind, i % 2 ? D(col, -0.06) : col);
+      if (sprite) { const c = sprite(kind, col, (seed >> i) % 3, i % 2); ctx.drawImage(c, x - c._ox * s, y - c._oy * s, c._w * s, c._h * s); }
+      else A.drawTree(ctx, x, y, s * (0.85 + ((seed >> i) % 3) * 0.08), kind, i % 2 ? D(col, -0.06) : col);
       if (sw) ctx.transform(1, 0, sw, 1, -sw * y, 0);
     }
   };
-  A.drawMountain = function (ctx, cx, cy, s, col, seed) {
+  A.drawMountain = function (ctx, cx, cy, s, col, seed, noShadow) {
     const peaks = seed % 2 ? [[-7, 3, 15, 9], [7, 2, 12, 8]] : [[0, 2, 19, 11], [-10, 5, 9, 6]];
-    ctx.globalAlpha = 0.18; A.ell(ctx, cx + 4 * s, cy + 4 * s, 16 * s, 5 * s, '#000'); ctx.globalAlpha = 1;
+    if (!noShadow) { ctx.globalAlpha = 0.18; A.ell(ctx, cx + 4 * s, cy + 4 * s, 16 * s, 5 * s, '#000'); ctx.globalAlpha = 1; }
     for (const [dx, dy, h, w] of peaks) {
       const x = cx + dx * s, y = cy + dy * s, H = h * s, W = w * s;
       P(ctx, [x - W, y, x, y - H, x + W, y], D(col, 0.05));
@@ -312,25 +323,101 @@
     }
   };
 
-  // ---- marauder camp: palisade, tents, a skull banner and a campfire ----
-  A.drawCamp = function (ctx, cx, cy, s, t) {
-    P(ctx, A.diamond(cx, cy + 2 * s, A.TW * 0.36 * s, A.TH * 0.36 * s), 'rgba(70,50,30,0.35)');
-    for (const [dx, dy, c] of [[-8, -2, '#7a5a3a'], [7, -3, '#6a4a2a'], [-1, 5, '#8a6a42']]) {
-      const x = cx + dx * s, y = cy + dy * s;
-      P(ctx, [x - 6 * s, y, x, y - 9 * s, x + 6 * s, y], c); P(ctx, [x, y - 9 * s, x + 6 * s, y, x + 1 * s, y], D(c, -0.25));
-      P(ctx, [x - 1.5 * s, y, x, y - 4 * s, x + 1.5 * s, y], '#2a1a10');
-    }
-    // palisade stakes along the front edges
-    for (let i = -4; i <= 4; i++) { const x = cx + i * 3.2 * s, y = cy + (8 - Math.abs(i) * 1.6) * s; P(ctx, [x - 1.1 * s, y, x - 1.1 * s, y - 6 * s, x, y - 8 * s, x + 1.1 * s, y - 6 * s, x + 1.1 * s, y], i % 2 ? '#6a4a2a' : '#7a5a34'); }
-    // banner
-    A.line(ctx, [cx + 12 * s, cy + 2 * s, cx + 12 * s, cy - 22 * s], '#3a2a1a', 1.3 * s);
+  // ---- wild camps: one look per camp type, all built as chunky toy pieces ----
+  function tent(ctx, x, y, s, c, h) { h = h || 9; P(ctx, [x - 6 * s, y, x, y - h * s, x + 6 * s, y], c); P(ctx, [x, y - h * s, x + 6 * s, y, x + 1 * s, y], D(c, -0.25)); P(ctx, [x - 1.5 * s, y, x, y - 4 * s, x + 1.5 * s, y], '#2a1a10'); }
+  function fire(ctx, x, y, s, t, c1, c2) {
+    const fl = 0.8 + Math.sin(t * 11) * 0.15 + Math.sin(t * 7.3) * 0.1;
+    A.line(ctx, [x - 3 * s, y + 1 * s, x + 3 * s, y - 1 * s], '#4a2a10', 1.4 * s); A.line(ctx, [x - 3 * s, y - 1 * s, x + 3 * s, y + 1 * s], '#4a2a10', 1.4 * s);
+    ctx.save(); ctx.shadowColor = c1 || '#ff7a1a'; ctx.shadowBlur = 8 * s;
+    P(ctx, [x - 2.6 * s, y, x, y - 7 * s * fl, x + 2.6 * s, y], c1 || '#ff7a1a'); P(ctx, [x - 1.3 * s, y, x, y - 4 * s * fl, x + 1.3 * s, y], c2 || '#ffe04a'); ctx.restore();
+  }
+  function flag(ctx, x, y, s, t, c, mark) {
+    A.line(ctx, [x, y, x, y - 22 * s], '#3a2a1a', 1.3 * s);
     const wv = Math.sin(t * 3) * 1.2 * s;
-    P(ctx, [cx + 12 * s, cy - 22 * s, cx + 21 * s, cy - 20 * s + wv, cx + 20 * s, cy - 14 * s + wv, cx + 12 * s, cy - 15 * s], '#8a1a1a');
-    C(ctx, cx + 16 * s, cy - 18 * s + wv * 0.6, 1.8 * s, '#efe6cf', 6); R(ctx, cx + 15 * s, cy - 17 * s + wv * 0.6, 2 * s, 1 * s, '#efe6cf');
-    // campfire
-    const fy = cy + 1 * s, fl = 0.8 + Math.sin(t * 11) * 0.15 + Math.sin(t * 7.3) * 0.1;
-    A.line(ctx, [cx - 3 * s, fy + 1 * s, cx + 3 * s, fy - 1 * s], '#4a2a10', 1.4 * s); A.line(ctx, [cx - 3 * s, fy - 1 * s, cx + 3 * s, fy + 1 * s], '#4a2a10', 1.4 * s);
-    P(ctx, [cx - 2.6 * s, fy, cx, fy - 7 * s * fl, cx + 2.6 * s, fy], '#ff7a1a'); P(ctx, [cx - 1.3 * s, fy, cx, fy - 4 * s * fl, cx + 1.3 * s, fy], '#ffe04a');
+    P(ctx, [x, y - 22 * s, x + 9 * s, y - 20 * s + wv, x + 8 * s, y - 14 * s + wv, x, y - 15 * s], c);
+    if (mark) C(ctx, x + 4 * s, y - 18 * s + wv * 0.6, 1.8 * s, mark, 6);
+  }
+  function stakes(ctx, cx, cy, s, c1, c2, n) { for (let i = -(n || 4); i <= (n || 4); i++) { const x = cx + i * 3.2 * s, y = cy + (8 - Math.abs(i) * 1.6) * s; P(ctx, [x - 1.1 * s, y, x - 1.1 * s, y - 6 * s, x, y - 8 * s, x + 1.1 * s, y - 6 * s, x + 1.1 * s, y], i % 2 ? c1 : c2); } }
+  function rock(ctx, x, y, s, r, c) { P(ctx, [x - r * s, y, x - r * 0.7 * s, y - r * s, x + r * 0.3 * s, y - r * 1.2 * s, x + r * s, y - r * 0.4 * s, x + r * 0.9 * s, y], c); P(ctx, [x + r * 0.3 * s, y - r * 1.2 * s, x + r * s, y - r * 0.4 * s, x + r * 0.9 * s, y, x + r * 0.2 * s, y], D(c, -0.22)); }
+  A.drawCamp = function (ctx, cx, cy, s, t, type) {
+    P(ctx, A.diamond(cx, cy + 2 * s, A.TW * 0.36 * s, A.TH * 0.36 * s), 'rgba(50,35,20,0.35)');
+    switch (type) {
+      case 'bandit': // a leafy hideout: lean-to shelters, a lookout platform and a green hood banner
+        tent(ctx, cx - 8 * s, cy - 2 * s, s, '#5a7a3a', 8); tent(ctx, cx + 6 * s, cy + 3 * s, s, '#4a6a2a', 7);
+        for (const dx of [-3, 3]) A.line(ctx, [cx + (10 + dx) * s, cy, cx + (10 + dx) * s, cy - 20 * s], '#5a3a1a', 1.4 * s);
+        P(ctx, [cx + 5 * s, cy - 20 * s, cx + 15 * s, cy - 20 * s, cx + 15 * s, cy - 18 * s, cx + 5 * s, cy - 18 * s], '#7a5a2a');
+        P(ctx, [cx + 4 * s, cy - 20 * s, cx + 10 * s, cy - 27 * s, cx + 16 * s, cy - 20 * s], '#3a5a2a');
+        fire(ctx, cx - 1 * s, cy + 2 * s, s, t); break;
+      case 'pirate': // a cove: an upturned hull, a treasure chest and the black flag
+        P(ctx, [cx - 13 * s, cy - 1 * s, cx - 10 * s, cy - 9 * s, cx + 2 * s, cy - 10 * s, cx + 4 * s, cy - 2 * s], '#6a4a2a');
+        P(ctx, [cx - 10 * s, cy - 9 * s, cx + 2 * s, cy - 10 * s, cx - 4 * s, cy - 13 * s], '#8a6a3a');
+        for (let i = 0; i < 4; i++) A.line(ctx, [cx + (-10 + i * 3.5) * s, cy - 2 * s, cx + (-9 + i * 3.5) * s, cy - 9 * s], '#4a3018', 0.8 * s);
+        R(ctx, cx + 4 * s, cy + 1 * s, 7 * s, 4 * s, '#7a4a1a'); R(ctx, cx + 4 * s, cy - 1 * s, 7 * s, 2 * s, '#9a6a2a');
+        ctx.save(); ctx.shadowColor = '#ffd84a'; ctx.shadowBlur = 6 * s; C(ctx, cx + 7.5 * s, cy - 1.5 * s, 1.6 * s, '#ffd84a', 6); ctx.restore();
+        flag(ctx, cx + 12 * s, cy + 2 * s, s, t, '#1a1a1a', '#efe6cf'); break;
+      case 'den': // a rocky lair mouth with bones scattered out front
+        rock(ctx, cx - 4 * s, cy + 2 * s, s, 12, '#7a7068'); P(ctx, [cx - 9 * s, cy + 2 * s, cx - 7 * s, cy - 6 * s, cx - 1 * s, cy - 7 * s, cx + 1 * s, cy + 2 * s], '#1a120a');
+        rock(ctx, cx + 9 * s, cy + 4 * s, s, 5, '#8a8078');
+        for (const [x, y, a] of [[4, 6, 0.4], [-12, 6, -0.3], [7, 8, 1.2]]) { ctx.save(); ctx.translate(cx + x * s, cy + y * s); ctx.rotate(a); R(ctx, -3 * s, -0.6 * s, 6 * s, 1.2 * s, '#efe6cf'); C(ctx, -3 * s, 0, 1 * s, '#efe6cf', 5); C(ctx, 3 * s, 0, 1 * s, '#efe6cf', 5); ctx.restore(); }
+        { const gl = 0.5 + 0.5 * Math.sin(t * 1.3); ctx.save(); ctx.globalAlpha = gl; C(ctx, cx - 5.5 * s, cy - 3 * s, 0.9 * s, '#ffd04a', 4); C(ctx, cx - 3 * s, cy - 3 * s, 0.9 * s, '#ffd04a', 4); ctx.restore(); }
+        break;
+      case 'troll': // a cave in the hillside, a stone ring and a huge club leaning on it
+        rock(ctx, cx, cy + 2 * s, s, 14, '#6a6a70'); P(ctx, [cx - 6 * s, cy + 2 * s, cx - 4 * s, cy - 8 * s, cx + 3 * s, cy - 9 * s, cx + 5 * s, cy + 2 * s], '#140e0a');
+        for (const dx of [-12, 12]) rock(ctx, cx + dx * s, cy + 5 * s, s, 3.5, '#8a8a90');
+        A.line(ctx, [cx + 9 * s, cy + 3 * s, cx + 13 * s, cy - 10 * s], '#6a4a2a', 2.2 * s); C(ctx, cx + 13 * s, cy - 11 * s, 3 * s, '#5a3a1a', 7);
+        fire(ctx, cx - 1 * s, cy + 6 * s, s, t); break;
+      case 'goblin': // ramshackle huts on stilts, a junk pile and a crooked green banner
+        for (const [dx, dy] of [[-8, -2], [6, 1]]) {
+          for (const lx of [-4, 4]) A.line(ctx, [cx + (dx + lx) * s, cy + dy * s, cx + (dx + lx) * s, cy + (dy - 6) * s], '#5a3a1a', 1.1 * s);
+          R(ctx, cx + (dx - 5) * s, cy + (dy - 12) * s, 10 * s, 6 * s, '#8a6a3a'); P(ctx, [cx + (dx - 6) * s, cy + (dy - 12) * s, cx + dx * s, cy + (dy - 17) * s, cx + (dx + 6) * s, cy + (dy - 12) * s], '#7a8a3a');
+          R(ctx, cx + (dx - 1) * s, cy + (dy - 10) * s, 2 * s, 2 * s, '#ffd04a');
+        }
+        for (const [x, y, c] of [[-1, 6, '#8a8a8a'], [2, 7, '#a0602a'], [0, 4, '#6a6a6a']]) R(ctx, cx + x * s, cy + y * s, 3 * s, 2 * s, c);
+        flag(ctx, cx + 13 * s, cy + 3 * s, s, t, '#5a8a2a', '#2a2a2a'); break;
+      case 'cult': { // a ring of dark stones around a glowing violet sigil
+        const gl = 0.6 + 0.4 * Math.sin(t * 2);
+        ctx.save(); ctx.globalAlpha = 0.55 * gl; ctx.shadowColor = '#b05aff'; ctx.shadowBlur = 12 * s; P(ctx, A.diamond(cx, cy + 1 * s, 10 * s, 5 * s), '#b05aff'); ctx.restore();
+        ctx.strokeStyle = '#e0b0ff'; ctx.lineWidth = 0.8 * s; ctx.beginPath(); for (let i = 0; i <= 5; i++) { const a = i * 4 * Math.PI / 5 + t * 0.3; const x = cx + Math.cos(a) * 8 * s, y = cy + 1 * s + Math.sin(a) * 4 * s; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
+        for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; const x = cx + Math.cos(a) * 13 * s, y = cy + 1 * s + Math.sin(a) * 6.5 * s; P(ctx, [x - 1.8 * s, y, x - 1.4 * s, y - 8 * s, x + 1.4 * s, y - 9 * s, x + 1.8 * s, y], '#3a3040'); P(ctx, [x, y - 8.5 * s, x + 1.4 * s, y - 9 * s, x + 1.8 * s, y, x, y], '#2a2030'); }
+        for (const dx of [-5, 5]) { ctx.save(); ctx.shadowColor = '#c080ff'; ctx.shadowBlur = 6 * s; C(ctx, cx + dx * s, cy - 2 * s - Math.sin(t * 3 + dx) * s, 1.2 * s, '#e0b0ff', 6); ctx.restore(); }
+        break; }
+      case 'frost': // hide tents dusted with snow, an ice-blue banner and a cold fire
+        tent(ctx, cx - 8 * s, cy - 2 * s, s, '#8a7a6a', 10); tent(ctx, cx + 7 * s, cy - 1 * s, s, '#7a6a5a', 9);
+        for (const [dx, dy, h] of [[-8, -2, 10], [7, -1, 9]]) P(ctx, [cx + (dx - 2.5) * s, cy + (dy - h * 0.6) * s, cx + dx * s, cy + (dy - h) * s, cx + (dx + 2.5) * s, cy + (dy - h * 0.6) * s], '#f4f8ff');
+        stakes(ctx, cx, cy, s, '#9aa0a8', '#b0b8c0', 3);
+        flag(ctx, cx + 13 * s, cy + 2 * s, s, t, '#4a8ac8', '#f4f8ff'); fire(ctx, cx - 1 * s, cy + 1 * s, s, t, '#6ac8ff', '#e8f8ff'); break;
+      case 'sand': // striped desert tents, a palm-frond shade and a carpet
+        P(ctx, A.diamond(cx + 1 * s, cy + 3 * s, 7 * s, 3.5 * s), '#a03a2a'); P(ctx, A.diamond(cx + 1 * s, cy + 3 * s, 5 * s, 2.5 * s), '#d8a040');
+        for (const [dx, dy, c] of [[-8, -2, '#e8d8b0'], [7, -3, '#d8c8a0']]) { tent(ctx, cx + dx * s, cy + dy * s, s, c, 10); A.line(ctx, [cx + (dx - 3) * s, cy + (dy - 5) * s, cx + (dx + 3) * s, cy + (dy - 5) * s], '#a03a2a', 1.2 * s); }
+        flag(ctx, cx + 13 * s, cy + 2 * s, s, t, '#c8402a', '#f2c230'); break;
+      case 'witch': // a crooked hut on stilts over the bog, a bubbling cauldron and green fumes
+        for (const lx of [-5, 3]) A.line(ctx, [cx + lx * s, cy + 2 * s, cx + (lx + 1) * s, cy - 5 * s], '#3a2a1a', 1.3 * s);
+        P(ctx, [cx - 7 * s, cy - 5 * s, cx + 6 * s, cy - 6 * s, cx + 5 * s, cy - 15 * s, cx - 6 * s, cy - 14 * s], '#5a4a3a');
+        P(ctx, [cx - 9 * s, cy - 13 * s, cx + 1 * s, cy - 26 * s, cx + 8 * s, cy - 14 * s], '#3a4a2a');
+        ctx.save(); ctx.shadowColor = '#ffd04a'; ctx.shadowBlur = 6 * s; R(ctx, cx - 2 * s, cy - 12 * s, 3 * s, 3 * s, '#ffd04a'); ctx.restore();
+        P(ctx, [cx + 7 * s, cy + 2 * s, cx + 15 * s, cy + 2 * s, cx + 14 * s, cy + 7 * s, cx + 8 * s, cy + 7 * s], '#2a2a2a');
+        ctx.save(); ctx.shadowColor = '#7aff6a'; ctx.shadowBlur = 8 * s; P(ctx, A.diamond(cx + 11 * s, cy + 2 * s, 4 * s, 1.5 * s), '#7aff6a'); ctx.restore();
+        for (let i = 0; i < 3; i++) { const k = (t * 0.6 + i / 3) % 1; ctx.save(); ctx.globalAlpha = 0.5 * (1 - k); C(ctx, cx + (11 + Math.sin(t * 2 + i) * 2) * s, cy - k * 14 * s, (1.4 + k * 2) * s, '#9aff8a', 7); ctx.restore(); }
+        break;
+      case 'barrow': // a grassy burial mound with a stone doorway and a cold ghost-light
+        P(ctx, [cx - 14 * s, cy + 4 * s, cx - 8 * s, cy - 6 * s, cx + 4 * s, cy - 8 * s, cx + 14 * s, cy + 4 * s], '#5a7a4a'); P(ctx, [cx + 4 * s, cy - 8 * s, cx + 14 * s, cy + 4 * s, cx + 2 * s, cy + 4 * s], '#4a6a3a');
+        P(ctx, [cx - 4 * s, cy + 4 * s, cx - 4 * s, cy - 3 * s, cx + 3 * s, cy - 3 * s, cx + 3 * s, cy + 4 * s], '#8a8a80'); R(ctx, cx - 2.5 * s, cy - 1.5 * s, 4 * s, 5.5 * s, '#140e14');
+        { const gl = 0.5 + 0.5 * Math.sin(t * 1.7); ctx.save(); ctx.globalAlpha = 0.7 * gl; ctx.shadowColor = '#9ad0c0'; ctx.shadowBlur = 10 * s; C(ctx, cx - 0.5 * s, cy + 1 * s, 1.6 * s, '#c8fff0', 6); ctx.restore(); }
+        for (const dx of [-11, 10]) { P(ctx, [cx + (dx - 1.4) * s, cy + 6 * s, cx + (dx - 1.4) * s, cy - 1 * s, cx + dx * s, cy - 2.4 * s, cx + (dx + 1.4) * s, cy - 1 * s, cx + (dx + 1.4) * s, cy + 6 * s], '#9a9a90'); }
+        break;
+      case 'ogre': // a timber stronghold: thick log walls, a gate and a skull-topped tower
+        stakes(ctx, cx, cy, s, '#5a3a1a', '#6a4a22', 5);
+        R(ctx, cx - 4 * s, cy - 20 * s, 8 * s, 18 * s, '#6a4a2a'); P(ctx, [cx - 6 * s, cy - 20 * s, cx, cy - 27 * s, cx + 6 * s, cy - 20 * s], '#4a3a2a');
+        R(ctx, cx, cy - 20 * s, 4 * s, 18 * s, '#5a3a1a');
+        C(ctx, cx, cy - 15 * s, 2 * s, '#efe6cf', 6); R(ctx, cx - 1 * s, cy - 14 * s, 2 * s, 1 * s, '#efe6cf');
+        fire(ctx, cx - 9 * s, cy + 3 * s, s, t); fire(ctx, cx + 9 * s, cy + 3 * s, s, t + 1); break;
+      default: { // marauder camp: palisade, tents, a skull banner and a campfire
+        for (const [dx, dy, c] of [[-8, -2, '#7a5a3a'], [7, -3, '#6a4a2a'], [-1, 5, '#8a6a42']]) tent(ctx, cx + dx * s, cy + dy * s, s, c);
+        stakes(ctx, cx, cy, s, '#6a4a2a', '#7a5a34');
+        flag(ctx, cx + 12 * s, cy + 2 * s, s, t, '#8a1a1a', '#efe6cf');
+        fire(ctx, cx, cy + 1 * s, s, t);
+      }
+    }
   };
 
   // ---- faction wonders: one monument per faction, drawn behind its city ----

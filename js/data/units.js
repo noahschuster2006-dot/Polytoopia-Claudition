@@ -33,6 +33,8 @@
     tidal:     { name: 'Tidal', v: 0.5, desc: '+1 attack and +1 move while in water.' },
     pounce:    { name: 'Pounce', v: 1.2, desc: 'No retaliation when attacking after moving.' },
     carry:     { name: 'Carry', v: 0, desc: 'Carries a land unit.' },
+    brace:     { name: 'Brace', v: 0.6, desc: 'Defence x1.5 against mounted attackers.' },
+    skyshot:   { name: 'Skyshot', v: 0.5, desc: 'Double damage against flying units.' },
   };
 
   // look: renderer hints. body: humanoid|beast|golem|spirit|serpent|dragon|treant|construct|machine|giant
@@ -46,10 +48,23 @@
     catapult:  { name: 'Catapult', hp: 10, atk: 4, def: 0, mv: 1, rng: 3, cost: 8, tech: 'engineering', ab: [], look: { body: 'machine', weapon: 'catapult' } },
     knight:    { name: 'Knight', hp: 10, atk: 3.5, def: 1, mv: 3, rng: 1, cost: 8, tech: 'chivalry', ab: ['dash', 'persist', 'fortify'], look: { weapon: 'lance', mount: 'horse', armor: true } },
     mystic:    { name: 'Mystic', hp: 8, atk: 0, def: 1, mv: 1, rng: 1, cost: 5, tech: 'mysticism', ab: ['heal', 'convert', 'stiff'], look: { weapon: 'staff', robe: true } },
+    // ---- newer classes ----
+    spearman:  { name: 'Spearman', hp: 10, atk: 2, def: 2, mv: 1, rng: 1, cost: 3, tech: 'bronzework', ab: ['brace', 'fortify'], look: { weapon: 'spear', shield: true } },
+    skirmisher:{ name: 'Skirmisher', hp: 8, atk: 1.5, def: 1, mv: 1, rng: 2, cost: 3, tech: 'tracking', ab: ['dash', 'escape'], look: { weapon: 'javelin', light: true } },
+    herald:    { name: 'Herald', hp: 10, atk: 1, def: 1.5, mv: 1, rng: 1, cost: 5, tech: 'leadership', ab: ['rally', 'guard', 'fortify'], look: { weapon: 'horn', banner: true } },
+    berserker: { name: 'Berserker', hp: 12, atk: 3, def: 1, mv: 1, rng: 1, cost: 5, tech: 'warcraft', ab: ['dash', 'berserk', 'zealous'], look: { weapon: 'axe', pelt: true } },
+    crossbowman:{ name: 'Crossbowman', hp: 10, atk: 3, def: 1, mv: 1, rng: 2, cost: 6, tech: 'mechanics', ab: ['pierce', 'fortify'], look: { weapon: 'crossbow', armor: true } },
+    ballista:  { name: 'Ballista', hp: 8, atk: 3, def: 0.5, mv: 1, rng: 3, cost: 6, tech: 'siegecraft', ab: ['skyshot', 'pierce'], look: { body: 'machine', weapon: 'ballista' } },
+    warbeast:  { name: 'War Beast', hp: 18, atk: 3, def: 2, mv: 1, rng: 1, cost: 9, tech: 'husbandry', ab: ['trample', 'charge'], look: { body: 'beast', kind: 'elephant', big: true } },
+    assassin:  { name: 'Assassin', hp: 8, atk: 3, def: 1, mv: 2, rng: 1, cost: 7, tech: 'espionage', ab: ['stealth', 'sneak', 'dash'], look: { weapon: 'dagger', hooded: true } },
+    sapper:    { name: 'Sapper', hp: 8, atk: 1, def: 1, mv: 1, rng: 1, cost: 4, tech: 'alchemy', ab: ['explode', 'siege', 'dash'], look: { weapon: 'bomb' } },
+    glider:    { name: 'Glider', hp: 6, atk: 1.5, def: 0.5, mv: 3, rng: 1, cost: 6, tech: 'aeronautics', ab: ['fly', 'scout', 'dash', 'escape'], look: { body: 'construct', kind: 'gyro', small: true } },
     colossus:  { name: 'Colossus', hp: 40, atk: 5, def: 4, mv: 1, rng: 1, cost: 0, tech: null, super: true, ab: [], look: { body: 'giant', weapon: 'club' } },
     thrall:    { name: 'Thrall', hp: 6, atk: 1.5, def: 1, mv: 1, rng: 1, cost: 0, tech: null, summon: true, ab: ['dash'], look: { body: 'spirit', weapon: 'club' } },
   };
-  SL.BASE_TRAINABLE = ['warrior', 'archer', 'rider', 'scout', 'defender', 'swordsman', 'catapult', 'knight', 'mystic'];
+  SL.BASE_TRAINABLE = ['warrior', 'archer', 'rider', 'spearman', 'skirmisher', 'scout', 'defender', 'swordsman', 'berserker', 'catapult', 'knight', 'mystic', 'herald', 'warbeast', 'crossbowman', 'ballista', 'sapper', 'assassin', 'glider'];
+  // classes that fight on the back of a beast
+  SL.MOUNTED = new Set(['rider', 'scout', 'knight']);
 
   SL.BOATS = {
     skiff:   { name: 'Skiff', atk: 1, def: 1, mv: 2, rng: 1, cost: 0, tech: 'fishing', ab: ['carry'], hpBonus: 0 },

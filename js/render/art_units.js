@@ -39,6 +39,7 @@
     if (look.hooded) head = 'hood';
     if (look.gills) head = 'fins';
     if (look.tusks) head = 'tusks';
+    if (look.head) head = look.head;
     let mount = look.mount;
     if (mount === 'horse') mount = f.mount && !['turtle', 'broom', 'mech', 'dolphin', 'seahorse', 'eel', 'moth', 'bird'].includes(f.mount) ? f.mount : 'horse';
     if (look.light && mount) mount = mount;
@@ -50,7 +51,7 @@
       aura: skin.aura, legendary: skin.legendary, ghost: skin.ghost, small: look.small, big: look.big, deco, fx: skin.fx,
       pet: look.pet, tail: look.tail, drum: look.drum, paint: look.paint, pelt: look.pelt, lava: look.lava || deco.has('lava'), glow: look.glow,
       super: !!def.super, long: look.long, runes: look.runes || deco.has('runes'), gem: look.gem, flowers: look.flowers, cauldron: look.cauldron,
-      plumes: look.plumes, rocket: look.rocket, horn: look.horn, beard: look.beard, visor: look.visor,
+      plumes: look.plumes, banner: look.banner, rocket: look.rocket, horn: look.horn, beard: look.beard, visor: look.visor,
     };
   };
 
@@ -147,6 +148,9 @@
       case 'bomb': C(ctx, x + 2, y - 3, 3.5, '#2a2a2a', 8); line(ctx, [x + 3, y - 6, x + 5, y - 9], '#ffa030', 1); break;
       case 'web': ctx.strokeStyle = '#f0f0f0'; ctx.lineWidth = 0.6; for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; line(ctx, [x + 2, y - 5, x + 2 + Math.cos(a) * 4, y - 5 + Math.sin(a) * 4], '#f0f0f0', 0.5); } break;
       case 'thorn': P(ctx, [x, y - 2, x + 8, y - 6, x + 1, y - 5], '#5a8a3a'); break;
+      case 'horn': { // a curved war horn raised to the lips, with a bell flare
+        ctx.beginPath(); ctx.moveTo(x - 1, y - 9); ctx.quadraticCurveTo(x + 7, y - 6, x + 8, y - 14); ctx.strokeStyle = '#e8d8a8'; ctx.lineWidth = 2.2; ctx.stroke();
+        P(ctx, [x + 6, y - 14, x + 10, y - 14, x + 11, y - 18, x + 5, y - 18], '#d8b860'); line(ctx, [x + 2, y - 8.5, x + 4, y - 9.5], '#a08040', 1.2); break; }
       case 'bolt': ctx.save(); ctx.shadowColor = '#9fd0ff'; ctx.shadowBlur = 10; P(ctx, [x, y + 2, x + 4, y - 6, x + 1, y - 6, x + 5, y - 16, x - 1, y - 6, x + 2, y - 6], '#fff8a0'); ctx.restore(); break;
     }
   }
@@ -177,6 +181,7 @@
     if (kind === 'spider') return spider(ctx, col || '#2a2a2a', L, big);
     if (kind === 'kraken') return kraken(ctx, col || '#8a3a5a');
     if (kind === 'scarab') return scarab(ctx, col || '#2a5a8a');
+    if (kind === 'scorpion') return scorpion(ctx, col || '#b07a3a');
     if (['turtle', 'dolphin', 'seahorse', 'eel', 'broom', 'moth', 'bird', 'skimmer', 'mech', 'bat'].includes(kind)) return special(ctx, kind, col, L);
     const b = BEASTS[kind] || BEASTS.horse;
     let [len, ht, leg, neck, hr, c0] = b;
@@ -233,6 +238,18 @@
     C(ctx, -3, -10, 1.6, '#ffe04a', 6); C(ctx, 3, -10, 1.6, '#ffe04a', 6); C(ctx, -3, -10, 0.7, '#111', 4); C(ctx, 3, -10, 0.7, '#111', 4);
     return { saddleY: -20, saddleX: 0 };
   }
+  function scorpion(ctx, c) {
+    const t = POSE.t || 0, sw = Math.sin(t * 2.4) * 1.5;
+    for (let i = 0; i < 4; i++) { line(ctx, [-6 + i * 3.5, -4, -9 + i * 4, 0], D(c, -0.35), 1.1); line(ctx, [-6 + i * 3.5, -4, -4 + i * 4, 1], D(c, -0.25), 1.1); }
+    P(ctx, [-8, -3, -6, -8, 6, -8, 8, -3], c); line(ctx, [-3, -8, -3, -3], D(c, -0.25), 0.7); line(ctx, [1, -8, 1, -3], D(c, -0.25), 0.7);
+    // claws reaching forward
+    line(ctx, [7, -5, 11, -7], c, 1.6); P(ctx, [11, -9, 15, -8, 12, -6, 15, -5, 11, -5], D(c, 0.1));
+    // the curled tail and stinger above the body
+    ctx.beginPath(); ctx.moveTo(-7, -6); ctx.quadraticCurveTo(-14, -14, -8 + sw, -20); ctx.quadraticCurveTo(-2 + sw, -22, -1 + sw, -17); ctx.strokeStyle = c; ctx.lineWidth = 2.6; ctx.stroke();
+    P(ctx, [-1 + sw, -17, 1 + sw, -14, -2 + sw, -15], '#2a1a10');
+    C(ctx, 7, -7, 0.8, '#1a1a1a', 4);
+    return { saddleY: -10, saddleX: 0 };
+  }
   function scarab(ctx, c) {
     for (let i = 0; i < 3; i++) { line(ctx, [-4 + i * 4, -4, -7 + i * 5, 0], '#1a1a1a', 1.2); }
     P(ctx, [-9, -4, -7, -11, 5, -11, 8, -5, 5, -2, -7, -2], c); line(ctx, [-1, -11, -1, -2], D(c, -0.3), 0.8);
@@ -262,19 +279,32 @@
     if (L.wings) { const wc = L.legendary ? (L.aura || '#fff') : '#f4f4f4'; P(ctx, [-3, -19, -17, -30, -16, -22, -14, -14], wc); P(ctx, [3, -19, 17, -30, 16, -22, 14, -14], D(wc, -0.1)); }
     if (L.tail) P(ctx, [-3, -8, -11, -6, -12, -2, -4, -5], L.head === 'ratears' ? '#c09090' : D(p, -0.2));
     const st = Math.sin(POSE.walkPh) * POSE.walkAmp;
-    if (!mounted && !L.robe) { R(ctx, -4 + st * 2, -8 + Math.max(0, st) * 1.5, 3, 8 - Math.max(0, st) * 1.5, D(s, -0.45)); R(ctx, 1 - st * 2, -8 + Math.max(0, -st) * 1.5, 3, 8 - Math.max(0, -st) * 1.5, D(s, -0.55)); }
+    if (!mounted && !L.robe) {
+      R(ctx, -4 + st * 2, -8 + Math.max(0, st) * 1.5, 3, 8 - Math.max(0, st) * 1.5, D(s, -0.45)); R(ctx, 1 - st * 2, -8 + Math.max(0, -st) * 1.5, 3, 8 - Math.max(0, -st) * 1.5, D(s, -0.55));
+      // chunky boots
+      R(ctx, -4.4 + st * 2, -2, 3.8, 2.2, '#3a2a20'); R(ctx, 0.6 - st * 2, -2, 3.8, 2.2, '#2e2018');
+    }
     ctx.save(); ctx.translate(0, POSE.bob);
     if (L.robe) { P(ctx, [-6, -20, 6, -20, 8, mounted ? -8 : 0, -8, mounted ? -8 : 0], p); P(ctx, [0, -20, 6, -20, 8, mounted ? -8 : 0, 0, mounted ? -8 : 0], D(p, -0.15)); }
     else { P(ctx, [-6, -20, 6, -20, 5, -8, -5, -8], p); P(ctx, [0, -20, 6, -20, 5, -8, 0, -8], D(p, -0.15)); }
+    // the lit edge of the torso and the faction's emblem on the chest
+    P(ctx, [-6, -20, -4.2, -20, -3.6, -8, -5, -8], D(p, 0.2));
+    if (!L.armor && !L.robe) { P(ctx, [0, -18, 1.8, -16, 0, -14, -1.8, -16], s); P(ctx, [0, -18, 1.8, -16, 0, -14], D(s, -0.2)); }
     if (L.pelt) for (const [x, y] of [[-3, -16], [2, -13], [-1, -11], [3, -18]]) C(ctx, x, y, 0.9, '#3a2a1a', 4);
     if (L.paint) { R(ctx, -5, -17, 10, 1.2, '#2a4ab0'); }
     if (L.armor) { P(ctx, [-5, -19, 5, -19, 4.5, -12, -4.5, -12], U.mix(p, '#c8d0d8', 0.6)); P(ctx, [0, -19, 5, -19, 4.5, -12, 0, -12], U.mix(p, '#a0a8b0', 0.6)); }
-    R(ctx, -5, -11, 10, 2, L.gold ? '#f2c230' : s);
+    R(ctx, -5, -11, 10, 2, L.gold ? '#f2c230' : s); R(ctx, -1, -11.2, 2, 2.4, '#e6c35c');
     if (L.gold) { R(ctx, -6, -20, 12, 1.2, '#f2c230'); }
     if (L.runes) { ctx.save(); ctx.shadowColor = L.aura || '#8af'; ctx.shadowBlur = 5; R(ctx, -1, -18, 2, 4, L.aura || '#8af'); ctx.restore(); }
     if (L.deco.has('gears')) { C(ctx, 2.5, -15, 2, '#c9a227', 6); C(ctx, 2.5, -15, 0.8, D(p, -0.2), 6); }
     if (L.deco.has('spikes') && L.head !== 'spikes') { P(ctx, [-6, -20, -9, -24, -4, -20], '#3a3a3a'); P(ctx, [6, -20, 9, -24, 4, -20], '#3a3a3a'); }
     if (L.lava) { ctx.save(); ctx.shadowColor = '#ff6a00'; ctx.shadowBlur = 4; line(ctx, [-3, -18, -1, -14, -3, -10], '#ff7a1a', 0.8); ctx.restore(); }
+    if (L.banner) { // a tall banner pole carried behind the shoulder
+      line(ctx, [-7, -2, -7, -34], '#5a3a1a', 1.3);
+      const wv = Math.sin(POSE.t * 3) * 1.2;
+      P(ctx, [-7, -34, 3, -32 + wv, 2, -25 + wv, -7, -26], L.primary); P(ctx, [-7, -30, 2.5, -28.5 + wv, 2.3, -27 + wv, -7, -28.5], L.secondary);
+      C(ctx, -7, -35, 1.2, '#e6c35c', 6);
+    }
     if (L.drum) { C(ctx, -6, -11, 3, '#a0602a', 8); R(ctx, -9, -12, 6, 1, '#f0e0c0'); }
     // arms
     { const sw = -st * 0.35; ctx.save(); ctx.translate(-6.8, -18); ctx.rotate(sw); R(ctx, -1.2, -1, 2.5, 8, D(p, -0.25)); C(ctx, 0, 7, 1.4, sk, 5); ctx.restore(); }
@@ -284,6 +314,7 @@
     const covered = headgear.call ? null : null;
     if (!['pumpkin', 'pixel', 'helmetDive'].includes(L.head)) {
       C(ctx, hx, hy, 5, sk, 8); P(ctx, [hx, hy - 5, hx + 5, hy, hx, hy + 5], D(sk, -0.1));
+      A.ell(ctx, hx - 2, hy - 2.6, 1.6, 1, 'rgba(255,255,255,0.28)'); C(ctx, hx - 3.3, hy + 1.6, 0.9, 'rgba(255,120,110,0.25)', 5);
       if (L.head !== 'greathelm' && L.head !== 'skull' && L.head !== 'visor') {
         const ec = L.glowEyes ? (L.aura || '#ffe680') : '#1a1a1a';
         if (L.glowEyes) { ctx.save(); ctx.shadowColor = ec; ctx.shadowBlur = 5; }
@@ -408,6 +439,14 @@
       R(ctx, -9, -6, 18, 3, c); if (L.weapon === 'mortar') { ctx.save(); ctx.globalAlpha = 0.5; C(ctx, 2, -22 - (t * 6 % 6), 2.5, '#ccc'); ctx.restore(); }
       return;
     }
+    if (L.weapon === 'ballista') { // a wheeled bolt-thrower with bow arms and a loaded bolt
+      C(ctx, -6, -3, 3, '#5a3a1a', 8); C(ctx, 6, -3, 3, '#5a3a1a', 8);
+      P(ctx, [-9, -6, 9, -6, 8, -9, -8, -9], c); P(ctx, [-6, -9, 6, -9, 4, -13, -4, -13], wood);
+      ctx.beginPath(); ctx.moveTo(4, -20); ctx.quadraticCurveTo(1, -13, 4, -6); ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 1.8; ctx.stroke();
+      line(ctx, [4, -20, -6, -13, 4, -6], '#eee', 0.5);
+      line(ctx, [-6, -13, 14, -13], '#d0d8e0', 1.4); P(ctx, [14, -14.5, 17, -13, 14, -11.5], '#d0d8e0');
+      return;
+    }
     if (L.weapon === 'ram') {
       P(ctx, [-12, -4, 12, -4, 10, -14, -10, -14], wood); P(ctx, [-10, -14, 10, -14, 0, -22], c); R(ctx, 8, -11, 10, 4, '#555'); C(ctx, -6, -2, 3, '#3a2a1a', 6); C(ctx, 6, -2, 3, '#3a2a1a', 6); return;
     }
@@ -452,6 +491,7 @@
   A.projectileFor = function (type, fid, skin, boat) {
     if (boat) return boat === 'mortar' ? 'shell' : boat === 'skiff' ? 'arrow' : 'ball';
     const L = A.resolve(type, fid, skin);
+    if (L.body === 'machine' && L.weapon === 'ballista') return 'arrow';
     if (L.body === 'machine') return L.kind === 'cannon' ? 'ball' : L.kind === 'mortar' ? 'shell' : 'rock';
     if (L.body === 'dragon') return 'fire';
     if (L.body === 'spirit' || L.body === 'golem') return 'magic';
@@ -473,7 +513,7 @@
     ctx.save();
     ctx.translate(gx, gy);
     // shadow stays on the ground and shrinks while hopping
-    if (!o.boat) { const sh = 1 - Math.min(0.5, (ps.hop || 0) / 16), al = o.alpha == null ? 1 : o.alpha, sz = s * sh * (L.super ? 1.35 : 1) * (L.big || L.body === 'giant' || L.body === 'dragon' ? 1.25 : 1); A.ell(ctx, 0.8, 0.4, 12 * sz, 4.2 * sz, 'rgba(0,0,0,' + (0.09 * al).toFixed(3) + ')'); A.ell(ctx, 0.4, 0.2, 8.5 * sz, 2.9 * sz, 'rgba(0,0,0,' + (0.2 * al).toFixed(3) + ')'); }
+    if (!o.boat && !o.noShadow) { const sh = 1 - Math.min(0.5, (ps.hop || 0) / 16), al = o.alpha == null ? 1 : o.alpha, sz = s * sh * (L.super ? 1.35 : 1) * (L.big || L.body === 'giant' || L.body === 'dragon' ? 1.25 : 1); A.ell(ctx, 0.8, 0.4, 12 * sz, 4.2 * sz, 'rgba(0,0,0,' + (0.09 * al).toFixed(3) + ')'); A.ell(ctx, 0.4, 0.2, 8.5 * sz, 2.9 * sz, 'rgba(0,0,0,' + (0.2 * al).toFixed(3) + ')'); }
     if (ps.spawn != null && ps.spawn < 1) { const k = ps.spawn, e = k < 0.6 ? (k / 0.6) * 1.18 : 1.18 - (k - 0.6) / 0.4 * 0.18; ctx.scale(e, e); }
     ctx.translate(ps.dx || 0, -(ps.hop || 0) + (ps.dy || 0));
     if (ps.rot) ctx.rotate(ps.rot);
@@ -498,7 +538,7 @@
       const gr = ctx.createRadialGradient(0, -14, 2, 0, -14, 22); gr.addColorStop(0, L.aura); gr.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = gr; ctx.fillRect(-24, -40, 48, 44); ctx.restore();
     }
-    if (o.boat) { A.ell(ctx, 0, 0, 15, 3, 'rgba(0,0,0,0.22)'); ctx.rotate(Math.sin(t * 1.6) * 0.05); boat(ctx, o.boat, L, t); ctx.restore(); return; }
+    if (o.boat) { if (!o.noShadow) A.ell(ctx, 0, 0, 15, 3, 'rgba(0,0,0,0.22)'); ctx.rotate(Math.sin(t * 1.6) * 0.05); boat(ctx, o.boat, L, t); ctx.restore(); return; }
     const b = L.body;
     if (b === 'golem') golem(ctx, L);
     else if (b === 'spirit') spirit(ctx, L, t);
@@ -527,5 +567,115 @@
       }
     }
     ctx.restore();
+  };
+
+  // ---------------- pop-out compositor ----------------
+  // Draws a piece as a chunky toy: it is rendered once into a small buffer, then stamped as
+  // (1) a darkened copy offset down-right a few times, giving it real thickness, (2) a dark outline
+  // around the silhouette, (3) a pale rim on the upper-left edge where the light catches it, and
+  // (4) the piece itself. An optional soft halo marks pieces that can still act.
+  // All the layering happens in small CPU-side canvases; the finished piece reaches the screen in a
+  // single drawImage, which keeps it cheap even with dozens of pieces in view.
+  let bufA = null, bufS = null, bufD = null, bufL = null, bufF = null;
+  const CTXOPT = { willReadFrequently: true };
+  function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; c._x = c.getContext('2d', CTXOPT); return c; }
+  function fit(c, w, h) { if (!c || c.width < w || c.height < h) return mk(Math.max(w, c ? c.width : 0, 8), Math.max(h, c ? c.height : 0, 8)); return c; }
+  A.popEnabled = true;
+  const PADU = 4; // padding around the box, in art units, for the outline, thickness and halo
+  // box: {OX, OY, W, H} the area the drawing covers, in art units at size 1, with the anchor at (OX, OY)
+  // draw(bctx, ox, oy): draws the piece at (ox, oy) at size 1
+  A.pop = function (ctx, gx, gy, s, scale, box, draw, opt) {
+    opt = opt || {};
+    const sc = Math.max(0.75, Math.min(6, scale * s)), pad = Math.ceil(PADU * sc);
+    const W = Math.ceil(box.W * sc) + pad * 2, H = Math.ceil(box.H * sc) + pad * 2;
+    bufA = fit(bufA, W, H); bufS = fit(bufS, W, H); bufD = fit(bufD, W, H); bufL = fit(bufL, W, H); bufF = fit(bufF, W, H);
+    const a = bufA._x, sh = bufS._x, dk = bufD._x, lt = bufL._x, f = bufF._x;
+    for (const c of [a, sh, dk, lt, f]) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(0, 0, W + 1, H + 1); }
+    a.setTransform(sc, 0, 0, sc, pad, pad);
+    draw(a, box.OX, box.OY);
+    a.setTransform(1, 0, 0, 1, 0, 0); a.globalAlpha = 1; if (a.filter && a.filter !== 'none') a.filter = 'none';
+    sh.drawImage(bufA, 0, 0); sh.globalCompositeOperation = 'source-in'; sh.fillStyle = opt.ink || 'rgba(10,16,28,0.9)'; sh.fillRect(0, 0, W, H);
+    dk.drawImage(bufA, 0, 0); dk.globalCompositeOperation = 'source-atop'; dk.fillStyle = 'rgba(8,14,26,0.5)'; dk.fillRect(0, 0, W, H);
+    lt.drawImage(bufA, 0, 0); lt.globalCompositeOperation = 'source-in'; lt.fillStyle = 'rgba(255,250,230,0.9)'; lt.fillRect(0, 0, W, H);
+    // compose the finished piece (offsets in buffer pixels)
+    const px = sc;
+    if (opt.glow) {
+      const k = 0.55 + 0.45 * Math.sin((opt.t || 0) * 3.2);
+      f.globalAlpha = 0.3 + 0.25 * k;
+      for (const [hx, hy] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 1.6], [2.2, 1.6]]) f.drawImage(bufL, hx * px, hy * px);
+    }
+    f.globalAlpha = 1;
+    const T = opt.thick == null ? 3 : opt.thick;
+    for (let k = T; k >= 1; k--) f.drawImage(bufD, k * 0.55 * px, k * 0.75 * px);
+    const ow = (opt.outline == null ? 0.9 : opt.outline) * px;
+    if (ow > 0) for (const [ax, ay] of [[-ow, 0], [ow, 0], [0, -ow], [0, ow]]) f.drawImage(bufS, ax, ay);
+    f.globalAlpha = opt.rim == null ? 0.75 : opt.rim; f.drawImage(bufL, -0.6 * px, -0.7 * px);
+    f.globalAlpha = opt.top == null ? 1 : opt.top; f.drawImage(bufA, 0, 0);
+    const alpha = opt.alpha == null ? 1 : opt.alpha, u = s;
+    ctx.save();
+    if (opt.glow) {
+      const k = 0.55 + 0.45 * Math.sin((opt.t || 0) * 3.2), r = opt.glowR || 16;
+      ctx.globalAlpha = alpha * (0.25 + 0.2 * k);
+      const gr = ctx.createRadialGradient(gx, gy, 2 * u, gx, gy, r * u); gr.addColorStop(0, opt.glow); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(gx, gy, (r + 1) * u, (r + 1) * 0.47 * u, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(bufF, 0, 0, W, H, gx - box.OX * s - pad / sc * s, gy - box.OY * s - pad / sc * s, W / sc * s, H / sc * s);
+    ctx.restore();
+  };
+  // bake a piece once into a sprite with its pop-out look; with halo, also a soft lit silhouette
+  // used for the "ready to act" glow
+  A.popBake = function (scale, box, draw, opt) {
+    opt = opt || {};
+    const sc = Math.max(0.75, Math.min(6, scale)), pad = PADU + 1;
+    const mkC = () => { const c = document.createElement('canvas'); c.width = Math.ceil((box.W + pad * 2) * sc); c.height = Math.ceil((box.H + pad * 2) * sc); c._ox = box.OX + pad; c._oy = box.OY + pad; c._w = box.W + pad * 2; c._h = box.H + pad * 2; return c; };
+    const c = mkC(), x = c.getContext('2d'); x.scale(sc, sc);
+    A.pop(x, box.OX + pad, box.OY + pad, 1, sc, box, draw, Object.assign({}, opt, { glow: null }));
+    if (opt.halo) {
+      const h = mkC(), hx = h.getContext('2d'); hx.scale(sc, sc);
+      // the light silhouette from the last pop, spread a little in every direction
+      const W = Math.ceil(box.W * sc) + Math.ceil(PADU * sc) * 2, H = Math.ceil(box.H * sc) + Math.ceil(PADU * sc) * 2, pp = Math.ceil(PADU * sc) / sc;
+      for (const [ax, ay] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 1.8], [2.2, 1.8], [0, -2.8], [0, 2.2], [-2.8, 0], [2.8, 0]])
+        hx.drawImage(bufL, 0, 0, W, H, pad - pp + ax, pad - pp + ay, W / sc, H / sc);
+      c._halo = h;
+    }
+    return c;
+  };
+  A.popSprite = (scale, box, draw, opt) => A.popBake(scale, box, draw, opt);
+  // draw a baked sprite at (gx, gy) at size s
+  A.stampPop = function (ctx, c, gx, gy, s, alpha, glow, t, glowR) {
+    s = s || 1;
+    if (glow && c._halo) {
+      const k = 0.55 + 0.45 * Math.sin((t || 0) * 3.2), r = (glowR || 16) * s;
+      ctx.save(); ctx.globalAlpha = (alpha == null ? 1 : alpha) * (0.25 + 0.2 * k);
+      const gr = ctx.createRadialGradient(gx, gy, 2 * s, gx, gy, r); gr.addColorStop(0, glow); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(gx, gy, r + s, (r + s) * 0.47, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = (alpha == null ? 1 : alpha) * (0.16 + 0.2 * k);
+      ctx.drawImage(c._halo, gx - c._ox * s, gy - c._oy * s, c._w * s, c._h * s); ctx.restore();
+    }
+    if (alpha != null && alpha !== 1) { const a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * alpha; ctx.drawImage(c, gx - c._ox * s, gy - c._oy * s, c._w * s, c._h * s); ctx.globalAlpha = a0; }
+    else ctx.drawImage(c, gx - c._ox * s, gy - c._oy * s, c._w * s, c._h * s);
+  };
+  // idle units breathe on this period; baked frames step through it
+  A.BREATH = Math.PI * 2 / 2.3;
+  const UBOX = { OX: 52, OY: 84, W: 104, H: 112 }, UBIG = { OX: 76, OY: 122, W: 152, H: 162 };
+  A.unitBox = L => (L.super || L.big || L.body === 'giant' || L.body === 'dragon') ? UBIG : UBOX;
+  A.unitShadow = function (ctx, gx, gy, s, L, o) {
+    const big = A.unitBox(L) === UBIG, ps = o.pose || NOPOSE, alpha = o.alpha == null ? 1 : o.alpha;
+    const hs = 1 - Math.min(0.5, (ps.hop || 0) / 16), z = s * hs * (big ? 1.35 : 1) * (o.boat ? 1.3 : 1);
+    const a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * alpha; A.ell(ctx, gx + 2.4 * s, gy + 1.4 * s, 13 * z, 4.8 * z, 'rgba(0,10,25,0.16)'); A.ell(ctx, gx + 1.2 * s, gy + 0.8 * s, 9 * z, 3.2 * z, 'rgba(0,10,25,0.24)'); ctx.globalAlpha = a0;
+  };
+  A.drawUnitPop = function (ctx, gx, gy, s, o, scale, glow) {
+    if (!A.popEnabled || typeof document === 'undefined') { A.drawUnit(ctx, gx, gy, s, o); return; }
+    const L = o.L || A.resolve(o.type, o.faction, o.skin);
+    const big = L.super || L.big || L.body === 'giant' || L.body === 'dragon';
+    const ps = o.pose || NOPOSE, alpha = o.alpha == null ? 1 : o.alpha;
+    if (!o.noShadow) { // ground shadow, offset lower-right like the extrusion
+      const hs = 1 - Math.min(0.5, (ps.hop || 0) / 16), z = s * hs * (big ? 1.35 : 1) * (o.boat ? 1.3 : 1);
+      ctx.save(); ctx.globalAlpha = alpha; A.ell(ctx, gx + 2.4 * s, gy + 1.4 * s, 13 * z, 4.8 * z, 'rgba(0,10,25,0.16)'); A.ell(ctx, gx + 1.2 * s, gy + 0.8 * s, 9 * z, 3.2 * z, 'rgba(0,10,25,0.24)'); ctx.restore();
+    }
+    const oo = Object.assign({}, o, { alpha: 1, noShadow: true, L });
+    A.pop(ctx, gx, gy, s, scale, big ? UBIG : UBOX, (b, x, y) => A.drawUnit(b, x, y, 1, oo),
+      { alpha, glow, glowR: big ? 22 : 16, t: o.t, thick: o.boat ? 2 : 3, ink: L.ghost ? 'rgba(20,40,60,0.5)' : null, top: L.ghost ? 0.85 : 1 });
   };
 })(globalThis.SL = globalThis.SL || {});

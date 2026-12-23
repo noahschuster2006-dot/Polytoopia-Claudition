@@ -174,7 +174,23 @@
     let v = 0;
     const own = g.map.tiles.filter(t => G.terrOwner(g, t) === pid && t.city < 0);
     const cnt = pred => own.filter(pred).length;
-    switch (tech) {
+    const myC = g.cities.filter(c => c.owner === pid);
+    switch (T.replaces || tech) {
+      case 'husbandry': case 'warcraft': case 'bronzework': case 'tracking': v += 2 + f.ai.agg * 2.5; break;
+      case 'leadership': case 'conquest': v += 2 + f.ai.agg * 3; break;
+      case 'espionage': case 'mechanics': case 'siegecraft': case 'alchemy': case 'aeronautics': v += 1.5 + f.ai.agg * 2; break;
+      case 'steelworking': v += 2 + f.ai.agg * 2 + g.units.filter(u => u.owner === pid).length * 0.3; break;
+      case 'commerce': v += cnt(t => t.imp === 'market') * 2; break;
+      case 'herbalism': v += 2 + g.units.filter(u => u.owner === pid).length * 0.2; break;
+      case 'granaries': v += myC.length * 2.2; break;
+      case 'theology': v += Math.min(4, cnt(t => t.imp === 'shrine')) * 2; break;
+      case 'festivals': v += myC.filter(c => c.level >= 3).length * 2; break;
+      case 'fortification': v += 1 + myC.filter(c => c.walls).length; break;
+      case 'woodcraft': v += cnt(t => t.t === 'forest') * 0.3 + 1; break;
+      case 'wildlore': v += 1 + g.units.filter(u => u.owner === pid && G.stats(g, u).rng >= 2).length; break;
+      case 'shipwright': case 'admiralty': case 'broadsides': v += f.ai.naval * 4; break;
+      case 'pearldiving': v += Math.min(4, cnt(t => t.imp === 'port')) * 2; break;
+      case 'tidemastery': v += f.ai.naval * 2.5; break;
       case 'gathering': v += cnt(t => t.res === 'fruit') * 3; break;
       case 'hunting': v += cnt(t => t.res === 'game') * 3; break;
       case 'fishing': v += cnt(t => t.res === 'fish') * 3 + cnt(t => t.t === 'water') * 0.3 + f.ai.naval * 3; break;
@@ -201,7 +217,8 @@
     }
     const mil = persOf(g, pid).mil;
     if (mil && ['riding', 'archery', 'smithing', 'chivalry', 'masonry'].includes(tech)) v += mil;
-    if (f.uniqueB.tech === tech) v += 5;
+    if (T.faction) v += 3; // the faction's own exclusive tech
+    if (f.uniqueB.tech === tech || (T.replaces && f.uniqueB.tech === T.replaces)) v += 5;
     if (f.uniqueA.tech === tech) v += 3;
     // hazard: islands need boats
     if (tech === 'fishing' && !own.some(() => true)) v += 2;
@@ -255,7 +272,10 @@
         let pw = d.atk * 1.2 + d.def + d.hp * 0.12 + d.mv * 0.6 + (d.rng - 1) * 1.2 + (d.ab.includes('convert') ? 2 : 0);
         if (d.ab.includes('heal') && !d.ab.includes('convert') && d.atk === 0) pw = 2;
         let v = (deficit * 1.6 + (enemyNear ? 4 : 1)) * pw / 6;
-        if (o.type === 'scout' && myUnits.some(u => u.type === 'scout')) v *= 0.3;
+        const bt = d.baseType || o.type;
+        if (bt === 'scout' && myUnits.some(u => (SL.UNITS[u.type].baseType || u.type) === 'scout')) v *= 0.3;
+        if ((bt === 'herald' || bt === 'sapper' || bt === 'glider') && myUnits.filter(u => (SL.UNITS[u.type].baseType || u.type) === bt).length >= 2) v *= 0.3;
+        if (d.ab.includes('rally') || d.ab.includes('guard')) v *= 0.85;
         if (pers.def > 2 && (d.def >= 3 || d.rng >= 2)) v *= 1.3;
         cands.push({ kind: 'train', city: c.id, id: o.type, cost: o.cost, v });
       }

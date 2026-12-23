@@ -482,14 +482,5 @@
   };
   SL.buildFactions();
 
-  // Unit roster a faction can train, in tech order
-  SL.rosterFor = function (fid) {
-    const f = SL.FACTIONS[fid];
-    const list = [];
-    for (const t of SL.BASE_TRAINABLE) {
-      if (f.uniqueA.replaces === t) list.push(f.uniqueA.id); else list.push(t);
-    }
-    list.push(f.uniqueB.id);
-    return list;
-  };
+  // the roster (SL.rosterFor) is built in js/data/trees.js, where every faction gets its own troops
 })(globalThis.SL = globalThis.SL || {});

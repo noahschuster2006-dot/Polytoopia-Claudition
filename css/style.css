@@ -261,3 +261,103 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 .coach { position: fixed; left: 16px; top: 78px; width: min(360px, 90vw); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; border: 1px solid #7ee06a; box-shadow: 0 0 18px rgba(126,224,106,.35); }
 .coach.pop { animation: coachIn .35s cubic-bezier(.3,1.5,.5,1) both; }
 @keyframes coachIn { from { transform: translateY(20px) scale(.95); opacity: 0; } }
+
+/* ===================== chunky pop-out UI =====================
+   Everything you can press is a raised toy block: a lit top face, a solid darker edge beneath it,
+   and a soft drop shadow. Pressing it pushes the block down onto its edge. Text is bigger and bolder. */
+:root { --edge: #0a1a2c; --face: #2c5a88; --face2: #23496f; --ink: #071624; }
+html, body { font-size: 16px; font-weight: 600; }
+h2 { font-size: 26px; font-weight: 900; text-shadow: 0 3px 0 rgba(0,0,0,.35); }
+h3 { font-weight: 900; }
+.dim { color: #b4c6d8; }
+.panel { background: linear-gradient(180deg, rgba(34,62,96,.96), rgba(16,34,56,.96)); border: 2px solid rgba(255,255,255,.14); border-radius: 20px;
+  box-shadow: 0 6px 0 rgba(4,12,22,.9), 0 16px 40px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.12); }
+
+.btn { padding: 13px 22px; font-size: 17px; font-weight: 900; letter-spacing: .3px; border-radius: 16px; text-shadow: 0 2px 0 rgba(0,0,0,.25);
+  background: linear-gradient(180deg, #4a86c0 0%, #3a6ea0 48%, #2c5a88 52%, #2a5480 100%);
+  box-shadow: 0 5px 0 #143050, 0 9px 16px rgba(0,0,0,.4), inset 0 2px 0 rgba(255,255,255,.3), inset 0 -3px 0 rgba(0,0,0,.15); }
+.btn.primary { color: var(--ink); text-shadow: 0 1px 0 rgba(255,255,255,.4); background: linear-gradient(180deg, #8ae8ff 0%, #4fd8ff 48%, #2fbcf0 52%, #1f9fd8 100%); box-shadow: 0 5px 0 #0a5478, 0 9px 16px rgba(0,0,0,.4), inset 0 2px 0 rgba(255,255,255,.55), inset 0 -3px 0 rgba(0,0,0,.12); }
+.btn.gold { color: #3a2400; text-shadow: 0 1px 0 rgba(255,255,255,.4); background: linear-gradient(180deg, #fff0a0 0%, #ffe066 48%, #f8c030 52%, #f0a81a 100%); box-shadow: 0 5px 0 #8a5c00, 0 9px 16px rgba(0,0,0,.4), inset 0 2px 0 rgba(255,255,255,.6), inset 0 -3px 0 rgba(0,0,0,.12); }
+.btn.danger { background: linear-gradient(180deg, #ff9a8a 0%, #ff7a6a 48%, #e85a48 52%, #d8402f 100%); box-shadow: 0 5px 0 #6a160e, 0 9px 16px rgba(0,0,0,.4), inset 0 2px 0 rgba(255,255,255,.35); }
+.btn.small { padding: 9px 15px; font-size: 15px; border-radius: 13px; }
+.btn:active:not(:disabled) { transform: translateY(4px) scale(.98); box-shadow: 0 1px 0 #143050, 0 3px 6px rgba(0,0,0,.35), inset 0 2px 0 rgba(255,255,255,.25); }
+.btn.primary:active:not(:disabled) { box-shadow: 0 1px 0 #0a5478, 0 3px 6px rgba(0,0,0,.35), inset 0 2px 0 rgba(255,255,255,.4); }
+.btn.gold:active:not(:disabled) { box-shadow: 0 1px 0 #8a5c00, 0 3px 6px rgba(0,0,0,.35); }
+.menu-grid { grid-template-columns: repeat(2, minmax(170px, 260px)); gap: 16px; }
+.menu-grid .btn { padding: 17px 20px; font-size: 19px; }
+.menu-grid .wide { font-size: 24px; padding: 20px; }
+
+/* HUD: big readable stat blocks and chunky round icon buttons */
+.topbar { top: 10px; gap: 8px; }
+.topbar .stat { padding: 6px 18px 8px; min-width: 92px; border-radius: 16px; border: 2px solid rgba(255,255,255,.16);
+  background: linear-gradient(180deg, rgba(40,72,108,.97), rgba(18,38,62,.97)); box-shadow: 0 4px 0 rgba(4,12,22,.9), 0 8px 18px rgba(0,0,0,.4), inset 0 2px 0 rgba(255,255,255,.14); }
+.topbar .stat .k { font-size: 12px; font-weight: 800; color: #c8d8ea; }
+.topbar .stat .v { font-size: 25px; text-shadow: 0 2px 0 rgba(0,0,0,.4); }
+.stat.season .v { font-size: 18px; }
+.corner { top: 10px; gap: 9px; }
+.corner.l { left: 10px; } .corner.r { right: 10px; }
+.iconbtn { width: 58px; height: 58px; border-radius: 18px; font-size: 27px; border: 2px solid rgba(255,255,255,.18);
+  background: linear-gradient(180deg, #4a7eb2 0%, #345f8c 50%, #2a5079 51%, #23466c 100%);
+  box-shadow: 0 5px 0 #0e2640, 0 9px 16px rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,255,.3); text-shadow: 0 2px 2px rgba(0,0,0,.35); }
+.iconbtn:hover { background: linear-gradient(180deg, #5a8ec2 0%, #4470a0 50%, #3a6090 51%, #2e5680 100%); }
+.iconbtn:active { transform: translateY(4px) scale(.96); box-shadow: 0 1px 0 #0e2640, 0 3px 6px rgba(0,0,0,.35); }
+.btn.endturn { right: 16px; bottom: 18px; font-size: 22px; padding: 18px 30px; border-radius: 20px; }
+.btn.nextunit { right: 16px; bottom: 96px; font-size: 17px; }
+
+/* the info panel and its actions */
+.infopanel { width: min(860px, 76vw); max-height: 48vh; padding: 14px 18px 16px; gap: 16px; bottom: 14px; }
+.infopanel .portrait { width: 112px; height: 112px; border-radius: 18px; background: radial-gradient(circle at 50% 62%, rgba(255,255,255,.16), rgba(0,0,0,.18) 72%); box-shadow: inset 0 -4px 0 rgba(0,0,0,.25); }
+.infopanel .title { font-size: 21px; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
+.stats { font-size: 14px; } .chip { font-size: 13px; padding: 3px 10px; font-weight: 800; }
+.actions { gap: 9px; }
+.act { padding: 9px 14px; font-size: 15px; font-weight: 800; border-radius: 14px; border: 2px solid rgba(255,255,255,.14);
+  background: linear-gradient(180deg, rgba(88,130,178,.55), rgba(48,82,122,.55)); box-shadow: 0 4px 0 rgba(6,18,32,.85), inset 0 2px 0 rgba(255,255,255,.16); }
+.act:hover:not(:disabled) { background: linear-gradient(180deg, rgba(90,190,240,.6), rgba(40,120,180,.6)); border-color: rgba(120,220,255,.7); }
+.act:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 rgba(6,18,32,.85); }
+.act:disabled { opacity: .5; box-shadow: 0 2px 0 rgba(6,18,32,.6); }
+.act .c { font-size: 14px; font-weight: 900; }
+.train { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 9px; max-height: 30vh; padding: 2px 2px 6px; }
+.train .act { padding: 6px 4px 8px; }
+.train canvas { width: 70px; height: 64px; }
+.train .nm { font-size: 13px; font-weight: 800; }
+.tabs button, .seg button { padding: 9px 16px; font-size: 15px; font-weight: 800; border-radius: 13px; background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.06)); box-shadow: 0 3px 0 rgba(0,0,0,.35); }
+.tabs button.on, .seg button.on { background: linear-gradient(180deg, #8ae8ff, #2fbcf0); color: var(--ink); box-shadow: 0 3px 0 #0a5478; }
+.fcard { border-radius: 18px; box-shadow: 0 4px 0 rgba(4,12,22,.8), inset 0 2px 0 rgba(255,255,255,.1); }
+.fcard .nm { font-size: 17px; } .fcard .tr { font-size: 13px; }
+.choice { border-radius: 18px; box-shadow: 0 5px 0 rgba(4,12,22,.85), inset 0 2px 0 rgba(255,255,255,.12); font-size: 15px; }
+.choice b { font-size: 18px; }
+.toast { font-size: 16px; padding: 10px 20px; box-shadow: 0 4px 0 rgba(4,12,22,.8), 0 8px 22px rgba(0,0,0,.45); }
+.turnbanner { font-size: 46px; text-shadow: 0 5px 0 rgba(0,0,0,.45), 0 10px 26px rgba(0,0,0,.4); }
+
+/* research tree */
+.techbox { width: min(1320px, 98vw) !important; }
+.techhead { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; }
+.pill { padding: 6px 14px; border-radius: 999px; background: rgba(0,0,0,.3); font-weight: 900; font-size: 17px; box-shadow: inset 0 -2px 0 rgba(0,0,0,.3); }
+.techtree { gap: 12px; }
+.branch { gap: 8px; background: rgba(0,0,0,.16); border-radius: 18px; padding: 8px; }
+.branch.favb { background: rgba(255,214,90,.08); box-shadow: inset 0 0 0 2px rgba(255,214,90,.25); }
+.branch h3 { font-size: 17px; padding: 8px 6px; border-radius: 13px; box-shadow: 0 4px 0 rgba(0,0,0,.35), inset 0 2px 0 rgba(255,255,255,.25); text-shadow: 0 2px 0 rgba(0,0,0,.35); }
+.branch h3 .bicon { font-size: 20px; }
+.btag { display: block; font-size: 11px; font-weight: 900; margin-top: 2px; letter-spacing: .5px; }
+.btag.fav { color: #ffe680; } .btag.weak { color: #ffb0a0; }
+.trow { display: flex; flex-direction: column; gap: 6px; position: relative; }
+.trow .tier { font-size: 11px; font-weight: 900; color: #8fa6bd; letter-spacing: 1px; text-align: center; }
+.tech { border-radius: 14px; padding: 9px 10px; font-size: 13px; min-height: 70px; border: 2px solid rgba(255,255,255,.1); background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.04)); box-shadow: 0 4px 0 rgba(0,0,0,.4); transition: transform .1s; }
+.tech b { font-size: 15px; font-weight: 900; }
+.tech.avail { border-color: rgba(120,220,255,.55); background: linear-gradient(180deg, rgba(80,170,230,.32), rgba(40,100,160,.2)); }
+.tech.avail:hover { transform: translateY(-2px); }
+.tech.avail:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.4); }
+.tech.owned { background: linear-gradient(180deg, rgba(120,230,130,.34), rgba(60,160,80,.22)); border-color: rgba(120,230,130,.6); }
+.tech.barred { opacity: .35; filter: grayscale(.9); text-decoration: line-through rgba(255,255,255,.3); }
+.tech.excl { border-color: #ffcf4a; box-shadow: 0 4px 0 rgba(0,0,0,.4), 0 0 14px rgba(255,207,74,.35); }
+.tech .cost { font-size: 15px; } .tech .cost.ok { color: var(--good); }
+.excltag { font-size: 11px; font-weight: 900; color: #ffd84a; }
+.tunits { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.uchip { font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 8px; background: rgba(255,214,90,.18); color: #ffe8a0; }
+@media (max-width: 760px) {
+  .iconbtn { width: 48px; height: 48px; font-size: 22px; border-radius: 15px; }
+  .topbar .stat { min-width: 62px; padding: 4px 9px; } .topbar .stat .v { font-size: 18px; }
+  .infopanel { width: 97vw; }
+  .techtree { grid-template-columns: repeat(5, 180px); }
+}
+.musicstrip { background: rgba(0,0,0,.25); border-radius: 14px; padding: 6px; gap: 8px; flex-wrap: nowrap; }

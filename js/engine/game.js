@@ -56,7 +56,7 @@
       const c = G.makeCity(g, s[0], s[1], pl.id, true);
       const f = SL.FACTIONS[pl.faction];
       if (f.trait === 'fortress') c.walls = true;
-      const startType = f.uniqueA.replaces === 'warrior' ? f.uniqueA.id : 'warrior';
+      const startType = SL.kitUnit(pl.faction, 'warrior');
       G.spawn(g, startType, pl.id, s[0], s[1], c.id);
       if (f.trait === 'horde') { const free = G.freeNear(g, s[0], s[1], null); if (free) G.spawn(g, startType, pl.id, free[0], free[1], c.id); }
       G.reveal(g, pl.id, s[0], s[1], f.trait === 'explorers' ? 3 : 2);
@@ -80,6 +80,20 @@
   G.F = (g, pid) => pid < 0 ? SL.FACTIONS.wilds : SL.FACTIONS[g.players[pid].faction];
   G.trait = (g, pid) => pid < 0 ? null : SL.FACTIONS[g.players[pid].faction].trait;
   G.has = (g, pid, tech) => pid >= 0 && !!g.players[pid].techs[tech];
+  // the summed passive effects of every tech a player owns (cached until they learn another)
+  const NOFX = {};
+  G.tfx = function (g, pid) {
+    if (pid < 0) return NOFX;
+    const p = g.players[pid]; if (!p) return NOFX;
+    const n = Object.keys(p.techs).length;
+    if (p._fx && p._fxN === n) return p._fx;
+    const fx = {};
+    for (const k in p.techs) { const T = SL.TECHS[k]; if (T && T.fx) for (const e in T.fx) fx[e] = (fx[e] || 0) + T.fx[e]; }
+    Object.defineProperty(p, '_fx', { value: fx, writable: true, configurable: true, enumerable: false });
+    Object.defineProperty(p, '_fxN', { value: n, writable: true, configurable: true, enumerable: false });
+    return fx;
+  };
+  G.mounted = def => !!(def.look && (def.look.mount || def.look.body === 'beast'));
   G.isLand = t => t && (t.t === 'field' || t.t === 'forest' || t.t === 'mountain');
   G.isWater = t => t && (t.t === 'water' || t.t === 'ocean');
   G.enemy = (g, a, b) => a !== b && g.players[a].team !== g.players[b].team;
@@ -168,6 +182,13 @@
       else if (p === 'medic') { s.ab.add('heal'); s.ab.add('regen'); }
     }
     const body = def.look && def.look.body;
+    const fx = G.tfx(g, u.owner), mounted = G.mounted(def);
+    if (fx.hp) s.maxHp += fx.hp;
+    if (fx.atk) s.atk += fx.atk;
+    if (fx.vision) s.vision += fx.vision;
+    if (mounted) { if (fx.mountAtk) s.atk += fx.mountAtk; if (fx.mountMv) s.mv += fx.mountMv; }
+    if (def.rng === 1 && !u.boat && !s.ab.has('fly')) { if (fx.meleeHp) s.maxHp += fx.meleeHp; if (fx.meleeDef) s.def += fx.meleeDef; }
+    if (def.rng >= 2 && fx.rangedAtk) s.atk += fx.rangedAtk;
     if (tr === 'swiftriders' && def.look && def.look.mount) s.mv += 1;
     if (tr === 'tinkerers' && (body === 'machine' || body === 'construct')) s.mv += 1;
     if (tr === 'marksmen' && s.rng >= 2) s.atk += 0.5;
@@ -180,6 +201,10 @@
       if (u.promos.includes('bulwark')) s.def += 0.5;
       if (tr === 'tidecaller') { s.mv += 1; s.def += 1; }
       if (u.owner >= 0 && G.wonderBonus(g, u.owner, 'tides')) { s.mv += 1; s.def += 0.5; }
+      if (fx.boatMv) s.mv += fx.boatMv;
+      if (fx.boatAtk) s.atk += fx.boatAtk;
+      if (fx.boatDef) s.def += fx.boatDef;
+      if (fx.boatHp) s.maxHp += fx.boatHp;
       if (G.inStorm(g, u.x, u.y)) s.mv = Math.max(1, s.mv - 1);
     } else if (s.ab.has('tidal') && G.isWater(G.T(g, u.x, u.y))) { s.atk += 1; s.mv += 1; }
     if (u.bonusMv) s.mv += u.bonusMv;
@@ -189,6 +214,7 @@
     if (u.owner >= 0 && G.wonderBonus(g, u.owner, 'vigil')) s.vision += 1;
     if (tr === 'skyborn' && s.ab.has('fly')) { s.vision += 1; s.maxHp += 2; }
     if (G.T(g, u.x, u.y) && G.T(g, u.x, u.y).t === 'mountain') s.vision += 1;
+    if (fx.waterVision && G.T(g, u.x, u.y) && G.isWater(G.T(g, u.x, u.y))) s.vision += fx.waterVision;
     return s;
   };
   G.unitCost = function (g, pid, type) {
@@ -199,6 +225,7 @@
     if (tr === 'skyborn' && def.ab.includes('fly')) c -= 2;
     if (tr === 'tinkerers' && (body === 'machine' || body === 'construct')) c -= 3;
     if (tr === 'swiftriders' && def.look && def.look.mount) c -= 1;
+    if (G.tfx(g, pid).flyDisc && def.ab.includes('fly')) c -= G.tfx(g, pid).flyDisc;
     return Math.max(1, c);
   };
   G.canBeInWater = function (g, u, t) {
@@ -325,7 +352,7 @@
     let b = 1;
     const c = t.city >= 0 ? G.city(g, t.city) : null;
     if (c && c.owner === d.owner) {
-      if (c.walls && ds.ab.has('fortify')) b = Math.max(b, tr === 'fortress' ? 3.5 : 3);
+      if (c.walls && ds.ab.has('fortify')) b = Math.max(b, (tr === 'fortress' ? 3.5 : 3) + (G.tfx(g, d.owner).wall || 0));
       else if (ds.ab.has('fortify')) b = Math.max(b, 1.5);
     }
     if (t.t === 'forest' && (G.has(g, d.owner, 'archery') || tr === 'forestwalk')) b = Math.max(b, 1.5);
@@ -350,6 +377,12 @@
     if (dtr === 'phalanx' && adjAlly(g, d)) def += 0.5;
     if (d.owner >= 0 && G.terrOwner(g, dtl) === d.owner && G.wonderBonus(g, d.owner, 'bulwark')) def += 0.5;
     if (a.owner >= 0 && G.terrOwner(g, at) !== a.owner && G.wonderBonus(g, a.owner, 'fury')) atk += 0.5;
+    { const dfx = G.tfx(g, d.owner);
+      if (dfx.mtnDef && dtl.t === 'mountain') def += dfx.mtnDef;
+      if (dfx.forestDef && dtl.t === 'forest') def += dfx.forestDef;
+      if (dfx.waterDef && G.isWater(dtl)) def += dfx.waterDef;
+      if (dfx.cityDef && dtl.city >= 0 && G.city(g, dtl.city).owner === d.owner) def += dfx.cityDef; }
+    if (ds.ab.has('brace') && G.mounted(SL.UNITS[a.type]) && !a.boat) def *= 1.5;
     if (d.poison > 0) def *= 0.7;
     const bonus = as.ab.has('pierce') ? 1 : G.defBonus(g, d, ds);
     const af = atk * a.hp / as.maxHp, df = def * bonus * d.hp / ds.maxHp;
@@ -357,6 +390,7 @@
     let dmg = Math.round(af / tot * atk * 4.5);
     const dt = G.T(g, d.x, d.y);
     if (as.ab.has('siege') && dt.city >= 0) dmg *= 2;
+    if (as.ab.has('skyshot') && ds.ab.has('fly')) dmg *= 2;
     const canRet = !ds.ab.has('stiff') && !(as.ab.has('pounce') && a.moved) && U.dist(a.x, a.y, d.x, d.y) <= ds.rng && !d.frozen && ds.def > 0;
     const ret = canRet ? Math.round(df / tot * def * 4.5) : 0;
     return { dmg, ret, as, ds };
@@ -431,6 +465,7 @@
     if (tr === 'bloodlust') { killer.hp = Math.min(ks.maxHp, killer.hp + 5); killer.bonusMv = 1; }
     if (tr === 'berserkers') killer.hp = Math.min(ks.maxHp, killer.hp + 3);
     if (tr === 'plunder') kp.stars += 2;
+    if (G.tfx(g, killer.owner).killStar) kp.stars += G.tfx(g, killer.owner).killStar;
     if (tr === 'raise' && !kp._raised && !G.unitAt(g, victim.x, victim.y) && G.isLand(G.T(g, victim.x, victim.y))) {
       kp._raised = true;
       G.spawn(g, 'thrall', killer.owner, victim.x, victim.y, null);
@@ -493,6 +528,23 @@
   G.income = function (g, pid) {
     let s = 0;
     for (const c of g.cities) if (c.owner === pid) s += G.cityIncome(g, c);
+    const fx = G.tfx(g, pid);
+    if (fx.cityStar || fx.marketStar || fx.shrineStar || fx.lvlStar || fx.portStar) {
+      const mine = g.cities.filter(c => c.owner === pid);
+      if (fx.cityStar) s += fx.cityStar * Math.min(4, mine.length);
+      if (fx.lvlStar) s += fx.lvlStar * mine.filter(c => c.level >= 4).length;
+      let markets = 0; const shrineC = new Set(), portC = new Set();
+      for (const t of g.map.tiles) {
+        if (t.terr < 0 || !t.imp) continue;
+        const c = G.city(g, t.terr); if (!c || c.owner !== pid) continue;
+        if (t.imp === 'market') markets++;
+        else if (t.imp === 'shrine') shrineC.add(c.id);
+        else if (t.imp === 'port') portC.add(c.id);
+      }
+      if (fx.marketStar) s += fx.marketStar * markets;
+      if (fx.shrineStar) s += fx.shrineStar * Math.min(4, shrineC.size);
+      if (fx.portStar) s += fx.portStar * Math.min(4, portC.size);
+    }
     if (G.wonderBonus(g, pid, 'bounty')) s += 2;
     if (G.wonderBonus(g, pid, 'renown')) s += 1;
     return s;
@@ -614,12 +666,25 @@
 
   // ---------- research ----------
   G.techCost = function (g, pid, tech) {
-    const cities = g.cities.filter(c => c.owner === pid).length;
-    return Math.max(1, SL.techCost(SL.TECHS[tech].tier, cities, G.trait(g, pid)) - g.players[pid].academy - (G.wonderBonus(g, pid, 'lore') ? 2 : 0));
+    const cities = g.cities.filter(c => c.owner === pid).length, p = g.players[pid];
+    const tree = SL.treeFor && SL.treeFor(p.faction), mult = tree && tree.cost[tech] ? tree.cost[tech] : 1;
+    const disc = (G.tfx(g, pid).techDisc || 0);
+    return Math.max(1, Math.round(SL.techCost(SL.TECHS[tech].tier, cities, G.trait(g, pid)) * mult) - p.academy - (G.wonderBonus(g, pid, 'lore') ? 2 : 0) - disc);
+  };
+  // why a faction can never learn a tech (another faction's exclusive, replaced by its own, or locked)
+  G.techBlocked = function (g, pid, tech) {
+    const T = SL.TECHS[tech], p = g.players[pid];
+    if (!T) return 'unknown';
+    if (T.faction && T.faction !== p.faction) return 'foreign';
+    const tree = SL.treeFor && SL.treeFor(p.faction);
+    if (tree && tree.hidden.has(tech)) return 'replaced';
+    if (tree && tree.locked.has(tech)) return 'locked';
+    return null;
   };
   G.canResearch = function (g, pid, tech) {
     const T = SL.TECHS[tech], p = g.players[pid];
-    if (p.techs[tech]) return false;
+    if (!T || p.techs[tech]) return false;
+    if (G.techBlocked(g, pid, tech)) return false;
     if (T.req && !p.techs[T.req]) return false;
     return true;
   };
@@ -628,9 +693,16 @@
     const cost = G.techCost(g, pid, tech), p = g.players[pid];
     if (p.stars < cost) return false;
     p.stars -= cost; p.techs[tech] = true;
+    G.learned(g, pid, tech);
     return true;
   };
 
+  // a tech's one-time effects, and the generic tech an exclusive one stands in for
+  G.learned = function (g, pid, tech) {
+    const T = SL.TECHS[tech], p = g.players[pid];
+    if (T.replaces) p.techs[T.replaces] = true;
+    if (T.fx && T.fx.cityPop) for (const c of g.cities) if (c.owner === pid) G.addPop(g, c, T.fx.cityPop);
+  };
   // ---------- tile actions ----------
   const bcost = (g, pid, k) => {
     const d = SL.BUILDINGS[k], tr = G.trait(g, pid);
@@ -721,7 +793,7 @@
     const fresh = !u.moved && !u.attacked && !u.frozen;
     if (G.canCapture(g, u)) out.push({ id: 'capture', name: t.village ? 'Capture Village' : 'Capture City', cost: 0, ok: true });
     if (t.ruin && !u.attacked && !u.frozen) out.push({ id: 'ruin', name: 'Examine Ruins', cost: 0, ok: true });
-    if (t.camp && !u.attacked && !u.frozen && !u.boat) out.push({ id: 'raze', name: 'Raze Camp (+' + SL.CAMP_BOUNTY + '★)', cost: 0, ok: true });
+    if (t.camp && !u.attacked && !u.frozen && !u.boat) out.push({ id: 'raze', name: 'Raze ' + G.campInfo(t).name + ' (+' + G.campInfo(t).bounty + '★)', cost: 0, ok: true });
     if (s.ab.has('heal') && fresh) out.push({ id: 'heal', name: 'Heal Others', cost: 0, ok: true });
     if (s.ab.has('explode') && !u.attacked && !u.frozen) out.push({ id: 'explode', name: 'Explode', cost: 0, ok: true });
     if (G.trait(g, u.owner) === 'nomads' && fresh && !u.boat && G.canFound(g, u)) { const fc = G.foundCost(g, u.owner); out.push({ id: 'found', name: 'Found Settlement', cost: fc, ok: p.stars >= fc }); }
@@ -754,7 +826,14 @@
     const res = { id };
     if (id === 'capture') res.city = G.capture(g, u);
     else if (id === 'ruin') { t.ruin = false; u.moved = u.attacked = true; res.reward = G.ruinReward(g, u); }
-    else if (id === 'raze') { t.camp = false; u.moved = u.attacked = true; u.xp++; p.stars += SL.CAMP_BOUNTY; p.camps = (p.camps || 0) + 1; G.msg(g, `${p.name} razed a marauder camp.`, u.owner); G.event(g, { type: 'raze', x: u.x, y: u.y, owner: u.owner }); }
+    else if (id === 'raze') {
+      const C = G.campInfo(t); t.camp = false; u.moved = u.attacked = true; u.xp++; p.stars += C.bounty; p.camps = (p.camps || 0) + 1;
+      let extra = '';
+      if (C.loot === 'stars') { p.stars += 3; extra = ' and found a hidden stash (+3★)'; }
+      else if (C.loot === 'pop') { const c = g.cities.filter(c => c.owner === u.owner).sort((a, b) => U.dist(a.x, a.y, u.x, u.y) - U.dist(b.x, b.y, u.x, u.y))[0]; if (c) { G.addPop(g, c, 2); extra = ' and freed captives who settle in ' + c.name; } }
+      else if (C.loot === 'tech') { const av = Object.keys(SL.TECHS).filter(k => G.canResearch(g, u.owner, k) && SL.TECHS[k].tier <= 2); if (av.length) { const k = av[(G.rand(g) * av.length) | 0]; p.techs[k] = true; G.learned(g, u.owner, k); extra = ' and took its lore: ' + SL.techName(p.faction, k); } }
+      G.msg(g, `${p.name} razed a ${C.name}${extra}.`, u.owner); G.event(g, { type: 'raze', x: u.x, y: u.y, owner: u.owner });
+    }
     else if (id === 'heal') {
       u.moved = u.attacked = true; res.healed = [];
       for (const o of g.units) if (o.owner === u.owner && U.dist(o.x, o.y, u.x, u.y) === 1) { const m = G.stats(g, o).maxHp; const before = o.hp; o.hp = Math.min(m, o.hp + 4); res.healed.push({ id: o.id, x: o.x, y: o.y, amt: o.hp - before }); }
@@ -778,12 +857,12 @@
     if (k === 'stars') { p.stars += 10; return 'Found a treasure chest: +10 stars!'; }
     if (k === 'tech') {
       const avail = Object.keys(SL.TECHS).filter(t => G.canResearch(g, u.owner, t)).sort((a, b) => SL.TECHS[a].tier - SL.TECHS[b].tier);
-      if (avail.length) { p.techs[avail[0]] = true; return 'Ancient scrolls teach ' + SL.TECHS[avail[0]].name + '!'; }
+      if (avail.length) { p.techs[avail[0]] = true; G.learned(g, u.owner, avail[0]); return 'Ancient scrolls teach ' + SL.techName(p.faction, avail[0]) + '!'; }
       p.stars += 10; return 'Found a treasure chest: +10 stars!';
     }
     if (k === 'unit') {
       const pos = G.freeNear(g, u.x, u.y);
-      if (pos) { const f = G.F(g, u.owner); const ty = f.uniqueA.replaces === 'swordsman' ? f.uniqueA.id : 'swordsman'; const n = G.spawn(g, ty, u.owner, pos[0], pos[1], null); return 'A lost ' + SL.UNITS[n.type].name + ' joins you!'; }
+      if (pos) { const f = G.F(g, u.owner); const ty = SL.kitUnit(f.id, 'swordsman'); const n = G.spawn(g, ty, u.owner, pos[0], pos[1], null); return 'A lost ' + SL.UNITS[n.type].name + ' joins you!'; }
       p.stars += 10; return 'Found a treasure chest: +10 stars!';
     }
     if (k === 'explore') { G.reveal(g, u.owner, u.x, u.y, 4); return 'From the tower top you see far and wide.'; }
@@ -808,6 +887,7 @@
       if (tr === 'regrowth') heal += 1;
       if (tr === 'zealots' && G.terrOwner(g, t) === pid) heal += 2;
       if (G.wonderBonus(g, pid, 'mending')) heal += 2;
+      { const fx = G.tfx(g, pid); if (fx.heal && G.terrOwner(g, t) === pid) heal += fx.heal; if (fx.forestHeal && t.t === 'forest') heal += fx.forestHeal; }
       if (heal && g.cities.some(c => c.owner === pid && c.upgrades.sanctum && U.dist(c.x, c.y, u.x, u.y) <= 1)) heal += 2;
       if (u.poison > 0) { heal = 0; u.poison--; }
       u.hp = Math.min(s.maxHp, u.hp + heal);

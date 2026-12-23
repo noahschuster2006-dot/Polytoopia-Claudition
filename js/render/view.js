@@ -688,6 +688,39 @@
       }
       return c;
     }
+    // animated pieces baked per animation frame: frames steps through period seconds
+    popCached(key, box, draw, opt, t, period, frames) {
+      const f = Math.floor(((t % period) + period) % period / period * frames), k = key + '#' + f;
+      let c = this.sprites.get(k);
+      if (!c) {
+        if (this.bakeBudget <= 0) { // over budget: reuse another frame, or this frame at the old zoom
+          const o = this.oldSprites, any = this.sprites.get(key + '#last') || (o && (o.get(k) || o.get(key + '#last')));
+          if (any) return any;
+        }
+        this.bakeBudget--;
+        c = A.popBake(this.spriteScale, box, (b, x, y) => draw(b, x, y, f / frames * period), opt);
+        this.sprites.set(k, c); this.sprites.set(key + '#last', c);
+        if (this.sprites.size > 2400) this.sprites = new Map();
+      }
+      return c;
+    }
+    // trees and peaks are static: bake each variant once with its pop-out edge and thickness
+    treeSprite(kind, col, size, dark) {
+      const key = 'tree|' + kind + '|' + col + '|' + size + '|' + dark;
+      let c = this.sprites.get(key);
+      if (!c) {
+        const sc = 0.85 + size * 0.08, cc = dark ? U.shade(col, -0.06) : col;
+        c = A.popSprite(this.spriteScale, { OX: 20, OY: 44, W: 40, H: 50 }, (b, x, y) => A.drawTree(b, x, y, sc, kind, cc), { thick: 2, outline: 0.7, rim: 0.55 });
+        this.sprites.set(key, c);
+      }
+      return c;
+    }
+    mountainSprite(col, seed) {
+      const key = 'mtn|' + col + '|' + (seed % 2);
+      let c = this.sprites.get(key);
+      if (!c) { c = A.popSprite(this.spriteScale, { OX: 26, OY: 30, W: 52, H: 40 }, (b, x, y) => A.drawMountain(b, x, y, 1, col, seed, true), { thick: 3, outline: 0.8, rim: 0.6 }); this.sprites.set(key, c); }
+      return c;
+    }
     stamp(ctx, c, cx, cy) { ctx.drawImage(c, cx - c._ox, cy - c._oy, c._w, c._h); }
 
     // =================== rendering ===================
@@ -703,8 +736,18 @@
       ctx.translate(this.W / 2 + shx, this.H / 2 + shy); ctx.scale(this.cam.z, this.cam.z); ctx.translate(-this.cam.x, -this.cam.y);
       const w = g.map.w, h = g.map.h, t = this.t, s = 1, viewer = this.viewer;
       const want = Math.min(6, Math.max(0.5, Math.ceil(this.cam.z * this.dpr * 4) / 4));
-      if (!this.sprites || this.spriteScale !== want) { this.sprites = new Map(); this.spriteScale = want; }
+      if (!this.sprites || this.spriteScale !== want) { if (this.sprites) this.oldSprites = this.sprites; this.sprites = new Map(); this.spriteScale = want; }
       const lod = this.cam.z * this.dpr >= 1.1; // fine details only when they are big enough to see
+      if (!this.treeFn) this.treeFn = (k, c, sz, dk) => this.treeSprite(k, c, sz, dk);
+      const popScale = this.cam.z * this.dpr, POPB = { OX: 36, OY: 46, W: 72, H: 60 }, CITYB = { OX: 46, OY: 74, W: 92, H: 92 };
+      // buildings and camps are drawn as raised toy pieces (outline, thickness and rim light)
+      this.bakeBudget = 24; // new baked frames allowed per rendered frame (the rest reuse a neighbour)
+      const POPO = { thick: 2, outline: 0.8, rim: 0.55 };
+      const popDraw = (fn, x, y, box, key) => {
+        if (!A.popEnabled) { fn(ctx, x, y, t); return; }
+        if (key) A.stampPop(ctx, this.popCached(key, box || POPB, (b, ox, oy, tq) => fn(b, ox, oy, tq), POPO, t, 2.4, 8), x, y, 1);
+        else A.pop(ctx, x, y, 1, popScale, box || POPB, (b, ox, oy) => fn(b, ox, oy, t), POPO);
+      };
       const vx0 = this.cam.x - this.W / 2 / this.cam.z - 80, vx1 = this.cam.x + this.W / 2 / this.cam.z + 80;
       const vy0 = this.cam.y - this.H / 2 / this.cam.z - 80, vy1 = this.cam.y + this.H / 2 / this.cam.z + 120;
       const visibleTile = (x, y) => viewer == null || G.explored(g, viewer, x, y);
@@ -775,19 +818,23 @@
             for (const [dx, dy] of U.DIRS8) { const n = G.T(g, x + dx, y + dy); if (n && (n.road || n.city >= 0)) dirs.push([dx, dy]); }
             if (tile.road) A.drawRoad(ctx, cx, gy, s, dirs);
           }
-          if (tile.t === 'forest') A.drawForest(ctx, cx, gy, s, bl.tree, bl.treeColor, seed, lod ? t : null);
-          else if (tile.t === 'mountain') A.drawMountain(ctx, cx, gy, s, bl.mountain, seed);
+          if (tile.t === 'forest') A.drawForest(ctx, cx, gy, s, bl.tree, bl.treeColor, seed, lod ? t : null, A.popEnabled ? this.treeFn : null);
+          else if (tile.t === 'mountain') {
+            if (A.popEnabled) { ctx.globalAlpha = 0.2; A.ell(ctx, cx + 4, gy + 4, 17, 5.5, '#000'); ctx.globalAlpha = 1; this.stamp(ctx, this.mountainSprite(bl.mountain, seed), cx, gy); }
+            else A.drawMountain(ctx, cx, gy, s, bl.mountain, seed);
+          }
           if (tile.res && !tile.imp) A.drawResource(ctx, cx, gy, s, tile.res, t + (seed % 7));
           if (tile.imp) {
             const o = G.terrOwner(g, tile), t0 = this.impFx.get(i);
             const k = t0 != null ? cl((t - t0) / 0.55, 0, 1) : 1;
             if (k < 1) { ctx.save(); ctx.translate(cx, gy); const e = E.elastic(k); ctx.scale(0.4 + 0.6 * e, e); ctx.translate(-cx, -gy); } else if (t0 != null) this.impFx.delete(i);
-            A.drawImprovement(ctx, cx, gy, s, tile.imp, o >= 0 ? this.ownerColor(o) : '#a0a0a0', t);
+            const ic = o >= 0 ? this.ownerColor(o) : '#a0a0a0';
+            popDraw((b, x, y, tq) => A.drawImprovement(b, x, y, s, tile.imp, ic, tq), cx, gy, null, 'imp|' + tile.imp + '|' + ic);
             if (k < 1) ctx.restore();
           }
-          if (tile.village) A.drawVillage(ctx, cx, gy, s, t);
-          if (tile.camp) { A.drawCamp(ctx, cx, gy, s, t); if (this.fxOn && Math.random() < 0.08) this.add({ kind: 'ember', x: cx + (Math.random() - 0.5) * 4, y: gy - 4, vy: -14, life: 0.9, color: Math.random() < 0.5 ? '#ff8a1a' : '#ffd04a', world: true }); }
-          if (tile.ruin) { A.drawRuin(ctx, cx, gy, s); if ((t * 0.5 + seed % 11) % 3 < 0.05 && Math.random() < 0.3) this.add({ kind: 'sparkle', x: cx + (Math.random() - 0.5) * 20, y: gy - 10, vy: -8, life: 0.9, color: '#ffe680' }); }
+          if (tile.village) popDraw((b, x, y, tq) => A.drawVillage(b, x, y, s, tq), cx, gy, null, 'vil');
+          if (tile.camp) { const ck = SL.campOf(tile); popDraw((b, x, y, tq) => A.drawCamp(b, x, y, s, tq, ck), cx, gy, null, 'camp|' + ck); if (this.fxOn && Math.random() < 0.08) this.add({ kind: 'ember', x: cx + (Math.random() - 0.5) * 4, y: gy - 4, vy: -14, life: 0.9, color: Math.random() < 0.5 ? '#ff8a1a' : '#ffd04a', world: true }); }
+          if (tile.ruin) { popDraw((b, x, y) => A.drawRuin(b, x, y, s), cx, gy, null, 'ruin'); if ((t * 0.5 + seed % 11) % 3 < 0.05 && Math.random() < 0.3) this.add({ kind: 'sparkle', x: cx + (Math.random() - 0.5) * 20, y: gy - 10, vy: -8, life: 0.9, color: '#ffe680' }); }
           if (tile.city >= 0) {
             const c = G.city(g, tile.city);
             const f = c.owner >= 0 ? SL.FACTIONS[g.players[c.owner].faction] : null;
@@ -799,8 +846,19 @@
               if (fx.bump != null) { const k = cl((t - fx.bump) / 0.45, 0, 1); sy *= 1 + Math.sin(k * Math.PI) * 0.18; sxs *= 1 - Math.sin(k * Math.PI) * 0.06; if (k >= 1) fx.bump = null; }
             }
             if (sy !== 1 || sxs !== 1) { ctx.save(); ctx.translate(cx, gy + 6); ctx.scale(sxs, sy); ctx.translate(-cx, -gy - 6); }
-            if (c.wonder) { const wd = SL.WONDERS[c.wonder], wsk = SL.getSkin(c.wonder, 0); A.drawWonder(ctx, cx + 15, gy - 3, 1.3, wd.shape, wsk.primary, wsk.secondary, t); if (this.fxOn && Math.random() < 0.05) this.add({ kind: 'sparkle', x: cx + 15 + (Math.random() - 0.5) * 14, y: gy - 36 - Math.random() * 12, vy: -6, life: 0.9, color: '#ffe680', world: true }); }
-            A.drawCity(ctx, cx, gy, s, { style: f ? f.city : 'hut', level: c.level, primary: sk ? sk.primary : '#aaa', secondary: sk ? sk.secondary : '#ddd', capital: c.capital && c.owner === c.founder, walls: c.walls, legendary: sk && sk.legendary, aura: sk && sk.aura, deco: sk && sk.deco, t, ground: bl.ground });
+            if (c.wonder) { const wd = SL.WONDERS[c.wonder], wsk = SL.getSkin(c.wonder, 0); popDraw((b, x, y, tq) => A.drawWonder(b, x, y, 1.3, wd.shape, wsk.primary, wsk.secondary, tq), cx + 15, gy - 3, { OX: 34, OY: 64, W: 68, H: 74 }, 'wonder|' + c.wonder); if (this.fxOn && Math.random() < 0.05) this.add({ kind: 'sparkle', x: cx + 15 + (Math.random() - 0.5) * 14, y: gy - 36 - Math.random() * 12, vy: -6, life: 0.9, color: '#ffe680', world: true }); }
+            // a city you can act on (train a unit, or claim a level-up reward) glows softly
+            if (c.owner >= 0 && c.owner === g.current && c.owner === this.viewer && g.players[c.owner].human && !this.anims.length && SL.settings.idleGlow !== false
+              && (c.pending.length || (G.canTrainAt(g, c) && G.trainable(g, c).some(o => o.cost <= g.players[c.owner].stars)))) {
+              const k = 0.5 + 0.5 * Math.sin(t * 3.2 + c.id);
+              ctx.save(); ctx.globalAlpha = 0.35 + 0.3 * k;
+              const gr = ctx.createRadialGradient(cx, gy, 4, cx, gy, 30); gr.addColorStop(0, c.pending.length ? '#ffe680' : '#fff6c8'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+              ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(cx, gy, 31, 15.5, 0, 0, Math.PI * 2); ctx.fill();
+              ctx.globalAlpha = 0.55 + 0.35 * k; ctx.lineWidth = 2; ctx.strokeStyle = c.pending.length ? '#ffe680' : '#ffffff';
+              A.poly(ctx, A.diamond(cx, gy, hw - 3, hh - 1.5), null, ctx.strokeStyle); ctx.restore();
+            }
+            const cityOpt = { style: f ? f.city : 'hut', level: c.level, primary: sk ? sk.primary : '#aaa', secondary: sk ? sk.secondary : '#ddd', capital: c.capital && c.owner === c.founder, walls: c.walls, legendary: sk && sk.legendary, aura: sk && sk.aura, deco: sk && sk.deco, t, ground: bl.ground };
+            popDraw((b, x, y, tq) => A.drawCity(b, x, y, s, Object.assign(cityOpt, { t: tq })), cx, gy, CITYB, 'city|' + cityOpt.style + '|' + c.level + '|' + cityOpt.primary + '|' + cityOpt.secondary + '|' + cityOpt.capital + '|' + cityOpt.walls + '|' + cityOpt.ground + '|' + (sk ? sk.name : ''));
             if (sy !== 1 || sxs !== 1) ctx.restore();
             if (c.level >= 2) smoke.push([cx, gy, Math.min(4, c.level - 1)]);
             if (sk && sk.fx && this.fxOn && Math.random() < 0.04) this.particles.push(Object.assign(A.fxSpawn(sk.fx, cx, gy, 1, sk.aura), { world: true }));
@@ -901,7 +959,10 @@
       const flip = f.flip != null ? f.flip : (u.x - u.y) > (g.map.w / 2 - g.map.h / 2);
       const stealthMine = G.stats(g, u).ab.has('stealth') && u.owner === this.viewer;
       const pose = this.poseFor(u.id, t);
-      A.drawUnit(ctx, cx, cy, 1, { type: u.type, faction: p.faction, skin: sk, boat: u.boat, t: t + u.id, flip, alpha: stealthMine ? 0.6 : (spent ? 0.78 : 1), pose });
+      // pieces the player can still use glow softly, like they are ready to be picked up
+      const ready = p.human && u.owner === g.current && u.owner === this.viewer && !this.anims.length && !o && !u.frozen && (!u.moved || G.attackTargets(g, u).length > 0) && SL.settings.idleGlow !== false;
+      const uo = { type: u.type, faction: p.faction, skin: sk, boat: u.boat, t: t + u.id, flip, alpha: stealthMine ? 0.6 : (spent ? 0.72 : 1), pose };
+      this.drawPiece(ctx, cx, cy, uo, ready ? '#fff6c8' : null, !o && !this.poses[u.id] && !Object.keys(pose).length);
       if (u.frozen) { ctx.globalAlpha = 0.45 + Math.sin(t * 3) * 0.08; A.poly(ctx, [cx - 10, cy, cx - 8, cy - 30, cx + 8, cy - 30, cx + 10, cy], '#bff0ff'); ctx.globalAlpha = 1; if (Math.random() < 0.03) this.add({ kind: 'snow', x: cx + (Math.random() - 0.5) * 16, y: cy - 28, vy: 8, life: 1, color: '#fff' }); }
       if (u.poison) { ctx.globalAlpha = 0.8; A.circ(ctx, cx + 9, cy - 32 + Math.sin(t * 4) * 1.5, 2.6, '#7aff3a', 6); ctx.globalAlpha = 1; if (Math.random() < 0.04) this.add({ kind: 'bubble', x: cx + (Math.random() - 0.5) * 12, y: cy - 20, vy: -10, life: 0.8, color: '#9aff5a' }); }
       if (sk.fx && this.fxOn && sk.legendary && Math.random() < 0.06) this.particles.push(Object.assign(A.fxSpawn(sk.fx, cx, cy, 1, sk.aura), { world: true }));
@@ -918,6 +979,18 @@
       else if (SL.cbGlyph && SL.cbGlyph(u.owner)) { ctx.font = 'bold 7px sans-serif'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.strokeText(SL.cbGlyph(u.owner), bx, by - 9); ctx.fillText(SL.cbGlyph(u.owner), bx, by - 9); }
       if (u.promos.length || G.canPromote(u)) { const cp = G.canPromote(u); ctx.fillStyle = cp ? '#ffe04a' : '#f2c230'; ctx.font = 'bold 7px sans-serif'; ctx.fillText('★'.repeat(Math.max(1, u.promos.length)) + (cp ? '!' : ''), cx + 12, cy + 2 - (cp ? Math.abs(Math.sin(t * 4)) * 2 : 0)); }
     }
+    // a unit as a pop-out piece: idle ones use baked frames, animated ones are composed live
+    drawPiece(ctx, cx, cy, uo, glow, still) {
+      if (!A.popEnabled) { A.drawUnit(ctx, cx, cy, 1, uo); return; }
+      const L = A.resolve(uo.type, uo.faction, uo.skin);
+      uo.L = L;
+      if (!still) { A.drawUnitPop(ctx, cx, cy, 1, uo, this.cam.z * this.dpr, glow); return; }
+      A.unitShadow(ctx, cx, cy, 1, L, uo);
+      const key = 'u|' + uo.type + '|' + uo.faction + '|' + (uo.skin.name || '') + '|' + (uo.boat || '') + '|' + (uo.flip ? 1 : 0);
+      const c = this.popCached(key, A.unitBox(L), (b, x, y, tq) => A.drawUnit(b, x, y, 1, { type: uo.type, faction: uo.faction, skin: uo.skin, boat: uo.boat, flip: uo.flip, t: tq, noShadow: true, L }),
+        { thick: uo.boat ? 2 : 3, rim: 0.5, halo: true, ink: L.ghost ? 'rgba(20,40,60,0.5)' : null, top: L.ghost ? 0.85 : 1 }, uo.t, A.BREATH, 10);
+      A.stampPop(ctx, c, cx, cy, 1, uo.alpha, glow, uo.t, A.unitBox(L).W > 110 ? 22 : 16);
+    }
     drawGhost(ctx, gh, t) {
       const g = this.g, p = { faction: this.fid(gh.owner) };
       const o = gh.key && this.offsets[gh.key];
@@ -931,7 +1004,7 @@
         pose.rot = -side * 1.35 * E.out(Math.min(1, k * 1.7)); pose.dy = k * 7; pose.flash = Math.max(pose.flash || 0, 1 - k * 3);
         alpha = 1 - Math.max(0, (k - 0.35) / 0.65);
       }
-      A.drawUnit(ctx, cx, cy, 1, { type: gh.type, faction: p.faction, skin: this.skinOf(gh.owner), boat: gh.boat, t, alpha: Math.max(0, alpha), flip: o ? o.flip : (f && f.flip), pose });
+      A.drawUnitPop(ctx, cx, cy, 1, { type: gh.type, faction: p.faction, skin: this.skinOf(gh.owner), boat: gh.boat, t, alpha: Math.max(0, alpha), flip: o ? o.flip : (f && f.flip), pose }, this.cam.z * this.dpr);
     }
     drawProjectiles(ctx, t) {
       for (const pr of this.projectiles) {

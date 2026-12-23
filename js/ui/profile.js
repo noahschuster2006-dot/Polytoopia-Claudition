@@ -7,7 +7,7 @@
     del(k) { try { localStorage.removeItem(k); } catch (e) { } },
   };
   SL.store = store;
-  SL.settings = Object.assign({ animSpeed: 1, sound: true, music: true, confirmEnd: false, grid: false, fx: true, fastAI: false, volume: 0.6, cb: 'off', textScale: 1, reduceMotion: false }, store.get('sl_settings', {}));
+  SL.settings = Object.assign({ animSpeed: 1, sound: true, music: true, confirmEnd: false, grid: false, fx: true, fastAI: false, volume: 0.6, cb: 'off', textScale: 1, reduceMotion: false, idleGlow: true, pop: true }, store.get('sl_settings', {}));
   SL.saveSettings = () => store.set('sl_settings', SL.settings);
 
   const P = SL.profile = Object.assign({ unlocked: {}, wins: {}, plays: {}, games: 0, totalWins: 0, best: {}, history: [], feats: {}, daily: {}, tutorial: false }, store.get('sl_profile', {}));

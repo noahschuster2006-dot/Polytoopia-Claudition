@@ -3,6 +3,7 @@
   'use strict';
   const G = SL.G, U = SL.U;
   const main = SL.main = { mode: 'splash', view: null };
+  if (SL.Art) SL.Art.popEnabled = SL.settings.pop !== false;
   const cv = document.getElementById('map');
   const view = main.view = new SL.View(cv);
   let demo = null, demoIt = null, demoTimer = 0;

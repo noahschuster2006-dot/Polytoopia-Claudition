@@ -320,18 +320,184 @@
     step++; if (step % 16 === 0) chord = (chord + 1) % T.chords.length;
   }
   SL.MUSIC_THEMES = THEMES;
+
+  // ================= in-game soundtrack =================
+  // One original upbeat theme, "Shardlands", arranged 40 ways. Each arrangement changes the key, tempo,
+  // mode, groove, lead and bass instruments, chord progression and extras (arpeggios, pads, counter-
+  // melody, ornaments), so the same tune keeps returning in a new coat. A cur plays its form twice
+  // (about a minute), then crossfades into the next arrangement.
+  // melody: [scale degree or null for a rest, length in eighth notes]; four bars of eight eighths each
+  const MEL = {
+    A:  [[0, 2], [2, 1], [4, 1], [4, 2], [3, 1], [2, 1], [1, 2], [2, 1], [3, 1], [4, 3], [null, 1], [5, 2], [4, 1], [3, 1], [2, 2], [4, 1], [2, 1], [1, 2], [0, 1], [1, 1], [2, 3], [null, 1]],
+    A2: [[0, 2], [2, 1], [4, 1], [4, 2], [3, 1], [2, 1], [1, 2], [2, 1], [3, 1], [4, 3], [null, 1], [5, 2], [4, 1], [3, 1], [2, 2], [4, 1], [2, 1], [1, 1], [2, 1], [1, 1], [-1, 1], [0, 4]],
+    B:  [[4, 1], [5, 1], [7, 2], [6, 1], [5, 1], [4, 2], [3, 1], [4, 1], [5, 2], [4, 1], [3, 1], [2, 2], [4, 1], [5, 1], [7, 2], [8, 1], [7, 1], [5, 2], [6, 2], [5, 1], [4, 1], [3, 2], [1, 2]],
+  };
+  const FORM = ['A', 'A2', 'B', 'A2'];
+  const MODES = { major: [0, 2, 4, 5, 7, 9, 11], mixolydian: [0, 2, 4, 5, 7, 9, 10], dorian: [0, 2, 3, 5, 7, 9, 10], lydian: [0, 2, 4, 6, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], pent: [0, 2, 4, 4, 7, 9, 9] };
+  // chord roots (scale degrees) for the A bars and the B bars
+  const PROGS = [[[0, 4, 5, 3], [3, 4, 5, 4]], [[0, 3, 4, 3], [5, 3, 0, 4]], [[0, 5, 3, 4], [3, 0, 3, 4]], [[0, 2, 3, 4], [5, 4, 3, 4]], [[0, 3, 0, 4], [3, 4, 2, 5]]];
+  const GROOVES = {
+    march:    { k: 'x...x...x...x...', s: '....x.......x..x', h: 'x.x.x.x.x.x.x.x.', swing: 0 },
+    bounce:   { k: 'x.....x...x.....', s: '....x.......x...', h: '..x...x...x...x.', swing: 0 },
+    gallop:   { k: 'x..x..x.x..x..x.', s: '....x.......x...', h: 'xx.xxx.xxx.xxx.x', swing: 0 },
+    swing:    { k: 'x.......x.......', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', swing: 0.33 },
+    tribal:   { k: 'x.......x..x....', s: '............x...', h: 'xxxxxxxxxxxxxxxx', t: 'x..x..x...x.x...', swing: 0 },
+    halftime: { k: 'x.........x.....', s: '........x.......', h: 'x.x.x.x.x.x.x.x.', swing: 0.12 },
+  };
+  const LEADS = ['pluck', 'chip', 'flute', 'brass', 'marimba', 'bell', 'strings', 'ocarina'];
+  const BASSES = ['bounce', 'fifths', 'walk', 'octave'];
+  const KEYS = [0, 5, 7, 2, 9, 4, 11, 3, 8, 1, 10, 6];
+  const PLACES = ['Harbor', 'Highland', 'Meadow', 'Ember', 'Frost', 'Jungle', 'Dune', 'River', 'Crystal', 'Forest'];
+  const KINDS = { march: 'March', bounce: 'Romp', gallop: 'Gallop', swing: 'Jig', tribal: 'Drums', halftime: 'Stroll' };
+  const MODE_LIST = ['major', 'mixolydian', 'major', 'dorian', 'lydian', 'major', 'minor', 'pent'];
+  const GROOVE_LIST = Object.keys(GROOVES);
+  SL.SOUNDTRACK = [];
+  for (let i = 0; i < 40; i++) {
+    const groove = GROOVE_LIST[(i * 5 + (i >> 3)) % GROOVE_LIST.length];
+    SL.SOUNDTRACK.push({
+      id: i, name: PLACES[i % PLACES.length] + ' ' + KINDS[groove] + ['', ' II', ' III', ' IV'][i / 10 | 0],
+      key: KEYS[(i * 7) % 12], bpm: 104 + ((i * 11) % 9) * 4, mode: MODE_LIST[(i * 3 + (i >> 2)) % MODE_LIST.length], groove,
+      lead: LEADS[i % LEADS.length], lead2: LEADS[(i + 3) % LEADS.length], bass: BASSES[(i * 3 + (i >> 4)) % BASSES.length], prog: PROGS[(i + (i >> 3)) % PROGS.length],
+      arp: i % 3 === 0, pad: i % 2 === 1, counter: i % 4 === 2 || i >= 30, orn: i % 5 === 3, octUp: i % 7 === 4, stacc: i % 6 === 5,
+    });
+  }
+  // the instrument voices, scheduled at absolute audio time `at`
+  function voice(kind, freq, dur, at, vol, dest) {
+    const a = ac, o = a.createOscillator(), g = a.createGain();
+    let node = o, atk = 0.008, rel = dur, type = 'triangle', extra = null;
+    switch (kind) {
+      case 'pluck': type = 'triangle'; rel = Math.min(dur, 0.35); extra = [2, 0.25, 'sine']; break;
+      case 'chip': type = 'square'; vol *= 0.45; rel = dur * 0.9; break;
+      case 'flute': type = 'sine'; atk = 0.04; vol *= 1.1; break;
+      case 'brass': type = 'sawtooth'; atk = 0.03; vol *= 0.6; break;
+      case 'marimba': type = 'sine'; rel = Math.min(dur, 0.3); extra = [4, 0.3, 'sine']; vol *= 1.2; break;
+      case 'bell': type = 'sine'; rel = Math.max(dur, 0.6); extra = [2.76, 0.35, 'sine']; break;
+      case 'strings': type = 'sawtooth'; atk = 0.09; vol *= 0.45; break;
+      case 'ocarina': type = 'triangle'; atk = 0.02; break;
+      case 'bass': type = 'triangle'; vol *= 1.5; rel = dur * 0.9; break;
+      case 'tuba': type = 'sawtooth'; vol *= 0.7; atk = 0.02; break;
+      case 'pad': type = 'sine'; atk = Math.min(0.4, dur * 0.3); vol *= 0.6; break;
+    }
+    o.type = type; o.frequency.setValueAtTime(freq, at);
+    if (kind === 'brass' || kind === 'strings' || kind === 'tuba') { const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(kind === 'tuba' ? 600 : 1800, at); f.Q.value = 0.8; o.connect(f); node = f; }
+    if (kind === 'flute' || kind === 'ocarina' || kind === 'strings') { const l = a.createOscillator(), lg = a.createGain(); l.frequency.value = 5.2; lg.gain.setValueAtTime(0, at); lg.gain.linearRampToValueAtTime(freq * 0.006, at + 0.25); l.connect(lg); lg.connect(o.frequency); l.start(at); l.stop(at + rel + 0.1); }
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + atk); g.gain.exponentialRampToValueAtTime(0.0001, at + Math.max(atk + 0.02, rel));
+    node.connect(g); g.connect(dest); o.start(at); o.stop(at + rel + 0.1);
+    if (extra) { const o2 = a.createOscillator(), g2 = a.createGain(); o2.type = extra[2]; o2.frequency.setValueAtTime(freq * extra[0], at); g2.gain.setValueAtTime(vol * extra[1], at); g2.gain.exponentialRampToValueAtTime(0.0001, at + rel * 0.5 + 0.03); o2.connect(g2); g2.connect(dest); o2.start(at); o2.stop(at + rel); }
+  }
+  function drum(kind, at, vol, dest) {
+    const a = ac;
+    if (kind === 'k' || kind === 't') {
+      const o = a.createOscillator(), g = a.createGain(), f0 = kind === 'k' ? 130 : 200, f1 = kind === 'k' ? 42 : 110;
+      o.type = 'sine'; o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f1, at + 0.12);
+      g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + (kind === 'k' ? 0.22 : 0.18));
+      o.connect(g); g.connect(dest); o.start(at); o.stop(at + 0.25); return;
+    }
+    const s = a.createBufferSource(), g = a.createGain(), f = a.createBiquadFilter();
+    s.buffer = noiseBuf; f.type = kind === 'h' ? 'highpass' : 'bandpass'; f.frequency.value = kind === 'h' ? 7000 : 1800; f.Q.value = kind === 'h' ? 0.7 : 0.9;
+    const d = kind === 'h' ? 0.04 : 0.14;
+    g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + d);
+    s.connect(f); f.connect(g); g.connect(dest); s.start(at, Math.random() * 1.5, d + 0.02);
+    if (kind === 's') { const o = a.createOscillator(), g2 = a.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(220, at); o.frequency.exponentialRampToValueAtTime(140, at + 0.08); g2.gain.setValueAtTime(vol * 0.5, at); g2.gain.exponentialRampToValueAtTime(0.0001, at + 0.1); o.connect(g2); g2.connect(dest); o.start(at); o.stop(at + 0.12); }
+  }
+  // melody events on the sixteenth grid: {pos, len, deg}
+  const EV = {};
+  for (const k in MEL) { let p = 0; EV[k] = []; for (const [d, l] of MEL[k]) { if (d != null) EV[k].push({ pos: p, len: l * 2, deg: d }); p += l * 2; } }
+  const STEPS = 16 * 4 * FORM.length; // sixteenths in one pass of the form
+  let cur = null, playlist = 0, schedTimer = null, inGame = false;
+  function semis(deg, mode) { const m = MODES[mode], o = Math.floor(deg / 7), i = ((deg % 7) + 7) % 7; return m[i] + 12 * o; }
+  function startTrack(idx, fade) {
+    const a = ctx(); if (!a) return;
+    const v = SL.SOUNDTRACK[((idx % 40) + 40) % 40];
+    const g = a.createGain(); g.connect(musicGain);
+    const now = a.currentTime;
+    g.gain.setValueAtTime(fade ? 0.0001 : 1, now); if (fade) g.gain.exponentialRampToValueAtTime(1, now + 2.5);
+    if (cur) { const old = cur.gain; old.gain.cancelScheduledValues(now); old.gain.setValueAtTime(old.gain.value || 1, now); old.gain.exponentialRampToValueAtTime(0.0001, now + 2.5); setTimeout(() => { try { old.disconnect(); } catch (e) { } }, 3200); }
+    cur = { v, gain: g, step: 0, next: now + 0.12, root: 261.63 * Math.pow(2, v.key / 12) };
+    if (cur.root > 360) cur.root /= 2;
+    SL.music.nowPlaying = v;
+    if (SL.music.onTrack) SL.music.onTrack(v);
+  }
+  function playStep(T, s, at) {
+    const v = T.v, d = T.gain, sx = 60 / v.bpm / 4, s0 = s % STEPS, rep = Math.floor(s / STEPS);
+    const bar = Math.floor(s0 / 16), pos = s0 % 16, sec = FORM[Math.floor(bar / 4)], bi = bar % 4;
+    const chordDeg = (sec === 'B' ? v.prog[1] : v.prog[0])[bi];
+    const f = st => T.root * Math.pow(2, st / 12);
+    // melody (the second pass lifts an octave or adds a counter line, depending on the arrangement)
+    for (const e of EV[sec]) if (e.pos === pos + bi * 16) {
+      const up = (v.octUp && rep === 1) ? 12 : 0, dur = e.len * sx * (v.stacc ? 0.55 : 0.92);
+      voice(v.lead, f(semis(e.deg, v.mode) + up), dur, at, 0.11, d);
+      if ((v.counter && (sec === 'B' || rep === 1)) && e.len >= 2) voice(v.lead2, f(semis(e.deg - 2, v.mode) - 12 + up), dur, at, 0.06, d);
+      if (v.orn && e.len >= 4 && rep === 1) voice(v.lead, f(semis(e.deg + 1, v.mode) + up), sx * 0.9, at + sx * (e.len - 1), 0.07, d);
+    }
+    // bass
+    const br = semis(chordDeg, v.mode) - 24, b5 = semis(chordDeg + 4, v.mode) - 24, b3 = semis(chordDeg + 2, v.mode) - 24;
+    const bk = v.bass === 'walk' ? 'tuba' : 'bass';
+    if (v.bass === 'bounce' && pos % 4 === 0) voice(bk, f(pos % 8 ? b5 : br), sx * 1.8, at, 0.14, d);
+    if (v.bass === 'fifths' && (pos === 0 || pos === 6 || pos === 8 || pos === 14)) voice(bk, f(pos === 8 || pos === 14 ? b5 : br), sx * (pos % 8 ? 1.5 : 3.5), at, 0.15, d);
+    if (v.bass === 'walk' && pos % 4 === 0) voice(bk, f([br, b3, b5, b3 + 1][pos / 4]), sx * 3.4, at, 0.13, d);
+    if (v.bass === 'octave' && pos % 2 === 0) voice(bk, f(br + (pos % 4 ? 12 : 0)), sx * 1.6, at, 0.11, d);
+    // arpeggio and pad
+    if (v.arp && pos % 2 === 1 && rep === 1 || v.arp && sec === 'B' && pos % 2 === 1) voice('pluck', f(semis(chordDeg + [0, 2, 4, 7][(pos >> 1) % 4], v.mode) + 12), sx * 1.4, at, 0.04, d);
+    if (v.pad && pos === 0) for (const k of [0, 2, 4]) voice('pad', f(semis(chordDeg + k, v.mode) - 12), sx * 15.5, at, 0.05, d);
+    // drums: the first four bars build up, then the full groove
+    const G = GROOVES[v.groove], intro = rep === 0 && bar < 2;
+    if (G.k[pos] === 'x') drum('k', at, 0.34, d);
+    if (!intro && G.s[pos] === 'x') drum('s', at, 0.16, d);
+    if (!intro && G.h[pos] === 'x') drum('h', at, pos % 4 ? 0.05 : 0.08, d);
+    if (G.t && G.t[pos] === 'x') drum('t', at, 0.2, d);
+    if (pos === 0 && bar % 8 === 7) drum('t', at + sx * 12, 0.18, d), drum('t', at + sx * 14, 0.22, d); // a fill into the next phrase
+  }
+  function schedule() {
+    const a = ac; if (!a || !cur || !SL.settings.music) return;
+    if (a.state === 'suspended') return;
+    if (cur.next < a.currentTime - 1) cur.next = a.currentTime + 0.05; // after a stall, do not try to catch up
+    while (cur.next < a.currentTime + 0.3) {
+      const v = cur.v, sx = 60 / v.bpm / 4, sw = GROOVES[v.groove].swing;
+      const at = cur.next + (cur.step % 2 === 1 ? sx * sw : 0);
+      playStep(cur, cur.step, at);
+      cur.next += sx; cur.step++;
+      if (cur.step >= STEPS * 2) { playlist++; startTrack(playlist, true); return; }
+    }
+  }
+  const FAMILY_START = { tribe: 0, myth: 4, evil: 6, fantasy: 2 };
+  function gameMusic(on, cat) {
+    if (on) {
+      inGame = true;
+      if (!SL.settings.music || !ctx()) return;
+      if (!cur) { playlist = (FAMILY_START[cat] || 0) + ((Math.random() * 5) | 0) * 8; startTrack(playlist, true); }
+      if (!schedTimer) schedTimer = setInterval(schedule, 60);
+    } else {
+      inGame = false;
+      clearInterval(schedTimer); schedTimer = null;
+      if (cur && ac) { const g = cur.gain; g.gain.cancelScheduledValues(ac.currentTime); g.gain.setValueAtTime(g.gain.value || 1, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 1); setTimeout(() => { try { g.disconnect(); } catch (e) { } }, 1500); }
+      cur = null; SL.music.nowPlaying = null;
+    }
+  }
+
   SL.music = {
-    start() { if (musicTimer || !SL.settings.music) return; ctx(); musicTimer = setInterval(musicTick, theme.ms); },
-    stop() { clearInterval(musicTimer); musicTimer = null; },
+    // the menu keeps the calm generative theme; a match plays the 40-arrangement soundtrack
+    start() {
+      if (!SL.settings.music) return;
+      if (inGame) { gameMusic(true, themeId); return; }
+      if (musicTimer) return; ctx(); musicTimer = setInterval(musicTick, theme.ms);
+    },
+    stop() { clearInterval(musicTimer); musicTimer = null; if (inGame) { const keep = true; clearInterval(schedTimer); schedTimer = null; if (cur && ac) { try { cur.gain.disconnect(); } catch (e) { } } cur = null; inGame = keep; } },
     refresh() { if (SL.settings.music) SL.music.start(); else SL.music.stop(); if (master) master.gain.value = SL.settings.volume; },
-    // switch to a faction family's theme (null = menu); restarts the loop at the new tempo
+    // a faction family's game (cat) starts the soundtrack; null returns to the menu theme
     setTheme(cat, fanfare) {
       const id = THEMES[cat] ? cat : 'menu';
-      if (id === themeId) return;
+      if (id === themeId && (id === 'menu') === !inGame) return;
       themeId = id; theme = THEMES[id]; step = 0; chord = 0;
-      if (musicTimer) { SL.music.stop(); SL.music.start(); }
+      if (id === 'menu') { gameMusic(false); if (SL.settings.music) { clearInterval(musicTimer); musicTimer = null; SL.music.start(); } return; }
+      clearInterval(musicTimer); musicTimer = null;
       if (fanfare && SL.settings.music && theme.motif && ctx()) theme.motif.forEach((n, i) => tone(theme.root * Math.pow(2, n / 12), 0.3, theme.lead === 'sawtooth' ? 'triangle' : theme.lead, 0.1, i * 0.12, musicGain));
+      gameMusic(true, id);
     },
+    next() { if (inGame && cur) { playlist++; startTrack(playlist, true); } },
+    prev() { if (inGame && cur) { playlist--; startTrack(playlist, true); } },
+    play(i) { if (inGame && ctx()) { playlist = i; startTrack(i, true); if (!schedTimer) schedTimer = setInterval(schedule, 60); } },
     theme: () => themeId,
+    nowPlaying: null,
   };
 })(globalThis.SL = globalThis.SL || {});

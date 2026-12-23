@@ -90,7 +90,7 @@
     if (d.twist.id === 'wild') { // extra camps on top of the usual ones
       const extra = g.map.tiles.map((t, i) => i).filter(i => { const t = g.map.tiles[i], x = i % g.map.w, y = (i / g.map.w) | 0; return t.t === 'forest' && !t.res && t.city < 0 && g.cities.every(c => U.dist(c.x, c.y, x, y) >= 4) && !G.unitAt(g, x, y); });
       const r = U.makeRng(d.seed ^ 77);
-      for (let k = 0; k < 3 && extra.length; k++) { const i = extra.splice(Math.floor(r() * extra.length), 1)[0]; g.map.tiles[i].camp = true; G.REC.mute++; const u = G.spawn(g, 'troll', -1, i % g.map.w, (i / g.map.w) | 0, null); G.REC.mute--; u.lair = i; }
+      for (let k = 0; k < 3 && extra.length; k++) { const i = extra.splice(Math.floor(r() * extra.length), 1)[0]; g.map.tiles[i].camp = 'troll'; G.REC.mute++; const u = G.spawn(g, 'troll', -1, i % g.map.w, (i / g.map.w) | 0, null); G.REC.mute--; u.lair = i; }
       g.replay.extra = 'wild';
     }
     SL.GameUI.start(g);
@@ -159,7 +159,7 @@
       const d = Daily.forDate(rep.opts.daily);
       const extra = g.map.tiles.map((t, i) => i).filter(i => { const t = g.map.tiles[i], x = i % g.map.w, y = (i / g.map.w) | 0; return t.t === 'forest' && !t.res && t.city < 0 && g.cities.every(c => U.dist(c.x, c.y, x, y) >= 4) && !G.unitAt(g, x, y); });
       const r = U.makeRng(d.seed ^ 77);
-      for (let k = 0; k < 3 && extra.length; k++) { const i = extra.splice(Math.floor(r() * extra.length), 1)[0]; g.map.tiles[i].camp = true; const u = G.spawn(g, 'troll', -1, i % g.map.w, (i / g.map.w) | 0, null); u.lair = i; }
+      for (let k = 0; k < 3 && extra.length; k++) { const i = extra.splice(Math.floor(r() * extra.length), 1)[0]; g.map.tiles[i].camp = 'troll'; const u = G.spawn(g, 'troll', -1, i % g.map.w, (i / g.map.w) | 0, null); u.lair = i; }
     }
     return g;
   };

@@ -184,7 +184,7 @@
       h('div', { class: 'col grow' },
         h('div', null, h('span', { class: 'tag ' + f.cat }, SL.CATEGORIES[f.cat]), ' ', h('i', { class: 'dim' }, f.lore)),
         h('div', null, h('b', null, 'Trait — ' + SL.TRAITS[f.trait].name + ': '), SL.TRAITS[f.trait].desc),
-        h('div', null, h('b', null, 'Starts with: '), SL.TECHS[f.tech].name, ' · ', h('b', null, 'Unique: '), f.uniqueA.name, ' (replaces ', SL.UNITS[f.uniqueA.replaces].name, '), ', f.uniqueB.name, ' (', SL.TECHS[f.uniqueB.tech].name, '), super unit ', f.superUnit.name)));
+        h('div', null, h('b', null, 'Starts with: '), SL.techName(f.id, f.tech), ' · ', h('b', null, 'Unique: '), f.uniqueA.name, ' (replaces ', SL.UNITS[f.uniqueA.replaces].name, '), ', f.uniqueB.name, ' (', SL.TECHS[f.uniqueB.tech].name, '), super unit ', f.superUnit.name)));
   }
 
   // ---------- codex ----------
@@ -204,7 +204,7 @@
         h('div', { class: 'col', style: 'gap:2px' }, h('b', null, u.name, ' ', h('span', { class: 'dim', style: 'font-weight:400;font-size:12px' }, note)), W.unitStatLine(u), h('div', null, W.abChips(u.ab))));
       right.append(h('h3', null, 'Unique units'),
         ucard(f.uniqueA, 'replaces ' + SL.UNITS[f.uniqueA.replaces].name),
-        ucard(f.uniqueB, 'needs ' + SL.TECHS[f.uniqueB.tech].name),
+        ucard(f.uniqueB, 'needs ' + SL.techName(f.id, f.uniqueB.tech)),
         ucard(f.superUnit, 'super unit · city level 5 reward'),
         h('h3', null, 'Full roster'),
         h('div', { class: 'row' }, SL.rosterFor(fid).map(t => h('div', { class: 'col', style: 'align-items:center;gap:0;width:76px', title: SL.UNITS[t].name }, W.unitPreview(t, fid, skin, 70, 64), h('span', { style: 'font-size:11px;text-align:center' }, SL.UNITS[t].name)))),
@@ -278,6 +278,8 @@
       h('b', null, 'Confirm end turn'), tog('confirmEnd'),
       h('b', null, 'Tile grid'), tog('grid'),
       h('b', null, 'Skin particle effects'), tog('fx'),
+      h('b', null, 'Glow on ready units & cities'), W.seg([[true, 'On'], [false, 'Off']], S.idleGlow !== false, v => { S.idleGlow = v; save(); }),
+      h('b', null, '3D pop-out pieces'), W.seg([[true, 'On'], [false, 'Off (faster)']], S.pop !== false, v => { S.pop = v; save(); SL.Art.popEnabled = v; }),
       h('b', null, 'Colour-blind palette'), h('div', { class: 'col', style: 'gap:4px' }, W.seg([['off', 'Off'], ['rg', 'Red–green safe'], ['by', 'Blue–yellow safe'], ['mono', 'Symbols only']], S.cb, v => { S.cb = v; save(); SL.applyA11y(); }), h('span', { class: 'dim', style: 'font-size:12px' }, 'Recolours every player with a distinct safe palette and adds a symbol (● ▲ ■ ◆ …) to cities, units and names.')),
       h('b', null, 'Text size'), W.seg([[0.9, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Larger'], [1.5, 'Huge']], S.textScale, v => { S.textScale = v; save(); SL.applyA11y(); }),
       h('b', null, 'Reduce motion'), W.seg([[false, 'Off'], [true, 'On']], S.reduceMotion, v => { S.reduceMotion = v; save(); SL.applyA11y(); }),

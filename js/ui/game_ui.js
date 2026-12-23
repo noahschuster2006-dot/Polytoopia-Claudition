@@ -171,7 +171,7 @@
     if (own) {
       const acts = h('div', { class: 'actions' });
       for (const a of G.unitActions(g, u)) {
-        acts.append(h('button', { class: 'act', disabled: !a.ok, title: a.tech && !G.has(g, u.owner, a.tech) ? 'Requires ' + SL.TECHS[a.tech].name : '', onclick: () => doUnitAction(u, a) }, a.name, a.cost ? h('span', { class: 'c' }, '★' + a.cost) : null));
+        acts.append(h('button', { class: 'act', disabled: !a.ok, title: a.tech && !G.has(g, u.owner, a.tech) ? 'Requires ' + SL.techName(g.players[u.owner].faction, a.tech) : '', onclick: () => doUnitAction(u, a) }, a.name, a.cost ? h('span', { class: 'c' }, '★' + a.cost) : null));
       }
       const hint = !u.moved || !u.attacked ? (view.attacks.length ? 'Tap a red ring to attack.' : (view.moves && view.moves.size ? 'Tap a white dot to move.' : '')) : 'This unit has finished its turn.';
       body.append(acts, h('div', { class: 'dim', style: 'font-size:12px' }, hint));
@@ -208,7 +208,7 @@
       const ups = G.cityUpgrades(g, c);
       if (ups.length) {
         const row = h('div', { class: 'actions' });
-        for (const up of ups) row.append(h('button', { class: 'act', disabled: !up.ok, title: up.desc + (G.has(g, c.owner, up.tech) ? '' : ' (requires ' + SL.TECHS[up.tech].name + ')'), onclick: () => { if (G.buyUpgrade(g, c.id, up.id)) { SL.sfx('coin'); refresh(); } } }, up.name, h('span', { class: 'c' }, '★' + up.cost)));
+        for (const up of ups) row.append(h('button', { class: 'act', disabled: !up.ok, title: up.desc + (G.has(g, c.owner, up.tech) ? '' : ' (requires ' + SL.techName(g.players[c.owner].faction, up.tech) + ')'), onclick: () => { if (G.buyUpgrade(g, c.id, up.id)) { SL.sfx('coin'); refresh(); } } }, up.name, h('span', { class: 'c' }, '★' + up.cost)));
         body.append(row);
       }
     }
@@ -221,14 +221,14 @@
     const f = SL.FACTIONS[t.biome];
     const body = h('div', { class: 'body' });
     const owner = G.terrOwner(g, t);
-    body.append(h('div', { class: 'title' }, TERR[t.t], t.res ? h('span', { class: 'chip' }, RES[t.res]) : null, t.imp ? h('span', { class: 'chip' }, SL.BUILDINGS[t.imp].name) : null, t.village ? h('span', { class: 'chip' }, 'Village') : null, t.ruin ? h('span', { class: 'chip' }, 'Ruins') : null, t.camp ? h('span', { class: 'chip wildchip' }, '⛺ Marauder camp') : null, t.road ? h('span', { class: 'chip' }, 'Road') : null, G.snowy(g, t) ? h('span', { class: 'chip' }, '❄ Snow') : null, G.inStorm(g, x, y) ? h('span', { class: 'chip' }, '⛈ Storm') : null, owner >= 0 ? ownerTag(owner) : null));
-    if (t.camp) body.append(h('div', { class: 'dim', style: 'font-size:12px' }, 'Marauders spawn raiders here every 4 turns. Move a unit onto the camp and raze it for ★' + SL.CAMP_BOUNTY + '.'));
+    body.append(h('div', { class: 'title' }, TERR[t.t], t.res ? h('span', { class: 'chip' }, RES[t.res]) : null, t.imp ? h('span', { class: 'chip' }, SL.BUILDINGS[t.imp].name) : null, t.village ? h('span', { class: 'chip' }, 'Village') : null, t.ruin ? h('span', { class: 'chip' }, 'Ruins') : null, t.camp ? h('span', { class: 'chip wildchip' }, '⛺ ' + G.campInfo(t).name) : null, t.road ? h('span', { class: 'chip' }, 'Road') : null, G.snowy(g, t) ? h('span', { class: 'chip' }, '❄ Snow') : null, G.inStorm(g, x, y) ? h('span', { class: 'chip' }, '⛈ Storm') : null, owner >= 0 ? ownerTag(owner) : null));
+    if (t.camp) { const C = G.campInfo(t); body.append(h('div', { class: 'dim', style: 'font-size:13px' }, 'Raiders (' + [...new Set(C.raid.map(r => SL.UNITS[r[0]].name))].join(', ') + ') come out every 4 turns. Move a unit onto it and raze it for ★' + C.bounty + ({ stars: ' plus a hidden stash', pop: ' and freed captives', tech: ' and stolen lore' }[C.loot] || '') + '.')); }
     if (G.snowy(g, t)) body.append(h('div', { class: 'dim', style: 'font-size:12px' }, 'Deep snow: units entering this tile stop (cold-climate factions are used to it).'));
     if (G.inStorm(g, x, y)) body.append(h('div', { class: 'dim', style: 'font-size:12px' }, 'A storm: boats entering stop, and boats inside move 1 less.'));
     body.append(h('div', { class: 'dim', style: 'font-size:12px' }, f.name + ' lands'));
     if (mine) {
       const acts = h('div', { class: 'actions' });
-      for (const a of G.tileActions(g, g.current, x, y)) acts.append(h('button', { class: 'act', disabled: !a.ok, title: a.tech && !G.has(g, g.current, a.tech) ? 'Requires ' + SL.TECHS[a.tech].name : '', onclick: () => doTile(x, y, a.id) }, a.name, a.cost ? h('span', { class: 'c' }, '★' + a.cost) : null, a.tech && !G.has(g, g.current, a.tech) ? h('span', { class: 'dim' }, '🔒') : null));
+      for (const a of G.tileActions(g, g.current, x, y)) acts.append(h('button', { class: 'act', disabled: !a.ok, title: a.tech && !G.has(g, g.current, a.tech) ? 'Requires ' + SL.techName(g.players[g.current].faction, a.tech) : '', onclick: () => doTile(x, y, a.id) }, a.name, a.cost ? h('span', { class: 'c' }, '★' + a.cost) : null, a.tech && !G.has(g, g.current, a.tech) ? h('span', { class: 'dim' }, '🔒') : null));
       if (acts.childNodes.length) body.append(acts);
       else if (owner !== g.current) body.append(h('div', { class: 'dim', style: 'font-size:12px' }, 'Outside your borders.'));
     }
@@ -322,25 +322,42 @@
     W.modal(h('div', { class: 'mbox panel' }, h('h2', null, 'Promotion — rank ' + (u.promos.length + 1)),
       h('div', { class: 'choices' }, G.promoOptions(u).map(k => h('button', { class: 'choice', onclick: () => { G.doUnitAction(g, u, 'promote', k); W.closeModal(); afterAction(); select('unit', u.x, u.y); } }, h('b', null, SL.PROMOTIONS[k].name), h('span', { class: 'dim' }, SL.PROMOTIONS[k].desc))))));
   }
+  // the research tree, as this faction sees it: its own names, costs, locked paths and exclusive tech
   function openTech() {
     if (!g) return;
     const me = cur().human ? cur() : g.players[humanView];
-    const mine = isMyTurn();
+    const mine = isMyTurn(), f = SL.FACTIONS[me.faction], tr = SL.treeFor(me.faction);
+    const roster = SL.rosterFor(me.faction);
+    const unlocks = id => { const T = SL.TECHS[id], key = T.replaces || id; return roster.filter(t => SL.UNITS[t].tech === key || SL.UNITS[t].tech === id).map(t => SL.UNITS[t]); };
+    const order = [0, 1, 2, 3, 4].sort((a, b) => (tr.fav.has(b) ? 1 : 0) - (tr.fav.has(a) ? 1 : 0) || (a === tr.weak) - (b === tr.weak) || a - b);
     const tree = h('div', { class: 'techtree' });
-    SL.BRANCHES.forEach((b, bi) => {
-      const col = h('div', { class: 'branch' }, h('h3', { style: 'background:' + U.rgba(b.color, 0.35) }, b.name));
-      const techs = Object.entries(SL.TECHS).filter(([, t]) => t.branch === bi).sort((a, b2) => a[1].tier - b2[1].tier);
-      for (const [id, t] of techs) {
-        const owned = me.techs[id], avail = !owned && G.canResearch(g, me.id, id), cost = G.techCost(g, me.id, id);
-        const fx = SL.FACTIONS[me.faction];
-        const uniq = [fx.uniqueA, fx.uniqueB].filter(u => (u.tech || SL.UNITS[u.baseType].tech) === id).map(u => u.name);
-        col.append(h('button', { class: 'tech ' + (owned ? 'owned' : avail ? 'avail' : 'locked'), style: 'margin-left:' + (t.tier - 1) * 0 + 'px', disabled: !avail || !mine,
-          onclick: () => { if (G.research(g, me.id, id)) { SL.sfx('research'); W.closeModal(); W.toast('🔬 Learned ' + t.name); refresh(); reselect(); } else W.toast('Not enough stars'); } },
-          owned ? null : h('span', { class: 'cost' }, '★' + cost), h('b', null, (t.tier > 1 ? '·'.repeat(t.tier - 1) + ' ' : '') + t.name), h('span', { class: 'dim' }, t.desc), uniq.length ? h('div', { class: 'gold', style: 'font-size:11px' }, '✦ ' + uniq.join(', ')) : null));
+    const learnedN = Object.keys(me.techs).length, visible = SL.techsFor(me.faction).length;
+    for (const bi of order) {
+      const b = SL.BRANCHES[bi];
+      const tag = tr.fav.has(bi) ? h('span', { class: 'btag fav' }, '▲ Favoured −20%') : bi === tr.weak ? h('span', { class: 'btag weak' }, '▼ Weak +25%') : null;
+      const col = h('div', { class: 'branch' + (tr.fav.has(bi) ? ' favb' : '') }, h('h3', { style: 'background:linear-gradient(180deg,' + U.rgba(b.color, 0.75) + ',' + U.rgba(b.color, 0.35) + ')' }, h('span', { class: 'bicon' }, b.icon), ' ', tr.branchNames[bi], tag));
+      for (let tier = 1; tier <= SL.TECH_TIERS; tier++) {
+        const ids = SL.techsFor(me.faction).filter(id => SL.TECHS[id].branch === bi && SL.TECHS[id].tier === tier);
+        if (!ids.length) continue;
+        const row = h('div', { class: 'trow' }, h('span', { class: 'tier' }, ['I', 'II', 'III', 'IV', 'V'][tier - 1]));
+        for (const id of ids) {
+          const t = SL.TECHS[id], owned = me.techs[id], why = G.techBlocked(g, me.id, id), avail = !owned && G.canResearch(g, me.id, id), cost = G.techCost(g, me.id, id);
+          const name = SL.techName(me.faction, id), units = unlocks(id);
+          const cls = 'tech ' + (owned ? 'owned' : why ? 'barred' : avail ? 'avail' : 'locked') + (t.faction ? ' excl' : '');
+          row.append(h('button', { class: cls, disabled: !avail || !mine, title: why === 'locked' ? 'The ' + f.name + ' never walk this path.' : '',
+            onclick: () => { if (G.research(g, me.id, id)) { SL.sfx('research'); W.closeModal(); W.toast('🔬 Learned ' + name); refresh(); reselect(); } else W.toast('Not enough stars'); } },
+            owned ? h('span', { class: 'cost ok' }, '✔') : why ? h('span', { class: 'cost' }, '🔒') : h('span', { class: 'cost' }, '★' + cost),
+            h('b', null, name), t.faction ? h('div', { class: 'excltag' }, '✦ ' + f.name + ' only') : null,
+            h('span', { class: 'dim' }, why === 'locked' ? 'Closed to the ' + f.name + '.' : t.desc),
+            units.length ? h('div', { class: 'tunits' }, units.map(u => h('span', { class: 'uchip' }, u.name))) : null));
+        }
+        col.append(row);
       }
       tree.append(col);
-    });
-    W.modal(h('div', { class: 'mbox panel wide' }, h('h2', null, 'Technology'), h('div', { class: 'dim', style: 'text-align:center' }, 'You have ★' + me.stars + '. Costs rise with each city you own.'), tree, h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn', onclick: W.closeModal }, 'Close'))));
+    }
+    W.modal(h('div', { class: 'mbox panel wide techbox' }, h('h2', null, f.name + ' Research'),
+      h('div', { class: 'techhead' }, h('span', { class: 'pill' }, '★ ' + me.stars), h('span', { class: 'pill' }, '🔬 ' + learnedN + ' / ' + visible + ' learned'), h('span', { class: 'dim' }, 'Costs rise with each city you own.')),
+      tree, h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn', onclick: W.closeModal }, 'Close'))));
   }
   function openStats() {
     const rows = g.players.map(p => ({ p, s: G.score(g, p.id), c: g.cities.filter(c => c.owner === p.id).length, u: g.units.filter(u => u.owner === p.id).length })).sort((a, b) => b.s - a.s);
@@ -352,9 +369,17 @@
       h('div', { class: 'dim', style: 'text-align:center' }, G.MODES[g.mode].name + ' · ' + G.DIFFICULTY[g.difficulty].name + ' · ' + (SL.MAP_TYPES[g.mapType] ? SL.MAP_TYPES[g.mapType].name : 'Custom map')),
       h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn', onclick: W.closeModal }, 'Close'))));
   }
+  // the soundtrack: what is playing, and buttons to step through the 40 arrangements
+  function musicStrip() {
+    const name = h('b', { class: 'grow', style: 'text-align:center' });
+    const upd = () => { const v = SL.music.nowPlaying; name.textContent = SL.settings.music ? (v ? '♪ ' + v.name + '  ·  ' + (v.id + 1) + '/40' : '♪ …') : '♪ Music is off'; };
+    upd(); SL.music.onTrack = upd;
+    return h('div', { class: 'row musicstrip' }, h('button', { class: 'btn small', title: 'Previous track', onclick: () => { SL.music.prev(); upd(); } }, '⏮'), name, h('button', { class: 'btn small', title: 'Next track', onclick: () => { SL.music.next(); upd(); } }, '⏭'));
+  }
   function openMenu() {
     const menu = h('div', { class: 'mbox panel', style: 'width:min(380px,92vw)' }, h('h2', null, 'Paused'),
       h('button', { class: 'btn primary', onclick: W.closeModal }, 'Resume'),
+      musicStrip(),
       h('button', { class: 'btn', onclick: () => { const name = 'Turn ' + g.turn + ' · ' + SL.FACTIONS[g.players[humanView].faction].name + ' · ' + new Date().toLocaleTimeString(); if (SL.saves.put(name, g)) W.toast('💾 Saved'); else W.toast('Save failed (storage full?)'); W.closeModal(); } }, '💾 Save Game'),
       h('button', { class: 'btn', onclick: () => { W.closeModal(); SL.Menus.loadGame(() => { W.show(null); }); } }, 'Load Game'),
       h('button', { class: 'btn', onclick: () => W.modal(h('div', { class: 'mbox panel' }, h('h2', null, 'Settings'), SL.Menus.settingsBody(), h('button', { class: 'btn', onclick: openMenu }, 'Back'))) }, '⚙ Settings'),

@@ -61,8 +61,43 @@
     serpent:  M('Sea Serpent', 12, 2.5, 1, 2, 1, ['swim', 'dash'], { body: 'serpent' }, { bounty: 4, water: true }),
     drake:    M('Wild Drake', 14, 3, 1.5, 2, 1, ['fly', 'dash'], { body: 'beast', kind: 'drake', big: true }, { bounty: 6 }),
   });
-  SL.WILD_TYPES = ['wolf', 'marauder', 'troll', 'serpent', 'drake'];
+  Object.assign(SL.UNITS, {
+    bandit:     M('Forest Bandit', 9, 2, 1, 1, 2, ['dash', 'stealth'], { weapon: 'bow', head: 'hood' }, { bounty: 3 }),
+    pirate:     M('Pirate', 10, 2.5, 1, 1, 1, ['dash', 'swim'], { weapon: 'sabre', head: 'tricorn' }, { bounty: 3 }),
+    cavebear:   M('Cave Bear', 16, 3, 1.5, 1, 1, ['charge'], { body: 'beast', kind: 'bear', big: true }, { bounty: 5 }),
+    goblin:     M('Goblin', 6, 1.5, 1, 2, 1, ['dash', 'sneak'], { weapon: 'dagger', head: 'ears', small: true, tint: '#7aa04a' }, { bounty: 2 }),
+    gobbomber:  M('Goblin Bomber', 6, 1, 0.5, 1, 1, ['explode', 'dash'], { weapon: 'bomb', head: 'goggles', small: true, tint: '#7aa04a' }, { bounty: 2 }),
+    cultist:    M('Cultist', 9, 2, 1, 1, 2, ['poison'], { weapon: 'orb', robe: true, head: 'hood', glow: '#b05aff' }, { bounty: 3 }),
+    shade:      M('Shade', 10, 2.5, 1, 2, 1, ['sneak', 'lifesteal'], { body: 'spirit', tint: '#6a4aa0' }, { bounty: 4 }),
+    frostraider:M('Frost Raider', 11, 2.5, 1.5, 1, 1, ['freeze'], { weapon: 'axe', head: 'fur' }, { bounty: 4 }),
+    icewolf:    M('Ice Wolf', 9, 2, 1, 2, 1, ['dash'], { body: 'beast', kind: 'wolf', tint: '#cfe8f8' }, { bounty: 2 }),
+    sandraider: M('Sand Raider', 10, 2, 1, 2, 1, ['dash', 'escape'], { weapon: 'sabre', mount: 'camel', head: 'turban' }, { bounty: 4 }),
+    scorpion:   M('Giant Scorpion', 12, 2.5, 2, 1, 1, ['poison'], { body: 'beast', kind: 'scorpion' }, { bounty: 4 }),
+    witch:      M('Bog Witch', 8, 2, 1, 1, 2, ['poison'], { weapon: 'orb', robe: true, head: 'witch', glow: '#7aff6a' }, { bounty: 4 }),
+    boglurker:  M('Bog Lurker', 14, 2.5, 1.5, 1, 1, ['swim', 'regen'], { body: 'beast', kind: 'lizard', big: true, tint: '#4a6a3a' }, { bounty: 4 }),
+    ogre:       M('Ogre', 20, 3, 2, 1, 1, ['trample'], { body: 'giant', weapon: 'club' }, { bounty: 7 }),
+    skeleton:   M('Restless Bones', 8, 2, 1, 1, 1, ['dash'], { weapon: 'sword', bone: true, head: 'skull' }, { bounty: 2 }),
+    wraith:     M('Barrow Wraith', 12, 3, 1, 2, 1, ['lifesteal', 'fly'], { body: 'spirit', tint: '#9ad0c0' }, { bounty: 5 }),
+  });
+  SL.WILD_TYPES = ['wolf', 'marauder', 'troll', 'serpent', 'drake', 'bandit', 'pirate', 'cavebear', 'goblin', 'gobbomber', 'cultist', 'shade', 'frostraider', 'icewolf', 'sandraider', 'scorpion', 'witch', 'boglurker', 'ogre', 'skeleton', 'wraith'];
   SL.CAMP_BOUNTY = 6;
+  // Camp types. guard: who holds it. raid: [unit, from turn] called every few rounds.
+  // where: the land it likes (climate of the biome or terrain). loot: what razing it gives on top of stars.
+  SL.CAMPS = {
+    marauder: { name: 'Marauder Camp', guard: ['marauder', 'wolf'], raid: [['marauder', 0], ['wolf', 0], ['troll', 8], ['drake', 16]], bounty: 6, where: 'any', loot: null },
+    bandit:   { name: 'Bandit Hideout', guard: ['bandit'], raid: [['bandit', 0], ['marauder', 6]], bounty: 7, where: 'forest', loot: 'stars' },
+    pirate:   { name: 'Pirate Cove', guard: ['pirate'], raid: [['pirate', 0], ['serpent', 10]], bounty: 8, where: 'coast', loot: 'stars' },
+    den:      { name: 'Beast Den', guard: ['cavebear', 'wolf'], raid: [['wolf', 0], ['cavebear', 6]], bounty: 5, where: 'forest', loot: 'pop' },
+    troll:    { name: 'Troll Cave', guard: ['troll'], raid: [['troll', 0], ['ogre', 12]], bounty: 9, where: 'mountain', loot: 'stars' },
+    goblin:   { name: 'Goblin Warren', guard: ['goblin', 'gobbomber'], raid: [['goblin', 0], ['gobbomber', 4]], bounty: 5, where: 'any', loot: 'stars' },
+    cult:     { name: 'Cultist Circle', guard: ['cultist', 'shade'], raid: [['cultist', 0], ['shade', 8]], bounty: 6, where: 'dead', loot: 'tech' },
+    frost:    { name: 'Frost Raider Camp', guard: ['frostraider', 'icewolf'], raid: [['icewolf', 0], ['frostraider', 4]], bounty: 7, where: 'cold', loot: 'stars' },
+    sand:     { name: 'Sand Raider Tents', guard: ['sandraider', 'scorpion'], raid: [['sandraider', 0], ['scorpion', 6]], bounty: 7, where: 'hot', loot: 'stars' },
+    witch:    { name: 'Witch Hut', guard: ['witch', 'boglurker'], raid: [['boglurker', 0], ['witch', 6]], bounty: 6, where: 'wet', loot: 'tech' },
+    barrow:   { name: 'Haunted Barrow', guard: ['skeleton', 'wraith'], raid: [['skeleton', 0], ['wraith', 10]], bounty: 7, where: 'any', loot: 'pop' },
+    ogre:     { name: 'Ogre Stronghold', guard: ['ogre'], raid: [['marauder', 0], ['ogre', 10]], bounty: 10, where: 'field', loot: 'stars' },
+  };
+  SL.campOf = t => (t && t.camp) ? (SL.CAMPS[t.camp] ? t.camp : 'marauder') : null;
 
   // ---------------- seasons and weather ----------------
   SL.SEASON_LEN = 4; // turns per season

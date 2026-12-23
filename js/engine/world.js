@@ -336,7 +336,12 @@
         G.T(g, x, y).camp = true; camps.push(i);
       }
     }
-    for (const ci of camps) { const x = ci % w, y = (ci / w) | 0; if (!G.unitAt(g, x, y)) { const u = G.spawn(g, G.rand(g) < 0.5 ? 'marauder' : 'wolf', -1, x, y, null); u.lair = ci; } }
+    // each camp takes the type that suits its land
+    for (const ci of camps) { const t = g.map.tiles[ci]; if (t.camp === true || !SL.CAMPS[t.camp]) t.camp = G.pickCamp(g, ci % w, (ci / w) | 0); }
+    for (const ci of camps) {
+      const x = ci % w, y = (ci / w) | 0, C = SL.CAMPS[g.map.tiles[ci].camp];
+      if (!G.unitAt(g, x, y)) { const u = G.spawn(g, C.guard[(G.rand(g) * C.guard.length) | 0], -1, x, y, null); u.lair = ci; }
+    }
     // a few sea serpents patrol the deep
     const oceans = g.map.tiles.map((t, i) => t.t === 'ocean' ? i : -1).filter(i => i >= 0 && far(i % w, (i / w) | 0, 4));
     const nSea = Math.min(3, Math.floor(oceans.length / 70));
@@ -346,6 +351,22 @@
       const u = G.spawn(g, 'serpent', -1, i % w, (i / w) | 0, null); u.lair = i;
     }
   };
+  // which camp type fits a tile: cold, hot, dead, wet, coastal, mountain-side or forest land
+  G.pickCamp = function (g, x, y) {
+    const t = G.T(g, x, y), cl = SL.climateOf(t.biome), f = SL.FACTIONS[t.biome];
+    const nb = U.neighbors(x, y, g.map.w, g.map.h).map(([a, b]) => G.T(g, a, b));
+    const ok = [];
+    const dead = f && (f.cat === 'evil' || ['dead', 'bone', 'mushroom', 'ashen'].includes(f.biome.tree));
+    const wet = f && ['willow', 'mushroom', 'jungle', 'bamboo'].includes(f.biome.tree);
+    for (const id in SL.CAMPS) {
+      const w = SL.CAMPS[id].where;
+      if (w === 'any' || (w === 'forest' && t.t === 'forest') || (w === 'field' && t.t === 'field') || (w === 'cold' && cl === 'cold') || (w === 'hot' && cl === 'hot')
+        || (w === 'dead' && dead) || (w === 'wet' && wet) || (w === 'coast' && nb.some(o => G.isWater(o))) || (w === 'mountain' && nb.some(o => o.t === 'mountain')))
+        ok.push(id, ...(['any', 'coast', 'field'].includes(w) ? [] : [id])); // camps tied to rarer land are twice as likely
+    }
+    return ok[(G.rand(g) * ok.length) | 0] || 'marauder';
+  };
+  G.campInfo = t => SL.CAMPS[SL.campOf(t)] || null;
   function wildTargets(g, u, s) {
     return g.units.filter(o => o.owner >= 0 && U.dist(o.x, o.y, u.x, u.y) <= s.rng && !G.hidden(g, -1, o));
   }
@@ -358,11 +379,15 @@
     if (g.turn > 2 && g.turn % 4 === 0 && !g.tameWilds) {
       for (let i = 0; i < g.map.tiles.length; i++) {
         if (!g.map.tiles[i].camp) continue;
+        const C = G.campInfo(g.map.tiles[i]);
         const x = i % w, y = (i / w) | 0;
         if (g.units.filter(u => u.owner < 0 && u.lair === i).length >= 2) continue;
         const pos = G.unitAt(g, x, y) ? G.freeNear(g, x, y) : [x, y];
         if (!pos) continue;
-        const type = g.turn >= 16 && G.rand(g) < 0.25 ? 'drake' : g.turn >= 8 && G.rand(g) < 0.4 ? 'troll' : G.rand(g) < 0.5 ? 'wolf' : 'marauder';
+        const pool = C.raid.filter(r => g.turn >= r[1]);
+        // later arrivals are favoured once they unlock
+        let type = pool[0][0];
+        for (let k = pool.length - 1; k >= 0; k--) if (k === 0 || G.rand(g) < 0.35) { type = pool[k][0]; break; }
         REC.mute++; const nu = G.spawn(g, type, -1, pos[0], pos[1], null); REC.mute--;
         nu.lair = i; nu.raider = true;
         yield { type: 'spawn', uid: nu.id, x: pos[0], y: pos[1] };

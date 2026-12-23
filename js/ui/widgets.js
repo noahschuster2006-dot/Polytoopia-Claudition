@@ -74,7 +74,7 @@
       // showcase loop: every few seconds the unit hops and swings its weapon
       const cyc = (t + (fid.length * 0.37)) % 3.6, pose = {};
       if (cyc < 0.55 && !opts.boat) { const k = cyc / 0.55; pose.arm = k < 0.4 ? -1.8 * (k / 0.4) : -1.8 + 3 * Math.min(1, (k - 0.4) / 0.25) * (1 - Math.max(0, (k - 0.65) / 0.35)); pose.hop = Math.sin(k * Math.PI) * 4; pose.lean = k < 0.4 ? -0.15 * k / 0.4 : 0.15 * (1 - k); }
-      SL.Art.drawUnit(ctx, cw / 2, ch * 0.88, sc, { type, faction: fid, skin, t, boat: opts.boat, pose });
+      SL.Art.drawUnitPop(ctx, cw / 2, ch * 0.88, sc, { type, faction: fid, skin, t, boat: opts.boat, pose }, window.devicePixelRatio || 1);
     };
     return skin.legendary || opts.live ? W.liveCanvas(w, h2, draw) : W.canvas(w, h2, (c, a, b) => draw(c, a, b, 0));
   };
@@ -97,7 +97,7 @@
       SL.Art.drawLandBlock(ctx, cw * 0.5, ch * 0.62, s * 1.2, skin.ground, 1);
       SL.Art.drawTree(ctx, cw * 0.14, ch * 0.62, s * 0.9, skin.tree, skin.treeColor);
       SL.Art.drawCity(ctx, cw * 0.62, ch * 0.6, s, { style: f.city, level: 3, primary: skin.primary, secondary: skin.secondary, capital: true, legendary: skin.legendary, aura: skin.aura, deco: skin.deco, t, ground: skin.ground });
-      SL.Art.drawUnit(ctx, cw * 0.33, ch * 0.86, s * 1.25, { type: f.uniqueA.id, faction: fid, skin, t });
+      SL.Art.drawUnitPop(ctx, cw * 0.33, ch * 0.86, s * 1.25, { type: f.uniqueA.id, faction: fid, skin, t }, window.devicePixelRatio || 1);
       if (skin.legendary && skin.fx) {
         if (Math.random() < 0.25) parts.push(SL.Art.fxSpawn(skin.fx, cw * 0.45, ch * 0.75, s, skin.aura));
         for (const p of parts) { p.age += 0.016; p.x += (p.vx || 0) * 0.016; p.y += (p.vy || 0) * 0.016; SL.Art.drawParticle(ctx, p, s); }
