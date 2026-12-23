@@ -23,7 +23,7 @@ fs.mkdirSync(path.join(stage, 'game'), { recursive: true });
 fs.writeFileSync(path.join(stage, 'package.json'), JSON.stringify({
   name: pkg.name, productName: pkg.productName, version: pkg.version, description: pkg.description, main: 'main.js',
 }, null, 2));
-for (const f of ['main.js', 'icon.png']) fs.copyFileSync(path.join(here, f), path.join(stage, f));
+for (const f of ['main.js', 'shortcuts.js', 'icon.png']) fs.copyFileSync(path.join(here, f), path.join(stage, f));
 fs.copyFileSync(path.join(root, 'index.html'), path.join(stage, 'game', 'index.html'));
 for (const d of ['css', 'js']) fs.cpSync(path.join(root, d), path.join(stage, 'game', d), { recursive: true });
 
@@ -63,6 +63,13 @@ fs.writeFileSync(path.join(appDir, 'README.txt'), [
   '     (Do not run it from inside the zip.)',
   '  2. Double-click Shardlands.exe.',
   '',
+  'Shortcuts',
+  '  The first time the game opens it adds two shortcuts to your Desktop and Start menu:',
+  '    Shardlands            - opens the game app',
+  '    Shardlands (Browser)  - opens the game in your web browser',
+  '  Delete any you do not want; they will not come back. If you move this folder,',
+  '  open Shardlands.exe from the new place once and the shortcuts follow it.',
+  '',
   'First launch',
   '  Windows may show "Windows protected your PC", because the game is not from a',
   '  registered publisher. Click "More info", then "Run anyway". It only asks once.',
@@ -70,8 +77,6 @@ fs.writeFileSync(path.join(appDir, 'README.txt'), [
   'Tips',
   '  F11 switches full screen on and off.',
   '  The game runs offline. Saves and settings are kept in %APPDATA%\\Shardlands.',
-  '  To make a desktop shortcut: right-click Shardlands.exe > Show more options >',
-  '  Send to > Desktop (create shortcut).',
   '',
   'Backup',
   '  If the app will not start, double-click "Play in browser.html" to play the same',

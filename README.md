@@ -12,7 +12,7 @@ There is no build step and nothing to install: open `index.html` in a modern bro
 cd desktop && npm install && npm run build:win
 ```
 
-The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`: unzip it and double-click `Shardlands.exe`.
+The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`: unzip it and double-click `Shardlands.exe`. On its first launch the app adds two shortcuts to the Desktop and Start menu, **Shardlands** (the app) and **Shardlands (Browser)** (the same game in the default web browser); see `desktop/shortcuts.js`.
 
 ## Features
 

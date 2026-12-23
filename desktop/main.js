@@ -2,6 +2,11 @@
 // Saves and settings live in the app's own data folder (%APPDATA%\Shardlands on Windows).
 const { app, BrowserWindow, Menu, session, shell } = require('electron');
 const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const { ensureShortcuts } = require('./shortcuts');
+
+const APP_ID = 'Shardlands.Game';
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
@@ -63,6 +68,21 @@ app.on('second-instance', () => {
 app.whenReady().then(() => {
   // fully offline: no spell-check dictionary downloads
   session.defaultSession.setSpellCheckerEnabled(false);
+  if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
   createWindow();
+  // first launch on Windows: Desktop and Start menu shortcuts for the app and for the browser version
+  if (app.isPackaged && process.platform === 'win32') {
+    setTimeout(() => {
+      try {
+        ensureShortcuts({
+          platform: process.platform, exePath: process.execPath, appId: APP_ID,
+          gameIndex: path.join(__dirname, 'game', 'index.html'),
+          desktopDir: app.getPath('desktop'),
+          startMenuDir: path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+          tempDir: os.tmpdir(), dataDir: app.getPath('userData'), fs, shell,
+        });
+      } catch (e) { /* shortcuts are a nicety; never stop the game over them */ }
+    }, 1500);
+  }
 });
 app.on('window-all-closed', () => app.quit());
