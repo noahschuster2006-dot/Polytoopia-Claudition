@@ -837,7 +837,9 @@
   // ================= search =================
   function buildIndex() {
     const ix = [];
-    const add = (title, kind, id, arg, anchor, text, w) => ix.push({ title, kind, id, arg, anchor, t: title.toLowerCase(), x: (title + ' ' + (text || '')).toLowerCase(), w: w || 0 });
+    const add = (title, kind, id, arg, anchor, text, w) => { const raw = title + ' ' + (text || ''); ix.push({ title, kind, id, arg, anchor, t: title.toLowerCase(), raw, x: raw.toLowerCase(), w: w || 0 }); };
+    // readable text of a block: every piece of text separated by a space, as it reads on the page
+    const textOf = el => { const out = []; const walk = n => { if (n.nodeType === 3) { const t = n.nodeValue.trim(); if (t) out.push(t); } else for (const c of n.childNodes) walk(c); }; walk(el); return out.join(' ').replace(/\s+([,.;:)!?])/g, '$1').replace(/\(\s+/g, '('); };
     indexing = true;
     try {
       for (const p of PAGES) {
@@ -849,8 +851,8 @@
         const flush = () => { if (sec && sec.h !== p.title) add(sec.h, p.title, p.id, null, sec.a, sec.x, 2); };
         for (const c of el.children) {
           if (c.tagName === 'H2' || c.tagName === 'H3') { flush(); sec = { h: c.textContent, a: c.id.replace(/^wk-/, ''), x: '' }; }
-          else if (sec) sec.x += ' ' + c.textContent;
-          else sec = { h: p.title, a: null, x: c.textContent };
+          else if (sec) sec.x += ' · ' + textOf(c);
+          else sec = { h: p.title, a: null, x: textOf(c) };
         }
         flush();
       }
@@ -902,8 +904,10 @@
   function snippet(e, q) {
     const i = e.x.indexOf(q.toLowerCase().split(/\s+/)[0], e.title.length);
     if (i < 0 || e.x.length <= e.title.length + 1) return '';
-    const s = Math.max(e.title.length + 1, i - 50);
-    return (s > e.title.length + 1 ? '…' : '') + e.x.slice(s, s + 140).trim() + '…';
+    let s = Math.max(e.title.length + 1, i - 50);
+    const sp = e.raw.lastIndexOf(' ', s); if (sp > e.title.length && i - sp < 70) s = sp + 1; // start on a word
+    const end = s + 150, cut = end < e.raw.length;
+    return (s > e.title.length + 1 ? '…' : '') + e.raw.slice(s, end).replace(/^[\s·]+/, '').trim() + (cut ? '…' : '');
   }
   function showResults(q) {
     const r = find(q);
