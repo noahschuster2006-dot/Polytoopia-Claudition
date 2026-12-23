@@ -12,24 +12,37 @@
     main.mode = m;
     document.body.classList.toggle('menumode', m === 'menu' || m === 'splash');
     document.getElementById('hud').classList.toggle('hidden', m !== 'game' && m !== 'editor');
-    if (m === 'menu' || m === 'splash') startDemo();
-    else demo = null;
+    if (m === 'menu' || m === 'splash') { if (!demo) startDemo(); }
+    else { demo = null; prep = null; }
   };
-  function startDemo() {
+  // the menu backdrop is a live AI game; a new one is prepared a turn per frame while the old one
+  // keeps playing, so restarting it never freezes the menu
+  let prep = null;
+  function newDemo() {
     const r = Math.random;
     const facs = U.shuffle(r, SL.FACTION_LIST.map(f => f.id)).slice(0, 5);
-    demo = G.newGame({ mode: 'domination', size: 14, mapType: U.pick(r, ['continents', 'pangea', 'lakes', 'archipelago']), difficulty: 'hard', players: facs.map((f, i) => ({ faction: f, skin: i < 2 ? 5 : U.randInt(r, 0, 4) })) });
-    for (let k = 0; k < 6 * 5; k++) { SL.AI.runTurn(demo, demo.current); G.endTurn(demo); }
+    return G.newGame({ mode: 'domination', size: 14, mapType: U.pick(r, ['continents', 'pangea', 'lakes', 'archipelago']), difficulty: 'hard', players: facs.map((f, i) => ({ faction: f, skin: i < 2 ? 5 : U.randInt(r, 0, 4) })) });
+  }
+  function showDemo(d) {
+    demo = d; prep = null;
     view.setGame(demo, null); view.sound = false; view.fit(); view.cam.z *= 1.35;
     demoIt = null;
   }
+  function startDemo() {
+    if (demo && main.mode !== 'game') { if (!prep) prep = { g: newDemo(), left: 6 * 5 }; return; }
+    const d = newDemo();
+    for (let k = 0; k < 2 * 5; k++) { SL.AI.runTurn(d, d.current); G.endTurn(d); }
+    showDemo(d);
+  }
   function demoStep(dt) {
     if (!demo) return;
+    if (prep) { SL.AI.runTurn(prep.g, prep.g.current); G.endTurn(prep.g); if (--prep.left <= 0) showDemo(prep.g); }
     demoTimer += dt;
     view.cam.x += Math.sin(performance.now() / 9000) * 0.25;
     if (demoTimer < 0.45) return;
     demoTimer = 0;
-    if (demo.over || demo.turn > 70) return startDemo();
+    if ((demo.over || demo.turn > 70) && !prep) return startDemo();
+    if (prep) return;
     if (!demoIt) demoIt = SL.AI.turn(demo, demo.current);
     for (let k = 0; k < 3; k++) {
       const r = demoIt.next();
@@ -40,11 +53,31 @@
     }
   }
 
+  // automatic resolution: when frames keep coming too slowly, the map is drawn at a lower pixel
+  // density; it steps back up when there is headroom, and stops trying if that keeps failing
+  const res = { ema: 16, slow: 0, fast: 0, lastDown: -1e9, fails: 0 };
+  function autoRes(dt, now) {
+    if (SL.settings.autoRes === false || document.hidden || dt > 0.25 || main.mode === 'splash') return;
+    res.ema += (dt * 1000 - res.ema) * 0.05;
+    if (res.ema > 25) { res.slow += dt; res.fast = 0; }
+    else if (res.ema < 18.5) { res.fast += dt; res.slow = Math.max(0, res.slow - dt); }
+    else { res.slow = Math.max(0, res.slow - dt * 0.5); res.fast = 0; }
+    const cur = view.resScale || 1;
+    if (res.slow > 2 && cur > view.minResScale() + 1e-3) {
+      if (now - res.lastUp < 12000) res.fails++;
+      view.resScale = Math.max(view.minResScale(), cur * 0.85); view.resize(); res.slow = 0; res.ema = 18; res.lastDown = now;
+    } else if (res.fast > 8 && cur < 1 && res.fails < 2 && now - res.lastDown > 20000) {
+      view.resScale = Math.min(1, cur / 0.85); view.resize(); res.fast = 0; res.lastUp = now;
+    }
+  }
+  main.res = res;
+
   let lastT = performance.now();
   function frame(now) {
     const dt = (now - lastT) / 1000; lastT = now;
+    autoRes(dt, now);
     if (main.mode === 'menu') demoStep(dt);
-    if (main.mode !== 'splash') view.render(now);
+    view.render(now); // also under the splash screen, so the menu's sprites are baked before it shows
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

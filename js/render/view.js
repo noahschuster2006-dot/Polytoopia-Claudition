@@ -28,8 +28,10 @@
       this.windA = Math.random() * 6;
       this.resize();
     }
+    // lowest resolution the automatic setting may drop to (never below 1:1 on a high-DPI screen)
+    minResScale() { const n = Math.min(2, window.devicePixelRatio || 1); return n >= 1.25 ? 1 / n : 0.85; }
     resize() {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = Math.min(2, window.devicePixelRatio || 1) * (this.resScale || 1);
       const r = this.cv.getBoundingClientRect();
       this.dpr = dpr; this.W = r.width; this.H = r.height;
       this.cv.width = Math.round(r.width * dpr); this.cv.height = Math.round(r.height * dpr);
@@ -576,13 +578,17 @@
       const I = this.wxI, W = this.W, H = this.H;
       // a gentle colour grade per season
       const se = this.g && this.g.flags && this.g.flags.weather !== false && G.season(this.g);
-      const GR = { spring: 'rgba(255,240,220,0.05)', summer: 'rgba(255,214,140,0.07)', autumn: 'rgba(230,140,60,0.08)', winter: 'rgba(150,190,255,0.09)' };
-      if (se && GR[se.id]) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = GR[se.id].replace(/[\d.]+\)$/, m => (parseFloat(m) * 3).toFixed(2) + ')'); ctx.fillRect(0, 0, W, H); ctx.restore(); }
-      const tint = I.rain > 0.02 ? 'rgba(18,28,46,' + (0.2 * I.rain).toFixed(3) + ')' : null;
-      if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, 0, W, H); }
-      if (I.dust > 0.05) { ctx.fillStyle = 'rgba(214,170,100,' + (0.04 * I.dust).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
-      if (I.ash > 0.05) { ctx.fillStyle = 'rgba(70,30,28,' + (0.07 * I.ash).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
-      if (I.snow > 0.05) { ctx.fillStyle = 'rgba(225,236,250,' + (0.05 * I.snow).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+      // whole-screen colour washes (season grade, rain gloom, dust, ash, snow glare, lightning) are
+      // combined into one colour on a CSS overlay above the canvas: composited, not painted per pixel
+      const GR = { spring: [255, 240, 220, 0.06], summer: [255, 214, 140, 0.08], autumn: [230, 140, 60, 0.09], winter: [150, 190, 255, 0.1] };
+      const layers = [];
+      if (se && GR[se.id]) layers.push(GR[se.id]);
+      if (I.rain > 0.02) layers.push([18, 28, 46, 0.2 * I.rain]);
+      if (I.dust > 0.05) layers.push([214, 170, 100, 0.04 * I.dust]);
+      if (I.ash > 0.05) layers.push([70, 30, 28, 0.07 * I.ash]);
+      if (I.snow > 0.05) layers.push([225, 236, 250, 0.05 * I.snow]);
+      if (this.flashA > 0) layers.push([235, 242, 255, this.flashA]);
+      this.setTint(layers);
       if (this.wx.length) {
         ctx.save(); ctx.lineCap = 'round';
         ctx.strokeStyle = 'rgba(200,220,245,0.45)'; ctx.lineWidth = 1.1; ctx.beginPath();
@@ -600,11 +606,16 @@
         for (const p of this.wx) {
           if (p.k === 'mote') { ctx.globalAlpha = 0.5 * Math.sin(Math.PI * p.age / p.life); ctx.fillStyle = '#f0d8a8'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); }
           else if (p.k === 'ash') { ctx.globalAlpha = 0.7; ctx.fillStyle = '#5a5250'; ctx.fillRect(p.x, p.y, p.r * 1.6, p.r); }
-          else if (p.k === 'emb') { ctx.globalAlpha = 0.9 * (1 - p.age / p.life); ctx.fillStyle = '#ff9a3a'; ctx.shadowColor = '#ff6a1a'; ctx.shadowBlur = 6; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0; }
+          else if (p.k === 'emb') { const al = 0.9 * (1 - p.age / p.life); ctx.globalAlpha = al * 0.3; ctx.fillStyle = '#ff6a1a'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 2.6, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = al; ctx.fillStyle = '#ff9a3a'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); }
         }
         ctx.restore();
       }
-      if (this.flashA > 0) { ctx.fillStyle = 'rgba(235,242,255,' + this.flashA.toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+    }
+    setTint(layers) {
+      let r = 0, gg = 0, b = 0, a = 0;
+      for (const [lr, lg, lb, la0] of layers || []) { const la = Math.max(0, Math.min(1, la0)), na = la + a * (1 - la); if (na <= 0) continue; r = (lr * la + r * a * (1 - la)) / na; gg = (lg * la + gg * a * (1 - la)) / na; b = (lb * la + b * a * (1 - la)) / na; a = na; }
+      const css = a > 0.004 ? 'rgba(' + (r | 0) + ',' + (gg | 0) + ',' + (b | 0) + ',' + a.toFixed(3) + ')' : 'transparent';
+      if (css !== this._tintCss) { this._tintCss = css; const el = typeof document !== 'undefined' && document.getElementById('wxtint'); if (el) el.style.background = css; }
     }
 
     // =================== fog of war ===================
@@ -645,7 +656,7 @@
       return (this._mp = { c, pat: null });
     }
     drawFogDim(ctx, F) {
-      ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
       ctx.transform(A.TW / 2, A.TH / 2, -A.TW / 2, A.TH / 2, 0, A.DEPTH * 0.5);
       ctx.drawImage(F.dim.c, -0.5, -0.5);
       ctx.restore();
@@ -673,10 +684,16 @@
     // =================== sprite cache for static tile blocks ===================
     // Each distinct block (ground colour x shade variant, or water depth) is rasterised once at the
     // current zoom and stamped with drawImage: far cheaper than re-filling ~900 tile paths per frame.
+    // may another sprite be baked this frame? (if not, the caller uses the one from the last zoom size)
+    bakeOk(key) {
+      if (this.bakeBudget > 0 && performance.now() < (this.bakeUntil || 0)) { this.bakeBudget--; return null; }
+      return this.oldSprites ? this.oldSprites.get(key) : null;
+    }
     sprite(kind, col, seed) {
       const sc = this.spriteScale;
       const key = kind + '|' + col + '|' + (kind === 'land' ? seed % 7 : 0);
       let c = this.sprites.get(key);
+      if (!c) { const old = this.bakeOk(key); if (old) return old; }
       if (!c) {
         const hw = A.TW / 2, hh = A.TH / 2, pad = 3, W = (A.TW + pad * 2), H = (A.TH + A.DEPTH + pad * 2 + 6);
         c = document.createElement('canvas'); c.width = Math.ceil(W * sc); c.height = Math.ceil(H * sc);
@@ -700,7 +717,7 @@
         this.bakeBudget--;
         c = A.popBake(this.spriteScale, box, (b, x, y) => draw(b, x, y, f / frames * period), opt);
         this.sprites.set(k, c); this.sprites.set(key + '#last', c);
-        if (this.sprites.size > 2400) this.sprites = new Map();
+        if (this.sprites.size > 3000) { let n = 0; for (const key of this.sprites.keys()) { this.sprites.delete(key); if (++n >= 800) break; } } // drop the oldest quarter, never everything at once
       }
       return c;
     }
@@ -708,6 +725,7 @@
     treeSprite(kind, col, size, dark) {
       const key = 'tree|' + kind + '|' + col + '|' + size + '|' + dark;
       let c = this.sprites.get(key);
+      if (!c) { const old = this.bakeOk(key); if (old) return old; }
       if (!c) {
         const sc = 0.85 + size * 0.08, cc = dark ? U.shade(col, -0.06) : col;
         c = A.popSprite(this.spriteScale, { OX: 20, OY: 44, W: 40, H: 50 }, (b, x, y) => A.drawTree(b, x, y, sc, kind, cc), { thick: 2, outline: 0.7, rim: 0.55, solid: 6 });
@@ -718,6 +736,7 @@
     mountainSprite(col, seed) {
       const key = 'mtn|' + col + '|' + (seed % 2);
       let c = this.sprites.get(key);
+      if (!c) { const old = this.bakeOk(key); if (old) return old; }
       if (!c) { c = A.popSprite(this.spriteScale, { OX: 26, OY: 30, W: 52, H: 40 }, (b, x, y) => A.drawMountain(b, x, y, 1, col, seed, true), { thick: 3, outline: 0.8, rim: 0.6, solid: 0 }); this.sprites.set(key, c); }
       return c;
     }
@@ -730,13 +749,21 @@
       // the sky gradient and vignette are CSS layers (#map background, #vignette): composited for free
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, this.cv.width, this.cv.height);
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      if (!g) return;
+      if (!g) { this.setTint(null); return; }
       ctx.save();
       const shx = this.shake ? (Math.random() - 0.5) * this.shake * 2 : 0, shy = this.shake ? (Math.random() - 0.5) * this.shake * 1.4 : 0;
       ctx.translate(this.W / 2 + shx, this.H / 2 + shy); ctx.scale(this.cam.z, this.cam.z); ctx.translate(-this.cam.x, -this.cam.y);
       const w = g.map.w, h = g.map.h, t = this.t, s = 1, viewer = this.viewer;
-      const want = Math.min(6, Math.max(0.5, Math.ceil(this.cam.z * this.dpr * 4) / 4));
-      if (!this.sprites || this.spriteScale !== want) { if (this.sprites) this.oldSprites = this.sprites; this.sprites = new Map(); this.spriteScale = want; }
+      // sprites are baked on a ladder of sizes ~20% apart (rounded up, so they stay sharp); the last
+      // few sizes are kept, so zooming back and forth reuses them, and while a new size bakes the
+      // previous one stands in
+      const want = Math.min(6, Math.max(0.5, 0.5 * Math.pow(1.2, Math.ceil(Math.log(Math.max(0.5, this.cam.z * this.dpr) / 0.5) / Math.log(1.2) - 1e-6))));
+      if (!this.sprites || this.spriteScale !== want) {
+        if (!this.scaleCache) this.scaleCache = new Map();
+        if (this.sprites) { this.oldSprites = this.sprites; this.scaleCache.set(this.spriteScale, this.sprites); }
+        this.sprites = this.scaleCache.get(want) || new Map(); this.scaleCache.delete(want); this.spriteScale = want;
+        while (this.scaleCache.size > 3) this.scaleCache.delete(this.scaleCache.keys().next().value);
+      }
       const lod = this.cam.z * this.dpr >= 1.1; // fine details only when they are big enough to see
       if (!this.treeFn) this.treeFn = (k, c, sz, dk) => this.treeSprite(k, c, sz, dk);
       const popScale = this.cam.z * this.dpr, POPB = { OX: 36, OY: 46, W: 72, H: 60 }, CITYB = { OX: 46, OY: 74, W: 92, H: 92 };
@@ -926,7 +953,7 @@
         this.drawCityLabel(ctx, c);
       }
       ctx.restore();
-      if (this.fxOn) this.drawWeather(ctx);
+      if (this.fxOn) this.drawWeather(ctx); else this.setTint(null);
     }
     // compose the pose for a unit: director pose + one-shot fx + idle fidgets
     poseFor(key, t, base) {
@@ -984,12 +1011,51 @@
       if (!A.popEnabled) { A.drawUnit(ctx, cx, cy, 1, uo); return; }
       const L = A.resolve(uo.type, uo.faction, uo.skin);
       uo.L = L;
-      if (!still) { A.drawUnitPop(ctx, cx, cy, 1, uo, this.cam.z * this.dpr, glow); return; }
+      if (!still) { this.drawPosed(ctx, cx, cy, uo, L); return; }
       A.unitShadow(ctx, cx, cy, 1, L, uo);
       const key = 'u|' + uo.type + '|' + uo.faction + '|' + (uo.skin.name || '') + '|' + (uo.boat || '') + '|' + (uo.flip ? 1 : 0);
       const c = this.popCached(key, A.unitBox(L), (b, x, y, tq) => A.drawUnit(b, x, y, 1, { type: uo.type, faction: uo.faction, skin: uo.skin, boat: uo.boat, flip: uo.flip, t: tq, noShadow: true, L }),
-        { thick: uo.boat ? 2 : 3, rim: 0.5, halo: true, ink: L.ghost ? 'rgba(20,40,60,0.5)' : null, top: L.ghost ? 0.85 : 1 }, uo.t, A.BREATH, 10);
+        { thick: uo.boat ? 2 : 3, rim: 0.5, halo: true, ink: L.ghost ? 'rgba(20,40,60,0.5)' : null, top: L.ghost ? 0.85 : 1 }, uo.t, A.BREATH, 8);
       A.stampPop(ctx, c, cx, cy, 1, uo.alpha, glow, uo.t, A.unitBox(L).W > 110 ? 22 : 16);
+    }
+    // an animated unit: the model is baked once per walk-cycle step (8 per stride) and weapon-swing
+    // step; hops, leans, squashes, falls and hit flashes are applied to that sprite as transforms,
+    // so a moving, fighting or idling unit costs about as much as a still one
+    drawPosed(ctx, cx, cy, uo, L) {
+      const ps = uo.pose || {}, TAU = Math.PI * 2;
+      const walk = ps.walkAmp ? Math.round((((ps.walkPh || 0) % TAU) + TAU) % TAU / TAU * 8) % 8 : -1;
+      const arm = ps.arm ? Math.max(-2.5, Math.min(2.5, Math.round(ps.arm * 4) / 4)) : 0;
+      const base = 'u|' + uo.type + '|' + uo.faction + '|' + (uo.skin.name || '') + '|' + (uo.boat || '') + '|' + (uo.flip ? 1 : 0);
+      const key = 'p|' + base + '|' + walk + '|' + arm;
+      const box = A.unitBox(L);
+      let c = this.sprites.get(key);
+      if (!c) {
+        if (this.bakeBudget > 0 && performance.now() < this.bakeUntil) {
+          this.bakeBudget--;
+          const pose = walk >= 0 ? { walkPh: walk / 8 * TAU, walkAmp: ps.walkAmp, arm } : { arm };
+          c = A.popBake(this.spriteScale, box, (b, x, y) => A.drawUnit(b, x, y, 1, { type: uo.type, faction: uo.faction, skin: uo.skin, boat: uo.boat, flip: uo.flip, t: 0, noShadow: true, L, pose }),
+            { thick: uo.boat ? 2 : 3, rim: 0.5, ink: L.ghost ? 'rgba(20,40,60,0.5)' : null, top: L.ghost ? 0.85 : 1 });
+          this.sprites.set(key, c);
+        } else c = this.sprites.get(base + '#last') || (this.oldSprites && (this.oldSprites.get(key) || this.oldSprites.get(base + '#last')));
+        if (!c) { // nothing baked yet for this unit: bake its still frame now
+          c = this.popCached(base, box, (b, x, y, tq) => A.drawUnit(b, x, y, 1, { type: uo.type, faction: uo.faction, skin: uo.skin, boat: uo.boat, flip: uo.flip, t: tq, noShadow: true, L }),
+            { thick: uo.boat ? 2 : 3, rim: 0.5, halo: true, ink: L.ghost ? 'rgba(20,40,60,0.5)' : null, top: L.ghost ? 0.85 : 1 }, uo.t, A.BREATH, 8);
+        }
+      }
+      if (!uo.noShadow) A.unitShadow(ctx, cx, cy, 1, L, uo);
+      ctx.save();
+      ctx.translate(cx, cy);
+      if (ps.spawn != null && ps.spawn < 1) { const k = ps.spawn, e = k < 0.6 ? (k / 0.6) * 1.18 : 1.18 - (k - 0.6) / 0.4 * 0.18; ctx.scale(e, e); }
+      ctx.translate(ps.dx || 0, -(ps.hop || 0) + (ps.dy || 0));
+      if (ps.rot) ctx.rotate(ps.rot);
+      if (ps.squash) ctx.scale(1 - ps.squash * 0.6, 1 + ps.squash);
+      if (ps.lean) ctx.rotate(ps.lean * (uo.flip ? -1 : 1));
+      A.stampPop(ctx, c, 0, 0, 1, uo.alpha);
+      if (ps.flash > 0.02) { // hit flash: the same sprite added on top, brightening it
+        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, ps.flash) * 0.85 * (uo.alpha == null ? 1 : uo.alpha);
+        ctx.drawImage(c, -c._ox, -c._oy, c._w, c._h);
+      }
+      ctx.restore();
     }
     drawGhost(ctx, gh, t) {
       const g = this.g, p = { faction: this.fid(gh.owner) };
@@ -1004,7 +1070,9 @@
         pose.rot = -side * 1.35 * E.out(Math.min(1, k * 1.7)); pose.dy = k * 7; pose.flash = Math.max(pose.flash || 0, 1 - k * 3);
         alpha = 1 - Math.max(0, (k - 0.35) / 0.65);
       }
-      A.drawUnitPop(ctx, cx, cy, 1, { type: gh.type, faction: p.faction, skin: this.skinOf(gh.owner), boat: gh.boat, t, alpha: Math.max(0, alpha), flip: o ? o.flip : (f && f.flip), pose }, this.cam.z * this.dpr);
+      if (!A.popEnabled) { A.drawUnit(ctx, cx, cy, 1, { type: gh.type, faction: p.faction, skin: this.skinOf(gh.owner), boat: gh.boat, t, alpha: Math.max(0, alpha), flip: o ? o.flip : (f && f.flip), pose }); return; }
+      const guo = { type: gh.type, faction: p.faction, skin: this.skinOf(gh.owner), boat: gh.boat, t, alpha: Math.max(0, alpha), flip: o ? o.flip : (f && f.flip), pose };
+      this.drawPosed(ctx, cx, cy, guo, A.resolve(gh.type, p.faction, guo.skin));
     }
     drawProjectiles(ctx, t) {
       for (const pr of this.projectiles) {
@@ -1054,8 +1122,8 @@
         case 'confetti': ctx.save(); ctx.globalAlpha = Math.min(1, a * 2); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.color; ctx.fillRect(-2, -1, 4, 2); ctx.restore(); return;
         case 'plus': ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = p.color; ctx.fillRect(p.x - 2.5, p.y - 0.8, 5, 1.6); ctx.fillRect(p.x - 0.8, p.y - 2.5, 1.6, 5); ctx.restore(); return;
         case 'soul': { ctx.save(); ctx.globalAlpha = a * 0.85; const xx = p.x + Math.sin(age * 6 + p.ph) * 3; const gr = ctx.createRadialGradient(xx, p.y, 0, xx, p.y, 7); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.4, p.color); gr.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(xx, p.y, 7, 0, Math.PI * 2); ctx.fill(); ctx.restore(); return; }
-        case 'bolt': { ctx.save(); ctx.globalAlpha = a; ctx.shadowColor = '#cfe8ff'; ctx.shadowBlur = 8; const pts = [p.x, p.y]; let yy = p.y, xx = p.x; for (let q = 0; q < 5; q++) { xx += (Math.random() - 0.5) * 10; yy += 8; pts.push(xx, yy); } A.line(ctx, pts, '#f4faff', 1.8); ctx.restore(); return; }
-        case 'firefly': { const b = 0.5 + 0.5 * Math.sin(age * 5 + p.ph); ctx.save(); ctx.globalAlpha = Math.min(1, a * 3, k * 6) * b; ctx.shadowColor = p.color; ctx.shadowBlur = 8; A.circ(ctx, p.x + Math.sin(age * 1.7 + p.ph) * 6, p.y + Math.cos(age * 1.3 + p.ph) * 3, 1.3, p.color, 6); ctx.restore(); return; }
+        case 'bolt': { ctx.save(); ctx.globalAlpha = a; const pts = [p.x, p.y]; let yy = p.y, xx = p.x; for (let q = 0; q < 5; q++) { xx += (Math.random() - 0.5) * 10; yy += 8; pts.push(xx, yy); } A.line(ctx, pts, '#f4faff', 1.8); ctx.restore(); return; }
+        case 'firefly': { const b = 0.5 + 0.5 * Math.sin(age * 5 + p.ph); ctx.save(); const fa = Math.min(1, a * 3, k * 6) * b, fx = p.x + Math.sin(age * 1.7 + p.ph) * 6, fy = p.y + Math.cos(age * 1.3 + p.ph) * 3; ctx.globalAlpha = fa * 0.3; A.circ(ctx, fx, fy, 3.4, p.color, 8); ctx.globalAlpha = fa; A.circ(ctx, fx, fy, 1.3, p.color, 6); ctx.restore(); return; }
         case 'spore': case 'pollen': { ctx.save(); ctx.globalAlpha = Math.min(1, a * 3, k * 5) * (p.kind === 'spore' ? 0.8 : 0.6); A.circ(ctx, p.x + Math.sin(age * 1.4 + p.ph) * 5, p.y, p.kind === 'spore' ? 1.4 : 0.9, p.color, 6); ctx.restore(); return; }
         case 'butterfly': { const xx = p.x + Math.sin(age * 1.1 + p.ph) * 14, yy = p.y + Math.sin(age * 2.3 + p.ph) * 6, f = Math.abs(Math.sin(age * 14 + p.ph)); ctx.save(); ctx.globalAlpha = Math.min(1, a * 3, k * 5); A.ell(ctx, xx, yy + 22, 1.6, 0.6, 'rgba(0,0,0,0.15)'); A.poly(ctx, [xx, yy, xx - 3.2 * f, yy - 2.6, xx - 2.6 * f, yy + 1.6], p.color); A.poly(ctx, [xx, yy, xx + 3.2 * f, yy - 2.6, xx + 2.6 * f, yy + 1.6], U.shade(p.color, -0.15)); ctx.restore(); return; }
         case 'mist': { ctx.save(); ctx.globalAlpha = (p.alpha || 0.15) * Math.sin(Math.PI * k); ctx.drawImage(this.puffSprite(), p.x - p.r, p.y - p.r * 0.45, p.r * 2, p.r * 0.9); ctx.restore(); return; }

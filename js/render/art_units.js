@@ -109,7 +109,7 @@
       primary: look.tint && !look.body ? look.tint : skin.primary, secondary: skin.secondary, skin: look.bone ? '#e8e4d0' : (skin.ghost ? '#cfe8f0' : skin.skinTone),
       tint: look.tint ? (skin.idx ? U.mix(look.tint, skin.primary, 0.45) : look.tint) : null,
       head, weapon: look.weapon, shield: look.shield, armor: look.armor, robe: look.robe, mount, body: look.body || 'humanoid', kind: look.kind,
-      cape: look.cape || deco.has('cape'), wings: look.wings || deco.has('wings'), bone: look.bone, glowEyes: deco.has('glowEyes'), gold: look.gold || deco.has('gold'),
+      cape: look.cape || deco.has('cape'), wings: look.wings || deco.has('wings'), batWings: f.cat === 'evil' && !skin.legendary, bone: look.bone, glowEyes: deco.has('glowEyes'), gold: look.gold || deco.has('gold'),
       aura: skin.aura, legendary: skin.legendary, ghost: skin.ghost, small: look.small, big: look.big, deco, fx: skin.fx,
       pet: look.pet, tail: look.tail, drum: look.drum, paint: look.paint, pelt: look.pelt, lava: look.lava || deco.has('lava'), glow: look.glow,
       super: !!def.super, long: look.long, runes: look.runes || deco.has('runes'), gem: look.gem, flowers: look.flowers, cauldron: look.cauldron,
@@ -301,9 +301,10 @@
     // wings and tail behind
     const flap = Math.sin(POSE.t * 5) * 3;
     const tw = Math.sin(POSE.t * 3.1) * 1.4 + Math.sin(ph) * 2 * amp;
-    if (f.has('wings')) { const X = PX(-1, -w / 2), Y = PY(-1, -w / 2, zt); P(ctx, [X - 3, Y, X + 6, Y - 13 + flap, X + 8, Y - 5 + flap * 0.5, X + 4, Y + 1], '#e4e4ee'); }
-    if (f.has('tail')) { box(ctx, -len / 2 - 2.5, 0, zt - 3 + tw * 0.3, 5, 1.6, 1.6, dk); }
-    if (f.has('flame')) { ctx.save(); ctx.globalAlpha *= 0.9; const X = PX(-len / 2, 0), Y = PY(-len / 2, 0, zt - 1); P(ctx, [X, Y, X - 5, Y - 6 + tw, X + 1, Y - 3], '#ff6a1a'); ctx.restore(); }
+    if (f.has('wings')) for (let i = 0; i < 4; i++) box(ctx, -0.5 - i * 0.6, -w / 2 - 1 - i * 2, zt - 1 + i * 1.6 + flap * 0.25 * i, 4.6 - i * 0.7, 2.2, 3.2, i % 2 ? '#d4d4e0' : '#e4e4ee');
+    if (f.has('tail') && !(big && kind === 'fox')) { box(ctx, -len / 2 - 2.5, 0, zt - 3 + tw * 0.3, 5, 1.6, 1.6, dk); }
+    if (big && kind === 'fox') for (let i = -4; i <= 4; i++) { const a = i * 0.34, sw = Math.sin(POSE.t * 2.6 + i) * 0.5; box(ctx, -len / 2 - 2 - Math.cos(a) * 2, Math.sin(a) * 2.6, zt - 2 + Math.cos(a) * 2, 2.4, 1.8, 1.8, D(c, -0.05)); box(ctx, -len / 2 - 3.4 - Math.cos(a) * 3.6, Math.sin(a) * 4.6 + sw, zt - 0.6 + Math.cos(a) * 4, 2.2, 1.8, 2, c); box(ctx, -len / 2 - 4.4 - Math.cos(a) * 4.6, Math.sin(a) * 6 + sw * 1.4, zt + 1 + Math.cos(a) * 5.4, 1.6, 1.6, 1.6, '#ffffff'); }
+    if (f.has('flame')) glowF(ctx, '#ff6a1a', () => { box(ctx, -len / 2 - 1.2, 0, zt - 2.4, 2.4, 2, 2.4, '#ff6a1a'); box(ctx, -len / 2 - 2.8, tw * 0.2, zt - 1 + tw * 0.2, 2, 1.6, 2.2, '#ff9a2a'); box(ctx, -len / 2 - 4, tw * 0.4, zt + 0.6 + tw * 0.3, 1.4, 1.2, 1.8, '#ffd04a'); });
     // far legs, body, near legs
     legAt(-fl, -ll, 0, dk); legAt(fl, -ll, 2, dk);
     box(ctx, 0, 0, zb, len, w, ht, c);
@@ -311,7 +312,7 @@
     if (f.has('spots')) for (let i = -len / 2 + 2; i < len / 2 - 1; i += 2.6) onSide(ctx, w / 2 + 0.02, i, i + 1, zb + ht * 0.4 + (i % 2 ? 1 : 0), zb + ht * 0.4 + 1.1 + (i % 2 ? 1 : 0), '#3a2a1a');
     if (f.has('hump')) box(ctx, -0.5, 0, zt, 4, w * 0.7, 3, c);
     if (f.has('fluffy')) box(ctx, 0, 0, zt - 0.5, len - 1, w + 0.8, 1.8, lt);
-    if (f.has('crystal')) for (let i = -3; i <= 3; i += 3) { const X = PX(i, 0), Y = PY(i, 0, zt); P(ctx, [X - 1.5, Y, X, Y - 5, X + 1.5, Y], '#c8a0ff'); }
+    if (f.has('crystal')) for (let i = -3; i <= 3; i += 3) pyr(ctx, i, 0, zt, 2.2, 2.2, 4.5 + (i === 0 ? 1.5 : 0), i ? '#c8a0ff' : '#9af0ff');
     if (f.has('spikes')) for (let i = -len / 2 + 2; i < len / 2 - 2; i += 3) box(ctx, i, 0, zt, 1.2, 1.2, 2.4, '#e0a040');
     legAt(-fl, ll, 1, c); legAt(fl, ll, 3, c);
     // saddle for riders
@@ -330,17 +331,16 @@
     onFront(ctx, nf, -hs * 0.2, hs * 0.2, hz + 0.3, hz + 1.2, D(c, -0.4));
     const ec = L && L.glowEyes ? (L.aura || '#ff0') : '#111';
     onSide(ctx, hs * 0.425 + 0.02, hf + hs * 0.05, hf + hs * 0.3, hz + hs * 0.45, hz + hs * 0.7, ec);
-    const topY = PY(hf, 0, hz + hs * 0.85), topX = PX(hf, 0);
     if (f.has('ears')) { box(ctx, hf - hs * 0.3, -hs * 0.25, hz + hs * 0.85, 1, 1, 2.6, dk); box(ctx, hf - hs * 0.3, hs * 0.25, hz + hs * 0.85, 1, 1, 2.6, dk); }
     if (f.has('roundears')) { box(ctx, hf - hs * 0.3, -hs * 0.35, hz + hs * 0.8, 1.2, 1.5, 1.6, dk); box(ctx, hf - hs * 0.3, hs * 0.35, hz + hs * 0.8, 1.2, 1.5, 1.6, dk); }
     if (f.has('horn')) box(ctx, hf + hs * 0.2, 0, hz + hs * 0.85, 1, 1, 4.5, '#f2d060');
     if (f.has('bullhorn')) { box(ctx, hf - hs * 0.1, -hs * 0.6, hz + hs * 0.6, 1.2, 2.6, 1.2, '#efe6cf'); box(ctx, hf - hs * 0.1, hs * 0.6, hz + hs * 0.6, 1.2, 2.6, 1.2, '#efe6cf'); box(ctx, hf - hs * 0.1, hs * 0.95, hz + hs * 0.6, 1.1, 1.1, 2.6, '#efe6cf'); }
-    if (f.has('antler')) { A.solid(EXT); line(ctx, [topX - 1, topY, topX - 3, topY - 7, topX - 6, topY - 8], '#d8c8a0', 1); line(ctx, [topX - 2.3, topY - 4, topX + 1, topY - 7], '#d8c8a0', 1); A.solid(0); }
+    if (f.has('antler')) for (const sg of [-1, 1]) { const ac = '#d8c8a0', l0 = sg * hs * 0.25, z0 = hz + hs * 0.85; box(ctx, hf - hs * 0.3, l0, z0, 0.9, 0.9, 2.6, ac); box(ctx, hf - hs * 0.4, l0 + sg * 1, z0 + 2.4, 0.9, 0.9, 2.2, ac); box(ctx, hf - hs * 0.5, l0 + sg * 2.1, z0 + 4.4, 0.8, 0.8, 1.8, ac); box(ctx, hf - hs * 0.05, l0 + sg * 1.2, z0 + 3.4, 1.6, 0.8, 0.8, ac); box(ctx, hf + hs * 0.05, l0 + sg * 1.2, z0 + 4, 0.8, 0.8, 1.6, ac); }
     if (f.has('curl')) { box(ctx, hf - hs * 0.2, hs * 0.5, hz + hs * 0.3, 2.2, 1, 2.2, '#c8b890'); }
     if (f.has('tusk') || f.has('tusks2')) { box(ctx, nf + 0.8, hs * 0.3, hz - 0.5, 2.4, 0.8, 0.8, '#f5f0e0'); if (f.has('tusks2')) box(ctx, nf + 0.8, -hs * 0.3, hz - 0.5, 2.4, 0.8, 0.8, '#f5f0e0'); }
     if (f.has('trunk')) { box(ctx, nf + 0.4, 0, hz - 4, 1.6, 1.6, 4.5, c); box(ctx, nf + 0.8, 0, hz - 5, 1.8, 1.6, 1.4, c); }
-    if (f.has('flame')) { ctx.save(); ctx.globalAlpha *= 0.9; P(ctx, [topX - 2, topY + 1, topX - 1, topY - 5, topX + 1, topY], '#ff8a1a'); ctx.restore(); }
-    if (f.has('wings')) { const X = PX(0, w / 2), Y = PY(0, w / 2, zt); P(ctx, [X + 3, Y, X - 8, Y - 12 + flap, X - 6, Y - 4 + flap * 0.5, X - 1, Y + 1], '#f6f6ff'); }
+    if (f.has('flame')) { const z0 = hz + hs * 0.85; glowF(ctx, '#ff8a1a', () => { box(ctx, hf - hs * 0.2, 0, z0, 2.2, 2.2, 1.8, '#ff8a1a'); box(ctx, hf - hs * 0.3, 0, z0 + 1.8, 1.4, 1.4, 1.6, '#ffc24a'); box(ctx, hf - hs * 0.4, 0, z0 + 3.4, 0.8, 0.8, 1.2, '#fff0a0'); }); }
+    if (f.has('wings')) for (let i = 0; i < 4; i++) box(ctx, -0.5 - i * 0.6, w / 2 + 1 + i * 2, zt - 1 + i * 1.6 + flap * 0.25 * i, 4.6 - i * 0.7, 2.2, 3.2, i % 2 ? '#e8e8f4' : '#f6f6ff');
     A.solidRestore(so);
     return { saddleY: PY(-1.5, 0, zt) - 3.5, saddleX: PX(-1.5, 0) };
   }
@@ -351,10 +351,15 @@
     return { saddleY: PY(-3.5, 0, 8.5) - 2, saddleX: PX(-3.5, 0) };
   }
   function kraken(ctx, c) {
-    for (let i = 0; i < 6; i++) { const x = -9 + i * 3.6; ctx.beginPath(); ctx.moveTo(x, -6); ctx.quadraticCurveTo(x + (i % 2 ? 4 : -4), -2, x + (i % 2 ? 1 : -1), 0); ctx.strokeStyle = D(c, -0.1); ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.stroke(); }
-    P(ctx, [-8, -6, -6, -16, 0, -21, 6, -16, 8, -6], c); P(ctx, [0, -21, 6, -16, 8, -6, 0, -6], D(c, -0.2));
-    C(ctx, -3, -10, 1.6, '#ffe04a', 6); C(ctx, 3, -10, 1.6, '#ffe04a', 6); C(ctx, -3, -10, 0.7, '#111', 4); C(ctx, 3, -10, 0.7, '#111', 4);
-    return { saddleY: -20, saddleX: 0 };
+    const t = POSE.t || 0, tent = (a, r, col) => { const f = Math.cos(a) * r, l = Math.sin(a) * r, w = Math.sin(t * 2 + a * 3) * 0.8; box(ctx, f, l, 0, 2.2, 2.2, 2, col); box(ctx, f * 1.35 + w, l * 1.35, 0, 1.8, 1.8, 1.6, col); box(ctx, f * 1.65 + w * 1.6, l * 1.65, 0.8 + Math.abs(w), 1.4, 1.4, 1.4, D(col, 0.08)); };
+    Q(() => {
+      const ang = [0.4, 1.2, 2, 2.8, 3.6, 4.4, 5.2, 6].sort((a, b) => (Math.cos(a) + Math.sin(a)) - (Math.cos(b) + Math.sin(b)));
+      for (const a of ang) if (Math.cos(a) + Math.sin(a) < 0) tent(a, 5, D(c, -0.1));
+      box(ctx, 0, 0, 1, 8, 8, 9, c); box(ctx, -0.6, 0, 10, 6.4, 6.4, 3.4, D(c, 0.06)); box(ctx, -1, 0, 13.4, 4, 4, 2, D(c, 0.1));
+      onFront(ctx, 4.02, -2.8, -1, 5.6, 7.4, '#ffe04a'); onFront(ctx, 4.02, 1, 2.8, 5.6, 7.4, '#ffe04a'); onFront(ctx, 4.03, -2.2, -1.6, 5.8, 7, '#111'); onFront(ctx, 4.03, 1.6, 2.2, 5.8, 7, '#111');
+      for (const a of ang) if (Math.cos(a) + Math.sin(a) >= 0) tent(a, 5, c);
+    });
+    return { saddleY: PY(-1, 0, 15.4) - 3, saddleX: PX(-1, 0) };
   }
   function scorpion(ctx, c) {
     const t = POSE.t || 0, sw = Math.sin(t * 2.4) * 0.8;
@@ -379,14 +384,15 @@
   function special(ctx, k, col, L) {
     switch (k) {
       case 'turtle': Q(() => { box(ctx, 0, 0, 0, 12, 9, 2.6, '#8ac080'); box(ctx, -0.5, 0, 2.6, 10, 8, 3.6, col || '#3a8a5a'); box(ctx, -0.5, 0, 6.2, 6, 5, 1.4, D(col || '#3a8a5a', 0.1)); box(ctx, 7.5, 0, 1.4, 3.4, 3, 2.6, '#8ac080'); }); return { saddleY: PY(-0.5, 0, 7.6) - 3, saddleX: PX(-0.5, 0) };
-      case 'dolphin': P(ctx, [-10, -6, -2, -10, 8, -8, 12, -6, 8, -4, -4, -3], col || '#6a9ac8'); P(ctx, [-10, -6, -14, -10, -13, -3], col || '#6a9ac8'); P(ctx, [0, -10, 2, -14, 4, -9], '#5a8ab8'); return { saddleY: -10, saddleX: -1 };
-      case 'seahorse': P(ctx, [-2, 0, -4, -6, -2, -14, 2, -17, 6, -15, 3, -13, 2, -8, 3, -3], col || '#f0a040'); P(ctx, [5, -16, 9, -15, 6, -14], col || '#f0a040'); return { saddleY: -12, saddleX: -2 };
-      case 'eel': ctx.beginPath(); ctx.moveTo(-12, -2); ctx.bezierCurveTo(-6, -10, 2, 4, 10, -5); ctx.strokeStyle = col || '#2a4a6a'; ctx.lineWidth = 4; ctx.stroke(); return { saddleY: -6, saddleX: -2 };
-      case 'broom': line(ctx, [-12, -6, 10, -9], '#8a5a2a', 1.6); P(ctx, [-12, -6, -18, -9, -18, -2], '#d8b060'); return { saddleY: -8, saddleX: 0 };
-      case 'moth': P(ctx, [0, -8, -12, -16, -10, -4], '#d8b8ff'); P(ctx, [0, -8, 12, -16, 10, -4], '#c8a8f0'); C(ctx, 0, -8, 2, '#8a6aa8', 6); return { saddleY: -11, saddleX: 0 };
-      case 'bat': P(ctx, [0, -8, -12, -13, -9, -10, -11, -6, 0, -6], '#2a1a2a'); P(ctx, [0, -8, 12, -13, 9, -10, 11, -6, 0, -6], '#3a2a3a'); return { saddleY: -9, saddleX: 0 };
-      case 'bird': P(ctx, [-8, -10, 0, -14, 8, -10, 4, -6, -4, -6], col || '#e8a030'); R(ctx, -2, -6, 1, 6, '#c8a040'); R(ctx, 2, -6, 1, 6, '#c8a040'); C(ctx, 9, -14, 2.6, col || '#e8a030', 6); P(ctx, [11, -14, 15, -13, 11, -12], '#f2c230'); return { saddleY: -14, saddleX: -1 };
-      case 'skimmer': P(ctx, [-12, -3, 12, -3, 9, 0, -10, 0], '#a07a4a'); line(ctx, [0, -3, 0, -20], '#6a4a2a', 1); P(ctx, [0, -20, 0, -5, 9, -6], (L && L.secondary) || '#f0e0c0'); return { saddleY: -4, saddleX: -4 };
+      case 'dolphin': { const c = col || '#6a9ac8'; Q(() => { box(ctx, -9, 0, 3, 3, 7, 1.2, D(c, -0.1)); box(ctx, -5.5, 0, 2.2, 5, 3.4, 3, c); box(ctx, 0.5, 0, 1.6, 9, 5, 5, c); onSide(ctx, 2.52, -3.5, 4.5, 1.8, 3.2, '#e8f0f8'); box(ctx, -0.5, 0, 6.6, 3, 1, 3, D(c, -0.12)); box(ctx, 6.2, 0, 2.2, 3, 4, 4, c); box(ctx, 8.6, 0, 2.6, 2.4, 2, 1.6, D(c, 0.08)); onSide(ctx, 2.02, 6.4, 7.2, 4.4, 5.2, '#111'); }); return { saddleY: PY(-1, 0, 6.6) - 3, saddleX: PX(-1, 0) }; }
+      case 'seahorse': { const c = col || '#f0a040'; Q(() => { box(ctx, -2.2, 0, 0, 2.4, 2.4, 3, D(c, -0.12)); box(ctx, -0.6, 0, 1.5, 3.6, 3.4, 4, D(c, -0.06)); box(ctx, 0, 0, 5, 4.4, 4, 6, c); for (let z = 6; z < 11; z += 2) box(ctx, -2.6, 0, z, 1, 1.4, 1.2, D(c, -0.2)); box(ctx, 1.4, 0, 11, 4.6, 3.6, 3.6, c); box(ctx, 4.8, 0, 11.6, 2.6, 1.6, 1.6, D(c, -0.08)); onSide(ctx, 1.82, 2, 3, 12.6, 13.6, '#111'); }); return { saddleY: PY(-0.5, 0, 9) - 3, saddleX: PX(-0.5, 0) }; }
+      case 'eel': { const c = col || '#2a4a6a', t = POSE.t || 0; Q(() => { for (let i = 0; i < 7; i++) box(ctx, -10 + i * 3, Math.sin(i * 1.1 + t * 3) * 1.6, 1 + (i > 4 ? (i - 4) * 0.8 : 0), 3.4, 3.2 - (i < 2 ? (2 - i) * 0.6 : 0), 3.2 - (i < 2 ? (2 - i) * 0.6 : 0), i % 2 ? D(c, -0.08) : c); box(ctx, 9.6, Math.sin(7.7 + t * 3) * 1.6, 3.2, 3.2, 3.4, 3, D(c, 0.08)); for (let i = 1; i < 6; i++) box(ctx, -10 + i * 3, Math.sin(i * 1.1 + t * 3) * 1.6, 4.2 + (i > 4 ? (i - 4) * 0.8 : 0), 1.6, 0.6, 1.2, '#4ac0c0'); }); return { saddleY: PY(-1, 0, 4.6) - 3, saddleX: PX(-1, 0) }; }
+      case 'broom': Q(() => { box(ctx, 1, 0, 6, 22, 1.2, 1.2, '#8a5a2a'); box(ctx, -11.5, 0, 4.4, 6, 4, 4, '#d8b060'); box(ctx, -8.6, 0, 5.2, 1, 4.2, 2.4, '#a0602a'); box(ctx, -14.2, 0, 4.6, 1.2, 3.4, 3.6, '#c8a050'); }); return { saddleY: PY(-1, 0, 7.4) - 3, saddleX: PX(-1, 0) };
+      case 'moth': { const fl = Math.sin((POSE.t || 0) * 5) * 1.4; Q(() => { box(ctx, -1, -6, 7.5 + fl, 6, 8, 0.7, '#c8a8f0'); box(ctx, 0, 0, 5, 9, 3.2, 3.4, '#8a6aa8'); box(ctx, 5.2, 0, 5.6, 2.6, 2.8, 2.8, '#7a5a98'); box(ctx, 5.4, -0.8, 8.4, 0.5, 0.5, 2.6, '#3a2a4a'); box(ctx, 5.4, 0.8, 8.4, 0.5, 0.5, 2.6, '#3a2a4a'); box(ctx, -1, 6, 7.5 + fl, 6, 8, 0.7, '#d8b8ff'); onSide(ctx, 6.02, -2.6, 0.6, 7.6 + fl, 8.1 + fl, '#a88ad8'); }); return { saddleY: PY(-1, 0, 8.4) - 3, saddleX: PX(-1, 0) }; }
+      case 'bat': { const fl = Math.sin((POSE.t || 0) * 4.4) * 1.6, w = (sg, c) => { for (let i = 0; i < 4; i++) box(ctx, -0.5 - i * 0.3, sg * (3.6 + i * 2.3), 7 + fl * (i / 3) + (i % 2 ? 0.8 : 0), 4.6 - i * 0.6, 2.4, 0.9, c); box(ctx, -0.6, sg * 7.5, 8.2 + fl * 0.5, 1, 9, 0.7, '#1a0e1a'); };
+        Q(() => { w(-1, '#3a2a3a'); box(ctx, 0, 0, 5.4, 6, 4.2, 4, '#2a1a2a'); box(ctx, 4.2, 0, 6, 3.2, 3.2, 3, '#2a1a2a'); box(ctx, 3.8, -1, 9, 1, 1, 1.6, '#2a1a2a'); box(ctx, 3.8, 1, 9, 1, 1, 1.6, '#2a1a2a'); onFront(ctx, 5.82, -1.1, -0.3, 7.4, 8.1, '#ff3a3a'); onFront(ctx, 5.82, 0.3, 1.1, 7.4, 8.1, '#ff3a3a'); w(1, '#3a2a3a'); }); return { saddleY: PY(-1, 0, 9.4) - 3, saddleX: PX(-1, 0) }; }
+      case 'bird': { const c = col || '#e8a030', fl = Math.sin((POSE.t || 0) * 4) * 1.2; Q(() => { box(ctx, -2, -4.6, 9.5 + fl, 9, 2, 3.6, D(c, -0.12)); box(ctx, 0, -1.4, 0, 1, 1, 7.5, '#c8a040'); box(ctx, 0, 1.4, 0, 1, 1, 7.5, '#c8a040'); box(ctx, -1, 0, 7, 11, 7, 6, c); box(ctx, -7.8, 0, 9.6, 4, 6, 1.4, D(c, -0.15)); box(ctx, 6, 0, 11, 4.4, 4.4, 4.4, D(c, 0.06)); box(ctx, 9.2, 0, 12.2, 2.4, 1.6, 1.4, '#f2c230'); onSide(ctx, 2.22, 6.6, 7.6, 13.2, 14.2, '#111'); box(ctx, -2, 4.6, 9.5 + fl, 9, 2, 3.6, c); }); return { saddleY: PY(-1.5, 0, 13) - 3, saddleX: PX(-1.5, 0) }; }
+      case 'skimmer': Q(() => { box(ctx, 0, 0, 0, 22, 7, 1.6, '#a07a4a'); box(ctx, 11.5, 0, 0.4, 2, 4, 1.2, '#8a6a3a'); onSide(ctx, 3.52, -10, 10, 0.4, 1, '#7a5a2a'); box(ctx, 2.5, 0, 1.6, 0.9, 0.9, 19, '#6a4a2a'); box(ctx, 4.6, -0.3, 8.6, 4.4, 0.4, 11, (L && L.secondary) || '#f0e0c0'); }); return { saddleY: PY(-4, 0, 1.6) - 3, saddleX: PX(-4, 0) };
       case 'mech': Q(() => { box(ctx, 0, -2.6, 0, 2.2, 2.2, 7, '#555'); box(ctx, 0, 0, 7, 9, 8, 4, '#6a6a72'); glowF(ctx, '#ff6a1a', () => onFront(ctx, 4.52, -1, 1, 8.4, 10, '#ff6a1a')); box(ctx, 0, 2.6, 0, 2.2, 2.2, 7, '#666'); }); return { saddleY: PY(0, 0, 11) - 3, saddleX: PX(0, 0) };
     }
   }
@@ -440,6 +446,94 @@
   // run fn in a little iso space placed at (x, y) on screen at size s; the solid extrusion is paused
   A.isoAt = function (ctx, x, y, s, fn) { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); const so = A.solid(0); try { fn((...a) => box(ctx, ...a), (...a) => pyr(ctx, ...a), (...a) => gable(ctx, ...a), (...a) => onSide(ctx, ...a), (...a) => onFront(ctx, ...a)); } finally { A.solidRestore(so); ctx.restore(); } };
   // the block head with its face, mane and beard (hats go on top at (0, -21))
+  // ---------------- headgear in 3D ----------------
+  // Fitted to the cube head (8.4 across, from z 17 to 25.4, face on its front at f = +4.2).
+  // 'back' draws what sits behind the head (far horn, far ear, collars), 'front' the rest.
+  // Returns false for a style it does not know (the flat fallback then draws it).
+  function headgear3d(ctx, k, L, phase) {
+    const HF = 4.2, HS = 8.4, T = 25.4, p = L.primary, s = L.secondary, gold = '#f2c230', back = phase === 'back';
+    const B = (f, l, z, sf, sl, sz, c) => box(ctx, f, l, z, sf, sl, sz, c);
+    const Y = (f, l, z, sf, sl, h, c) => pyr(ctx, f, l, z, sf, sl, h, c);
+    const OF = (f, l0, l1, z0, z1, c) => onFront(ctx, f, l0, l1, z0, z1, c);
+    const OS = (l, f0, f1, z0, z1, c) => onSide(ctx, l, f0, f1, z0, z1, c);
+    const band = (z0, z1, c, o) => { o = o == null ? 0.06 : o; OF(HF + o, -HF - o, HF + o, z0, z1, c); OS(HF + o, -HF - o, HF + o, z0, z1, c); };
+    const helm = (c, z0) => { B(0, 0, z0, HS + 0.6, HS + 0.6, T + 1 - z0, c); };
+    const horn = (sg, c1, c2) => { B(0, sg * 5.3, 23.2, 2.6, 2.4, 2.2, c1); B(-0.2, sg * 7.1, 24.4, 2.2, 2.2, 2.2, c1); B(-0.4, sg * 8.6, 26.2, 1.8, 1.8, 2.4, c2); B(-0.5, sg * 9.4, 28.4, 1.5, 1.5, 2.2, c2); Y(-0.5, sg * 9.6, 30.6, 1.3, 1.3, 2.6, c2); };
+    const both = (fn) => { if (back) fn(-1); else fn(1); };
+    switch (k) {
+      case 'horned': both(sg => horn(sg, '#efe6cf', '#ddd2b8')); if (!back) { helm('#9aa3ad', 22.4); B(0, 0, 26.4, 6, 6, 0.9, '#b0b8c2'); OF(HF + 0.32, -0.45, 0.45, 19.4, 22.4, '#7a828c'); } return true;
+      case 'bullhorns': { const hh = sg => { B(0, sg * 5.3, 23.4, 2.4, 2.4, 2.2, '#efe6cf'); B(0.3, sg * 7.3, 24, 2.1, 2.2, 2, '#e8dec5'); B(0.6, sg * 9, 25.2, 1.7, 1.7, 2.2, '#d8ceb5'); Y(0.7, sg * 9.6, 27.4, 1.4, 1.4, 2.2, '#d8ceb5'); }; both(hh); return true; }
+      case 'helm': if (!back) { helm('#a8b0ba', 22.6); B(0, 0, 26.4, HS - 0.6, 1.2, 0.8, '#8a929c'); OF(HF + 0.32, -0.4, 0.4, 19.6, 22.6, '#8a929c'); } return true;
+      case 'greathelm': if (!back) { B(0, 0, 16.7, HS + 0.8, HS + 0.8, HS + 1.3, '#b8c0ca'); OF(HF + 0.42, -3.4, 3.4, 21, 21.9, '#30343a'); OF(HF + 0.42, -0.35, 0.35, 18.2, 21, '#30343a'); B(-1.5, 0, 26.4, 1.3, 1.3, 3.2, s); B(-2.5, 0, 29.2, 2.4, 1.3, 1.2, s); } return true;
+      case 'wingedhelm': { const wing = sg => { B(-0.4, sg * 5.3, 23, 3.4, 1.4, 2, '#f4f4f4'); B(-1, sg * 6.6, 24.6, 3.2, 1.3, 2.2, '#f4f4f4'); B(-1.8, sg * 7.7, 26.6, 2.8, 1.2, 2.4, '#ececec'); B(-2.6, sg * 8.5, 28.8, 2.2, 1.1, 2.2, '#e2e2e2'); B(-3.2, sg * 9, 30.8, 1.4, 1, 1.6, '#d8d8d8'); };
+        if (back) wing(-1); else { helm('#c9a43a', 22.4); OF(HF + 0.32, -0.4, 0.4, 19.6, 22.4, '#a8862a'); wing(1); } return true; }
+      case 'dragonhat': case 'dragonhelm': if (!back) { const c = k === 'dragonhat' ? '#d42a2a' : '#5a2020'; helm(c, 22.6); B(0, 0, 26.4, 5, 5, 0.9, D(c, 0.08)); OF(HF + 0.32, -0.6, 0.6, 22.6, 26, gold);
+        for (const sg of [-1, 1]) { B(-1, sg * 2.8, 26.4, 1.8, 1.8, 2.6, gold); B(-1.8, sg * 3.4, 29, 1.5, 1.5, 2.4, gold); Y(-2.4, sg * 3.8, 31.4, 1.3, 1.3, 3, gold); } } return true;
+      case 'visor': if (!back) { B(0, 0, 16.7, HS + 0.8, HS + 0.8, HS + 1.1, '#3a3a44'); ctx.save(); ctx.shadowColor = L.aura || '#3cf2ff'; ctx.shadowBlur = 5; OF(HF + 0.42, -3.6, 3.6, 20.6, 22, L.aura || '#3cf2ff'); ctx.restore(); } return true;
+      case 'helmetDive': if (!back) { B(0, 0, 16.4, HS + 1.6, HS + 1.6, HS + 1.8, '#c8893a'); OF(HF + 0.82, -2.8, 2.8, 18.8, 23.6, '#9af0ff'); OF(HF + 0.82, -2.2, -1, 22.2, 23.2, 'rgba(255,255,255,0.6)'); B(0, 0, 26.6, 3, 3, 1, '#a86a2a'); } return true;
+      case 'topknot': if (!back) { B(0, 0, 23, HS + 0.4, HS + 0.4, 2.8, '#2a2a2a'); OF(HF + 0.22, -HF - 0.2, 1.4, 22.2, 23, '#2a2a2a'); B(-1.2, 0, 25.8, 3, 3, 2.6, '#2a2a2a'); B(-1.2, 0, 25.4, 3.4, 3.4, 0.6, '#c0302a'); } return true;
+      case 'fur': case 'furTrim': if (!back) { B(0, 0, 23.2, HS + 1.2, HS + 1.2, 2.1, '#f0ece0'); B(0, 0, 25.3, HS + 0.4, HS + 0.4, 2.4, '#8a5a3a'); B(0, 0, 27.7, HS - 2.4, HS - 2.4, 0.9, '#9a6a4a'); } return true;
+      case 'laurel': case 'laurelGold': if (!back) { const c = k === 'laurelGold' ? gold : '#5aa040'; for (let i = -3.6; i <= 3.7; i += 1.8) B(i, HF + 0.25, 23.6, 1.2, 0.7, 1.2, i > 0 ? D(c, 0.1) : c); for (let i = -3.6; i <= 3.7; i += 1.8) B(HF + 0.25, i, 23.6, 0.7, 1.2, 1.2, c); } return true;
+      case 'turban': case 'wrap': case 'wraps': if (!back) { const c = k === 'wraps' ? '#e8dcc0' : s; B(0, 0, 22.6, HS + 0.9, HS + 0.9, 3.2, c); B(-0.2, 0, 25.8, HS - 1.4, HS - 1.4, 1.8, D(c, 0.06));
+        OF(HF + 0.47, -HF, HF, 24.1, 24.7, D(c, -0.15)); OS(HF + 0.47, -HF, HF, 23.3, 23.9, D(c, -0.15)); if (k === 'turban') { OF(HF + 0.48, -0.7, 0.7, 23.4, 24.8, '#d0304a'); B(-0.2, 0, 27.6, 1.2, 1.2, 1.6, '#f4f0e8'); } } return true;
+      case 'conical': if (!back) { Y(0, 0, 24.6, 15.5, 15.5, 6.5, '#d8c07a'); OF(HF + 0.04, -3.8, -3.2, 18, 24.4, '#6a4a2a'); } return true;
+      case 'wideHat': if (!back) { B(0, 0, 24.8, 14, 14, 0.8, '#6a4a2a'); B(0, 0, 25.6, 7, 7, 3.4, '#7a5a3a'); OF(3.52, -3.5, 3.5, 25.6, 26.4, '#3a2a1a'); OS(3.52, -3.5, 3.5, 25.6, 26.4, '#3a2a1a'); } return true;
+      case 'hood': case 'eyes': if (!back) { const c = k === 'eyes' ? '#1a1a2a' : D(p, -0.25);
+        if (k === 'eyes') { OF(HF + 0.03, -HF + 0.3, HF - 0.3, 17.4, 24.6, '#0e0e18'); ctx.save(); ctx.shadowColor = '#e02a8a'; ctx.shadowBlur = 3; for (const [l, z] of [[-2.2, 22], [-0.4, 22.7], [1.4, 22], [-1.3, 20.5], [0.5, 20.5]]) OF(HF + 0.05, l - 0.45, l + 0.45, z - 0.45, z + 0.45, '#ff3aa0'); ctx.restore(); }
+        B(-0.6, HF + 0.55, 16.6, HS + 1.2, 1.1, HS + 0.6, c); B(-0.4, 0, 25.4, HS + 1.6, HS + 2.2, 1.4, c); B(HF + 0.05, 0, 23.8, 1.1, HS + 2.2, 1.6, c); B(-1.6, 0, 26.8, HS - 2.6, HS - 1, 1.3, D(c, 0.05)); B(-3, 0, 28.1, 2.6, 3, 1.2, D(c, 0.08)); } return true;
+      case 'nemes': { const c = '#2a50b0', flap = sg => { B(0.6, sg * (HF + 0.5), 12.4, 3.4, 1, 11.2, c); if (sg > 0) for (let z = 13.4; z < 23; z += 2) OS(HF + 1.02, -1.1, 2.3, z, z + 0.6, gold); };
+        if (back) flap(-1); else { B(-0.3, 0, 22.8, HS + 0.9, HS + 0.9, 3.2, c); for (const z of [23.3, 24.3, 25.3]) { OF(HF + 0.17, -HF - 0.45, HF + 0.45, z, z + 0.45, gold); OS(HF + 0.47, -HF - 0.75, HF + 0.15, z, z + 0.45, gold); } flap(1); B(HF + 0.6, 0, 25.4, 0.7, 0.8, 1.8, gold); } return true; }
+      case 'mask': if (!back) { B(HF + 0.35, 0, 17.4, 0.7, HS - 0.2, 7.6, s); OF(HF + 0.72, -2.8, -1.2, 21, 22.2, '#111'); OF(HF + 0.72, 0.4, 2, 21, 22.2, '#111'); OF(HF + 0.72, -2.4, 1.8, 18.6, 19.2, p);
+        for (const sg of [-1, 1]) { B(0, sg * 2.8, 25.4, 1.8, 1.8, 3.4, s); B(-0.4, sg * 3.6, 28.8, 1.5, 1.5, 2.6, s); Y(-0.6, sg * 4.2, 31.4, 1.3, 1.3, 2.6, s); } } return true;
+      case 'masquerade': if (!back) { B(HF + 0.25, 0, 20.2, 0.5, HS + 0.4, 2.8, gold); OF(HF + 0.52, -2.9, -1.3, 20.8, 22, '#111'); OF(HF + 0.52, 0.3, 1.9, 20.8, 22, '#111'); B(-0.5, 2.6, 25.4, 0.8, 0.8, 4, '#e83f6f'); } return true;
+      case 'beanie': if (!back) { B(0, 0, 22.8, HS + 0.5, HS + 0.5, 3, p); band(22.8, 23.9, s, 0.3); B(0, 0, 25.8, HS - 1.6, HS - 1.6, 1.2, p); B(0, 0, 27, 2.2, 2.2, 2, s); } return true;
+      case 'antlers': if (!back) { const c = '#8a6a3a', ant = sg => { B(-0.3, sg * 2.9, 25.4, 1.3, 1.3, 2.6, c); B(-0.6, sg * 4, 27.6, 1.3, 1.3, 2.2, c); B(-0.9, sg * 5.3, 29.4, 1.2, 1.2, 2.2, c); B(-1.2, sg * 6.4, 31.2, 1.1, 1.1, 2.2, c); B(-1.4, sg * 7.2, 33, 1, 1, 1.6, c); B(0.6, sg * 4.4, 29.4, 1.5, 1, 1, c); B(0.9, sg * 4.6, 30.4, 1, 1, 2, c); B(0.1, sg * 6, 31.6, 1.4, 1, 1, c); B(0.3, sg * 6.2, 32.6, 1, 1, 1.8, c); }; ant(-1); ant(1); } return true;
+      case 'skull': if (!back) { B(0, 0, 16.9, HS + 0.2, HS + 0.2, HS + 0.2, '#ece6d2'); OF(HF + 0.12, -3.2, -0.9, 20.4, 22.6, '#222'); OF(HF + 0.12, 0.2, 2.5, 20.4, 22.6, '#222'); OF(HF + 0.12, -0.7, 0.1, 19.2, 20.2, '#555'); OF(HF + 0.12, -2.4, 1.6, 17.6, 18.4, '#888'); for (let l = -2; l <= 1.6; l += 0.9) OF(HF + 0.13, l, l + 0.15, 17.6, 18.4, '#ece6d2'); } return true;
+      case 'spikes': if (!back) { const c = '#2a2228'; B(0, 0, 23.6, HS + 0.3, HS + 0.3, 2.2, c); OF(HF + 0.17, -HF - 0.15, HF + 0.15, 22.8, 23.6, c); const pts = []; for (const f of [-2.4, 0, 2.4]) for (const l of [-2.4, 0, 2.4]) pts.push([f, l]); pts.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1])).forEach(([f, l], i) => Y(f, l, 25.8, 2.2, 2.2, 3 + ((i * 7) % 3), c)); } return true;
+      case 'witch': if (!back) { B(0, 0, 24.6, 13, 13, 0.8, '#2a1a3a'); B(0, 0, 25.4, 6.8, 6.8, 1.3, s); Y(0, 0, 26.7, 6.6, 6.6, 9.5, '#2a1a3a'); B(-1.4, 0.5, 34.6, 1.5, 1.5, 1.5, '#2a1a3a'); } return true;
+      case 'circlet': if (!back) { band(23.6, 24.4, gold); OF(HF + 0.1, -0.6, 0.6, 23.3, 24.7, s); } return true;
+      case 'tiara': if (!back) { band(23.8, 24.4, '#ffd0f0'); Y(HF - 0.6, 0, 25.4, 1.6, 2.2, 2.4, '#ffd0f0'); OF(HF + 0.1, -0.5, 0.5, 24.4, 25.2, '#ff5ab8'); } return true;
+      case 'crown': if (!back) { const r = (f, l, sf, sl) => B(f, l, 25.2, sf, sl, 1.4, gold); r(-HF + 0.4, 0, 0.9, HS + 0.3); r(0, -HF + 0.4, HS + 0.3, 0.9); r(HF - 0.4, 0, 0.9, HS + 0.3); r(0, HF - 0.4, HS + 0.3, 0.9);
+        for (const [f, l] of [[-3.6, -3.6], [-3.6, 0], [0, -3.6], [-3.6, 3.6], [3.6, -3.6], [0, 3.6], [3.6, 0], [3.6, 3.6]]) B(f, l, 26.6, 1.1, 1.1, 1.5, gold); OF(HF + 0.07, -0.6, 0.6, 25.5, 26.3, '#e0304a'); } return true;
+      case 'halo': if (!back) { ctx.save(); ctx.strokeStyle = L.aura || '#ffe680'; ctx.lineWidth = 1.5; ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 6; ctx.beginPath(); ctx.ellipse(PX(0, 0), PY(0, 0, T + 3.6), 5.4, 2.3, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); } return true;
+      case 'gnomecap': if (!back) { B(0, 0, 23.4, HS + 1.2, HS + 1.2, 1, '#a82020'); Y(0, 0, 24.4, HS + 1, HS + 1, 12, '#d8302a'); } return true;
+      case 'bandana': case 'headband': if (!back) { const c = k === 'headband' ? '#e02a2a' : s; if (k === 'bandana') B(0, 0, 24.2, HS + 0.14, HS + 0.14, 1.3, c); band(23, 24.4, c); B(-3.6, HF + 0.45, 22.2, 1.2, 0.8, 1.4, c); B(-4.4, HF + 0.45, 20.6, 0.9, 0.6, 1.6, c); } return true;
+      case 'fins': { const fin = sg => { B(-0.8, sg * (HF + 0.6), 19.6, 3.8, 0.7, 2.6, '#3ac0c0'); B(-1.6, sg * (HF + 1.4), 21.8, 3.2, 0.6, 2.4, '#2aa0a0'); B(-2.4, sg * (HF + 2.1), 23.8, 2.4, 0.6, 2, '#3ac0c0'); B(-3, sg * (HF + 2.6), 25.4, 1.4, 0.6, 1.4, '#2aa0a0'); };
+        if (back) fin(-1); else { B(-0.5, 0, 25.4, 5, 0.7, 2.6, '#3ac0c0'); B(-1.4, 0, 27.8, 3.4, 0.6, 2, '#2aa0a0'); fin(1); } return true; }
+      case 'leafy': if (!back) { B(-1, -1.6, 25.4, 3, 3, 1.8, '#5ab040'); Y(-1, -1.6, 27.2, 3, 3, 3, '#4a9a30'); B(1, 1.6, 25.4, 2.8, 2.8, 1.6, '#6ac050'); Y(1, 1.6, 27, 2.8, 2.8, 2.6, '#5ab040'); B(-2.4, 2.4, 25.4, 2.2, 2.2, 1.4, '#4a9a30'); Y(-2.4, 2.4, 26.8, 2.2, 2.2, 2.2, '#3a8a2a'); } return true;
+      case 'crystal': if (!back) { Y(-1, -2.2, 25.4, 2, 2, 6, '#9af0ff'); Y(-0.5, 0.2, 25.4, 2.4, 2.4, 9, '#c8a0ff'); Y(0.5, 2.4, 25.4, 2, 2, 6, '#9af0ff'); } return true;
+      case 'icecrown': if (!back) { band(24.4, 25.3, '#c0f0ff'); for (const [l, h, c] of [[-3, 4, '#8ad0f0'], [-1.5, 6, '#c0f0ff'], [0, 7.5, '#8ad0f0'], [1.5, 6, '#c0f0ff'], [3, 4, '#8ad0f0']]) Y(-0.4, l, 25.4, 1.6, 1.6, h, c); } return true;
+      case 'ears': { const hair = '#f0e0a0', ear = sg => { B(0.2, sg * (HF + 0.6), 20.4, 1.8, 1.2, 2, L.skin); B(-0.4, sg * (HF + 1.6), 21.8, 1.6, 1.2, 1.8, L.skin); B(-1, sg * (HF + 2.6), 23.2, 1.3, 1.1, 1.8, D(L.skin, -0.04)); B(-1.6, sg * (HF + 3.4), 24.6, 1, 1, 1.8, D(L.skin, -0.08)); };
+        if (back) ear(-1); else { B(-0.3, 0, 23.2, HS + 0.6, HS + 0.6, 2.6, hair); OF(HF + 0.27, -HF - 0.3, -0.8, 22.4, 23.2, hair); B(-2.2, HF + 0.32, 18.8, 4.2, 0.6, 4.4, hair); ear(1); } return true; }
+      case 'tusks': if (!back) { for (let f = -3; f <= 2; f += 1.25) B(f, 0, 25.4, 1.1, 1.6, 2.4 + (f > -1 && f < 1.6 ? 1.2 : 0), '#2a2a2a'); B(HF + 0.5, -2.6, 18, 1, 1, 2.8, '#f0ead8'); B(HF + 0.5, 1.8, 18, 1, 1, 2.8, '#f0ead8'); } return true;
+      case 'goggles': if (!back) { band(23.4, 24.4, '#5a3a2a'); B(HF + 0.4, -2.2, 23, 0.8, 2.2, 2, '#8a6a3a'); B(HF + 0.4, 1, 23, 0.8, 2.2, 2, '#8a6a3a'); OF(HF + 0.82, -2.9, -1.5, 23.4, 24.6, '#9ad8f0'); OF(HF + 0.82, 0.3, 1.7, 23.4, 24.6, '#9ad8f0'); } return true;
+      case 'tricorn': if (!back) { B(0, 0, 24.6, HS + 2, HS + 2, 1, '#1a1a1a'); B(0, 0, 25.6, HS - 1, HS - 1, 2.4, '#1a1a1a'); B(HF + 0.6, 0, 25.6, 0.8, HS + 2, 1.4, '#222'); B(0, HF + 0.6, 25.6, HS + 2, 0.8, 1.4, '#222'); OF(HF + 1.02, -HF - 1, HF + 1, 26.5, 27, '#d4af37'); OS(HF + 1.02, -HF - 1, HF + 1, 26.5, 27, '#d4af37'); } return true;
+      case 'sunburst': if (!back) { band(23.4, 24.6, gold); for (const [l, h] of [[-3.4, 4.5], [-1.7, 6.5], [0, 8], [1.7, 6.5], [3.4, 4.5]]) Y(-1.6, l, 25.4, 1.6, 1.6, h, Math.abs(l) > 2 ? '#ffd84a' : gold); } return true;
+      case 'quetzal': if (!back) { band(23.4, 24.8, gold); for (let i = -3; i <= 3; i++) B(-2.6, i * 1.45, 25.4, 1, 1.35, 6.5 + (3 - Math.abs(i)) * 1.8, i % 2 ? '#1fbf8f' : '#e83f6f'); } return true;
+      case 'feather': if (!back) { band(23.4, 24.6, s); B(-2.4, -2.6, 25.4, 1.1, 1.6, 7.5, '#e8483a'); B(-2.4, 0, 25.4, 1.1, 1.6, 9.8, '#f2c230'); B(-2.4, 2.6, 25.4, 1.1, 1.6, 7.5, '#2aa0d0'); } return true;
+      case 'feathercap': if (!back) { B(0, 0, 23.6, HS + 0.6, HS + 0.6, 2.4, '#2a6a2a'); B(HF + 0.9, 0, 23.6, 1.6, HS + 0.6, 0.5, '#2a6a2a'); B(-1.6, HF + 0.2, 25.4, 0.8, 0.6, 3.2, '#c02020'); B(-2.6, HF + 0.2, 28, 0.8, 0.6, 2.6, '#c02020'); } return true;
+      case 'beak': if (!back) { B(-1, 0, 25.4, 3.6, 1.6, 2.4, '#f5f0e0'); B(-2.4, 0, 27.4, 2.8, 1.4, 2.6, '#f5f0e0'); B(-3.6, 0, 29.6, 1.8, 1.2, 2, '#ece4d0'); B(HF + 1.3, -0.9, 18.8, 2.6, 2.4, 2, '#f2c230'); B(HF + 3, -0.9, 19.1, 1, 1.6, 1.2, '#e0b020'); } return true;
+      case 'shellcrown': if (!back) { band(23.6, 24.4, '#e0b8a0'); for (let i = -2; i <= 2; i++) B(-1.4, i * 1.7, 25.4, 1.2, 1.6, 3.6 + (2 - Math.abs(i)) * 1.8, i % 2 ? '#f0c8b0' : '#f8d8c4'); } return true;
+      case 'foxmask': if (!back) { B(HF + 0.3, 0, 18, 0.6, HS - 0.2, 6.8, '#ffffff'); B(HF + 1.1, 0, 18.4, 1.2, 2.6, 1.8, '#ffffff'); OF(HF + 0.62, -3, -1.2, 21.6, 22.2, '#d02a2a'); OF(HF + 0.62, 0.4, 2.2, 21.6, 22.2, '#d02a2a'); OF(HF + 0.62, -0.4, 0.4, 23, 24.2, '#d02a2a');
+        for (const sg of [-1, 1]) { B(-0.6, sg * 2.6, 25.4, 2.4, 2.6, 2, '#ffffff'); Y(-0.6, sg * 2.6, 27.4, 2.4, 2.6, 3.6, '#f4f4f4'); OF(0.62, sg * 2.6 - 0.6, sg * 2.6 + 0.6, 25.6, 27.2, '#e08080'); } } return true;
+      case 'devil': if (!back) { for (const sg of [-1, 1]) { B(0.4, sg * 2.8, 25.4, 2, 2, 2, '#2a0a0a'); B(0.1, sg * 3.5, 27.4, 1.6, 1.6, 1.8, '#2a0a0a'); Y(-0.2, sg * 4, 29.2, 1.4, 1.4, 2.6, '#2a0a0a'); } } return true;
+      case 'highcollar': { const out = D(p, -0.1), inn = '#a01028';
+        if (back) { B(-HF - 0.9, 0, 14.6, 1, HS + 3.6, 10, out); OF(-HF - 0.38, -HF - 1.7, HF + 1.7, 15.2, 24.4, inn); }
+        else { B(-0.3, 0, 23.3, HS + 0.5, HS + 0.5, 2.4, '#1a1a1a'); OF(HF + 0.27, -0.9, 0.9, 22.5, 23.3, '#1a1a1a'); OF(2.52, 2.2, 4.4, 14, 16.8, inn); OF(2.52, -4.4, -2.2, 14, 16.8, inn); } return true; }
+      case 'ratears': if (!back) { for (const sg of [-1, 1]) { B(-0.6, sg * 3, 25.4, 1.2, 3.2, 3.4, '#8a7a6a'); OF(0.02, sg * 3 - 1.1, sg * 3 + 1.1, 25.9, 28.3, '#e0a0a0'); } B(HF + 0.9, 0, 18, 1.8, 3.2, 2.2, '#8a7a6a'); B(HF + 1.9, 0, 19, 0.6, 1, 0.9, '#e08080'); } return true;
+      case 'tentacles': if (!back) { for (const i of [-3, -1.5, 0, 1.5, 3]) B(HF + 0.45, i * 0.95, 13.6 - (Math.abs(i) % 2) * 0.8, 0.8, 0.9, 5.4, Math.abs(i) % 3 === 0 ? '#4a8a7a' : '#3a7a6a'); } return true;
+      case 'beard': if (!back) { helm('#8a929c', 22.8); OF(HF + 0.32, -0.4, 0.4, 19.6, 22.8, '#7a828c'); B(HF + 0.4, 0, 13.6, 1.6, HS + 0.6, 6.2, '#c86a2a'); B(1.6, HF + 0.4, 15, 3, 0.8, 4.6, '#c86a2a'); } return true;
+      case 'antennae': if (!back) { B(-0.8, -1.6, 25.4, 0.7, 0.7, 5.5, '#3a3a3a'); B(-0.8, 1.6, 25.4, 0.7, 0.7, 5.5, '#3a3a3a'); B(-0.8, -1.9, 30.9, 1.8, 1.8, 1.8, '#ff9ad8'); B(-0.8, 1.9, 30.9, 1.8, 1.8, 1.8, '#9affd8'); } return true;
+      case 'curly': if (!back) { const hc = '#8a5a2a'; B(0, 0, 23.4, HS + 0.6, HS + 0.6, 2.4, hc); OF(HF + 0.32, -HF - 0.3, HF + 0.3, 22.6, 23.4, hc); B(-1.4, HF + 0.6, 19.8, 2.4, 1.2, 3.6, hc);
+        for (const [f, l] of [[-2.4, -2.4], [-2.4, 0.6], [0.4, -1.6], [-0.6, 2.4], [2.2, 0.4], [2.4, 2.8], [2.6, -2.6]]) B(f, l, 25.6, 2.3, 2.3, 1.5, D(hc, ((f * 7 + l * 3) % 2) * 0.06)); } return true;
+      case 'beret': if (!back) { B(0.4, 0.4, 25.2, HS + 0.8, HS + 0.4, 1.4, s); B(0.4, 0.4, 26.6, 1, 1, 0.8, D(s, -0.2)); } return true;
+      case 'flower': if (!back) { band(23.4, 24, '#3a9a3a'); B(-1.6, HF + 0.4, 23.6, 1.5, 0.9, 1.5, '#ffd04a'); B(1.4, HF + 0.4, 23.4, 1.5, 0.9, 1.5, '#ff6a9a'); B(HF + 0.4, -2.6, 23.4, 0.9, 1.5, 1.5, '#ff6a9a'); B(HF + 0.4, 0, 23.6, 0.9, 1.5, 1.5, '#ffd04a'); B(HF + 0.4, 2.6, 23.4, 0.9, 1.5, 1.5, '#ff8a4a'); } return true;
+      case 'jackal': if (!back) { const c = '#1a1a1a'; helm(c, 22); B(HF + 1.2, 0, 19.6, 2.6, 3, 2.4, c); band(22, 22.6, '#e6c35c', 0.32); for (const sg of [-1, 1]) { B(-1, sg * 2.4, 26.4, 1.2, 1.4, 3, c); Y(-1, sg * 2.4, 29.4, 1.2, 1.4, 2.4, c); } } return true;
+      case 'pumpkin': if (!back) { B(0, 0, 16.8, HS + 1, HS + 1, HS + 0.4, '#ff7518'); for (const f of [-2.4, 0, 2.4]) OS(HF + 0.52, f - 0.2, f + 0.2, 17, 25.6, '#e0650f'); OF(HF + 0.52, -3, -1.2, 20.6, 22.4, '#ffe04a'); OF(HF + 0.52, 0.4, 2.2, 20.6, 22.4, '#ffe04a'); OF(HF + 0.52, -2.4, 1.6, 18, 18.8, '#ffe04a'); B(0, 0, 25.6, 1.2, 1.2, 2, '#3a6a2a'); } return true;
+      case 'pixel': if (!back) { B(0, 0, 17, HS, HS, HS, L.primary); OF(HF + 0.02, -3, -1.2, 20.6, 22.4, L.aura || '#0ff'); OF(HF + 0.02, 0.4, 2.2, 20.6, 22.4, L.aura || '#0ff'); } return true;
+    }
+    return false;
+  }
   function headBlock(ctx, L) {
     const sk = L.skin;
     // head: a chunky block with a face on its front
@@ -463,24 +557,30 @@
   A.drawHead = function (ctx, x, y, s, fid, skinIdx, scale) {
     const L = A.resolve('warrior', fid, SL.getSkin(fid, skinIdx || 0));
     POSE.t = 0; POSE.walkAmp = 0; POSE.arm = 0; POSE.bob = 0;
-    A.pop(ctx, x, y + 22 * s, s, scale || 1, { OX: 26, OY: 48, W: 52, H: 50 }, (b, ox, oy) => { b.save(); b.translate(ox, oy); const so = A.solid(0); headBlock(b, L); A.solidRestore(so); headgear(b, L.head, L, 0, -21); b.restore(); }, { thick: 1, rim: 0.6 });
+    A.pop(ctx, x, y + 22 * s, s, scale || 1, { OX: 26, OY: 48, W: 52, H: 50 }, (b, ox, oy) => { b.save(); b.translate(ox, oy); const so = A.solid(0); headgear3d(b, L.head, L, 'back'); headBlock(b, L); const hg3 = headgear3d(b, L.head, L, 'front'); A.solidRestore(so); if (!hg3) headgear(b, L.head, L, 0, -21); b.restore(); }, { thick: 1, rim: 0.6 });
   };
   function humanoid(ctx, L, mounted) {
     const p = L.primary, s = L.secondary, sk = L.skin;
     const so = A.solid(EXT); // boxes shade themselves; the 2D extras keep the solid look
     const st = Math.sin(POSE.walkPh) * POSE.walkAmp;
-    // things behind the body
-    if (L.wings) { const wc = L.legendary ? (L.aura || '#fff') : '#f4f4f4'; P(ctx, [2, -18, 16, -32, 16, -23, 12, -14], D(wc, -0.1)); }
-    if (L.cape) box(ctx, -3.3, 0, mounted ? 4 : 1, 1, 9.5, mounted ? 13 : 16, D(L.legendary ? L.secondary : p, -0.3));
-    if (L.tail) P(ctx, [-3, -6, -11, -4, -12, 0, -4, -3], L.head === 'ratears' ? '#c09090' : D(p, -0.2));
-    if (L.banner) { // a tall banner pole carried behind the shoulder
-      line(ctx, [5, -2, 5, -36], '#5a3a1a', 1.3);
-      const wv = Math.sin(POSE.t * 3) * 1.2;
-      P(ctx, [5, -36, 15, -34 + wv, 14, -27 + wv, 5, -28], L.primary); P(ctx, [5, -32, 14.5, -30.5 + wv, 14.3, -29 + wv, 5, -30.5], L.secondary);
-      C(ctx, 5, -37, 1.2, '#e6c35c', 6);
+    // things behind the body, built from blocks
+    A.solid(0);
+    if (L.wings) {
+      const bat = L.batWings, wc = L.legendary ? (L.aura || '#fff') : bat ? D(p, -0.35) : '#f4f4f4', fl = Math.sin(POSE.t * 3) * 0.8;
+      const wing = sg => { for (let i = 0; i < 5; i++) { const z0 = 12.5 + i * 1.9 + fl * i * 0.3 + (bat && i % 2 ? 1.6 : 0); box(ctx, -3.6 - i * 0.2, sg * (4.6 + i * 2.1), z0, 1.1, 2.6, 21.5 + i * 2.2 - z0 + fl * i * 0.3 - (i === 4 ? 1.5 : 0), i % 2 ? D(wc, -0.07) : wc); }
+        box(ctx, -4.2, sg * 6.8, 22.6 + fl * 0.6, 1.3, 9, 1.2, D(wc, bat ? -0.2 : -0.12)); };
+      wing(-1); wing(1);
     }
-    if (L.deco.has('banner')) { line(ctx, [6, -8, 6, -38], '#6a4a2a', 1); P(ctx, [6, -38, 15, -35, 6, -31], L.secondary); }
-    if (L.plumes) P(ctx, [0, -18, 6, -30, 3, -17], '#1fbf8f');
+    if (L.cape) box(ctx, -3.3, 0, mounted ? 4 : 1, 1, 9.5, mounted ? 13 : 16, D(L.legendary ? L.secondary : p, -0.3));
+    if (L.tail) { const tc = L.head === 'ratears' ? '#c09090' : D(p, -0.2), sw = Math.sin(POSE.t * 2.4) * 0.8; box(ctx, -3.2, 0, 7.4, 2, 1.8, 1.8, tc); box(ctx, -5, sw * 0.5, 6.6, 2, 1.6, 1.6, tc); box(ctx, -6.7, sw, 6.2, 1.8, 1.4, 1.4, D(tc, -0.05)); box(ctx, -8.1, sw * 1.4, 6.6, 1.4, 1.2, 1.6, D(tc, -0.1)); }
+    if (L.banner || L.deco.has('banner')) { // a tall banner pole carried on the back
+      const wv = Math.sin(POSE.t * 3) * 0.6, big = !!L.banner;
+      box(ctx, -3.2, -3, 7, 0.9, 0.9, big ? 28 : 26, '#5a3a1a');
+      box(ctx, -3.2, -7.4 - wv * 0.3, big ? 27 : 27, 0.5, 8, big ? 8 : 6, big ? L.primary : L.secondary);
+      if (big) { onFront(ctx, -2.94, -11.2, -3.6, 29.6, 31, L.secondary); box(ctx, -3.2, -3, 35, 1.6, 1.6, 1.6, '#e6c35c'); }
+    }
+    if (L.plumes) for (const [l, h, c] of [[-2.4, 11, '#1fbf8f'], [0, 14, '#e83f6f'], [2.4, 11, '#1fbf8f']]) box(ctx, -3.4, l, 15, 0.9, 1.6, h, c);
+    A.solid(EXT);
     A.solid(0);
     ctx.save(); ctx.translate(0, POSE.bob);
     // legs and chunky boots
@@ -512,17 +612,21 @@
     if (L.drum) { box(ctx, 1.5, 4.5, 8, 4.5, 3, 4, '#a0602a'); onSide(ctx, 6.02, -0.5, 3.5, 11.4, 12, '#f0e0c0'); }
     const hx = 0, hy = -21; // where hats sit (the old round head's centre)
     if (L.ghost) ctx.globalAlpha *= 0.85;
+    headgear3d(ctx, L.head, L, 'back');
     headBlock(ctx, L);
+    const hg3 = headgear3d(ctx, L.head, L, 'front');
     A.solid(so[0]);
-    headgear(ctx, L.head, L, hx, hy);
-    if (L.horn) P(ctx, [-6, -14, -11, -18, -10, -13], '#e0d0a0');
-    if (L.rocket) { line(ctx, [9, -14, 12, -22], '#d03a2a', 1.8); }
-    if (L.pet === 'hawk' || L.pet === 'raven') P(ctx, [-8, -27, -12, -29, -10, -25, -6, -25], L.pet === 'raven' ? '#1a1a1a' : '#8a5a3a');
+    if (!hg3) headgear(ctx, L.head, L, hx, hy);
+    A.solid(0);
+    if (L.horn) { box(ctx, -0.6, 5.4, 9.2, 3.4, 1.4, 1.6, '#e0d0a0'); box(ctx, 1.6, 5.4, 9, 1.2, 2.2, 2.4, '#c8b888'); box(ctx, -2.6, 5.4, 9.8, 1, 1, 1, '#8a6a3a'); }
+    if (L.rocket) { box(ctx, 0.4, -4.4, 17.4, 9.5, 2.4, 2.4, '#d03a2a'); onFront(ctx, 5.17, -5.4, -3.4, 17.6, 19.6, '#2a1a1a'); box(ctx, -3.4, -4.4, 17.2, 1.4, 2.8, 2.8, '#8a929c'); }
+    if (L.pet === 'hawk' || L.pet === 'raven') { const pc = L.pet === 'raven' ? '#1a1a1a' : '#8a5a3a'; box(ctx, -0.2, 6.6, 17, 2.8, 1.8, 2.2, pc); box(ctx, -1.8, 6.6, 17.6, 1.4, 1.2, 1, D(pc, -0.1)); box(ctx, 1.2, 6.6, 19.2, 1.8, 1.6, 1.6, pc); box(ctx, 2.4, 6.6, 19.5, 0.8, 0.6, 0.6, '#f2c230'); onSide(ctx, 7.42, 1.3, 1.8, 20.2, 20.7, '#fff'); }
+    A.solid(so[0]);
     // the near arm, with the shield on it
     A.solid(0);
     box(ctx, -st * 0.8, 5.6, 9.5, 2.4, 2.2, 7, D(p, -0.12)); box(ctx, -st * 0.8 + 0.2, 5.6, 8.4, 2.2, 2.2, 1.8, sk);
     A.solid(so[0]);
-    if (L.shield) { const sc = L.secondary; P(ctx, [-11, -15, -4.5, -13, -4.5, -6, -7.5, -3, -11, -7], sc); P(ctx, [-7.5, -14, -4.5, -13, -4.5, -6, -7.5, -3], D(sc, -0.2)); C(ctx, -8, -9.5, 1.2, L.gold ? '#f2c230' : p, 4); }
+    if (L.shield) { const sc = L.secondary; A.solid(0); box(ctx, 0.6 - st * 0.8, 7.5, 6, 6.4, 1, 8.6, sc); onSide(ctx, 8.02, -2.2 - st * 0.8, 3.4 - st * 0.8, 6.5, 14.1, D(sc, -0.12)); onSide(ctx, 8.03, -1.6 - st * 0.8, 2.8 - st * 0.8, 7.1, 13.5, sc); box(ctx, 0.6 - st * 0.8, 8.3, 9.4, 1.8, 0.6, 1.8, L.gold ? '#f2c230' : p); A.solid(so[0]); }
     // weapon arm: the far hand holds the weapon out to the side; it sways, swings and draws
     ctx.save(); ctx.translate(4.5, -16); ctx.rotate(POSE.arm + st * 0.3 + Math.sin(POSE.t * 1.9) * 0.05); ctx.translate(-4.5, 16);
     A.solid(0); box(ctx, 0.6, -6.4, 8.6, 2.2, 2.2, 1.8, sk); A.solid(so[0]);
@@ -552,39 +656,47 @@
     if (L.weapon === 'orb') weapon(ctx, 'orb', L, 10, -14);
   }
   function spirit(ctx, L, t) {
-    const c = L.tint || L.primary, bob = Math.sin(t * 3) * 1.5;
-    ctx.save(); ctx.globalAlpha *= 0.85;
+    const c = L.tint || L.primary, bob = Math.sin(t * 3) * 1.2;
     if (L.kind === 'bats') {
-      for (const [x, y] of [[-6, -18], [4, -24], [0, -12], [7, -15], [-4, -27]]) { const yy = y + Math.sin(t * 6 + x) * 2; P(ctx, [x, yy, x - 5, yy - 3, x - 3, yy - 1, x - 4, yy + 1, x, yy + 1, x + 4, yy + 1, x + 3, yy - 1, x + 5, yy - 3], '#2a1a2a'); C(ctx, x, yy, 1, '#c02040', 4); }
+      ctx.save(); ctx.scale(1.3, 1.3);
+      Q(() => { for (const [f, l, z] of [[-4, 4, 12], [3, -3, 17], [0, 1, 8], [5, 4, 11], [-3, -4, 20]]) { const zz = z + Math.sin(t * 6 + f) * 1.6, fl = Math.sin(t * 14 + f * 2) * 0.9;
+        box(ctx, f, l - 2.2, zz + fl, 2, 2.4, 0.6, '#3a2a3a'); box(ctx, f, l, zz - 0.4, 2.2, 1.8, 1.8, '#2a1a2a'); box(ctx, f + 0.2, l - 0.5, zz + 1.4, 0.6, 0.5, 0.8, '#2a1a2a'); box(ctx, f + 0.2, l + 0.5, zz + 1.4, 0.6, 0.5, 0.8, '#2a1a2a');
+        onFront(ctx, f + 1.12, -0.7 + l, -0.2 + l, zz + 0.4, zz + 0.9, '#ff3a5a'); onFront(ctx, f + 1.12, 0.2 + l, 0.7 + l, zz + 0.4, zz + 0.9, '#ff3a5a'); box(ctx, f, l + 2.2, zz + fl, 2, 2.4, 0.6, '#3a2a3a'); } });
       ctx.restore(); return;
     }
     const sz = L.big ? 1.4 : 1;
-    ctx.scale(sz, sz);
-    P(ctx, [-7, -12 + bob, -6, -24 + bob, 0, -32 + bob, 6, -24 + bob, 7, -12 + bob, 4, -8 + bob, 2, -11 + bob, -1, -6 + bob, -3, -10 + bob, -5, -7 + bob], c);
-    P(ctx, [0, -32 + bob, 6, -24 + bob, 7, -12 + bob, 4, -8 + bob, 2, -11 + bob, 0, -9 + bob], D(c, -0.2));
-    ctx.shadowColor = L.aura || '#fff'; ctx.shadowBlur = 6;
-    C(ctx, -2.5, -24 + bob, 1.4, L.aura || '#fff', 5); C(ctx, 2.5, -24 + bob, 1.4, L.aura || '#fff', 5);
-    if (L.weapon === 'club' || L.weapon === 'orb') C(ctx, 9, -16 + bob, 2.4, L.aura || L.secondary, 6);
+    ctx.save(); ctx.globalAlpha *= 0.86; ctx.scale(sz, sz);
+    Q(() => {
+      const z0 = 3 + bob, lt = D(c, 0.12);
+      for (const [f, l, h] of [[-2, -2.4, 3.4], [1.4, 2, 2.6], [2.2, -1.6, 2], [-2.4, 2.2, 2.4]]) box(ctx, f, l, z0 - h + 2, 1.6, 1.6, h, D(c, -0.1));
+      box(ctx, 0, 0, z0 + 1, 6.4, 7.4, 4, D(c, -0.06)); box(ctx, 0.2, 0, z0 + 5, 7, 8.2, 5, c); box(ctx, 0.4, 0, z0 + 10, 7.6, 8.4, 7.2, lt); box(ctx, 0, 0, z0 + 17.2, 5.4, 6, 1.4, D(lt, 0.06));
+      box(ctx, 0.6, 5.2, z0 + 7, 2.4, 2, 5, c); box(ctx, 1.6, 6, z0 + 6.4, 2, 1.8, 1.6, lt);
+      glowF(ctx, L.aura || '#fff', () => { onFront(ctx, 4.22, -2.8, -1, z0 + 13, z0 + 15, L.aura || '#fff'); onFront(ctx, 4.22, 1, 2.8, z0 + 13, z0 + 15, L.aura || '#fff'); onFront(ctx, 4.22, -1, 1, z0 + 10.6, z0 + 11.6, 'rgba(0,0,0,0.5)'); });
+      if (L.weapon === 'club' || L.weapon === 'orb') glowF(ctx, L.aura || L.secondary, () => box(ctx, 3, -5.6, z0 + 8, 2.6, 2.6, 2.6, L.aura || L.secondary));
+    });
     ctx.restore();
   }
   function serpent(ctx, L, t) {
     const c = L.tint || L.primary, dk = D(c, -0.2);
-    if (L.wings) { P(ctx, [0, -14, -6, -30, 6, -20], '#1fbf8f'); }
+    const fw = sg => { const fl = Math.sin(t * 4) * 0.8; for (let i = 0; i < 4; i++) box(ctx, 2 - i * 0.4, sg * (2.6 + i * 2.2), 7 + i * 1.8 + fl * i * 0.3, 3.4 - i * 0.4, 2.2, 4.6 - i * 0.5, i % 2 ? (sg > 0 ? '#e83f6f' : '#c8305a') : (sg > 0 ? '#1fbf8f' : '#18a078')); };
+    if (L.wings) Q(() => fw(-1));
     Q(() => {
       for (let i = 0; i < 7; i++) { const f = -9 + i * 3, l = Math.sin(i * 1.1 + t * 2) * 2.2, z = Math.max(0, i - 3) * 2.6 + Math.sin(i * 0.9 + t * 2) * 0.6; box(ctx, f, l, z, 3.6, 3.6, 3.6, i % 2 ? c : dk); if (i % 2) pyr(ctx, f, l, z + 3.6, 1.6, 1.6, 1.8, D(c, 0.25)); }
       const hz = 11 + Math.sin(t * 2) * 0.8;
       box(ctx, 12, 0, hz, 6, 4.4, 3.6, c); box(ctx, 15.2, 0, hz, 1.6, 3.6, 1.4, '#e02a2a');
       onSide(ctx, 2.22, 12, 13.6, hz + 2, hz + 3.2, L.glowEyes ? (L.aura || '#ff0') : '#ffe04a');
     });
-    if (L.wings) P(ctx, [2, -14, 10, -32, 10, -18], '#e83f6f');
+    if (L.wings) Q(() => fw(1));
   }
   function dragon(ctx, L, t) {
-    const c = L.tint || L.primary, dk = D(c, -0.3), flap = Math.sin(t * 4) * 3;
-    P(ctx, [-2, -20, -18, -34 + flap, -14, -24, -20, -22 + flap, -6, -16], D(c, 0.1));
-    P(ctx, [-12, -12, -22, -8, -24, -2, -14, -8], dk);
+    const c = L.tint || L.primary, flap = Math.sin(t * 4) * 1.2;
+    const wing = (sg, col) => Q(() => { for (let i = 0; i < 5; i++) { const z0 = 9.5 + i * 2 + flap * i * 0.4 + (i % 2 ? 1.4 : 0); box(ctx, 0.5 - i * 0.7, sg * (3.6 + i * 2.4), z0, 4.4 - i * 0.5, 2.8, 17 + i * 2 - z0 + flap * i * 0.4 - (i === 4 ? 2 : 0), i % 2 ? D(col, -0.08) : col); }
+      box(ctx, 0, sg * 7.6, 18.6 + flap * 1.2, 1.6, 10, 1.3, D(col, -0.3)); });
+    if (!L.long) wing(-1, D(c, -0.12));
     const r = A.drawBeast(ctx, 'drake', c, L);
-    P(ctx, [2, -20, 14, -36 + flap, 12, -26, 18, -26 + flap, 6, -16], D(c, -0.05));
-    if (L.long) for (let i = 0; i < 4; i++) C(ctx, -6 + i * 3, -14 - i, 1, '#f5c242', 4);
+    if (!L.long) wing(1, D(c, 0.06));
+    else Q(() => { for (const sg of [-1, 1]) { box(ctx, 9.6, sg * 1.6, 9.6, 3, 0.6, 0.6, '#f5c242'); box(ctx, 11.4, sg * 2.2, 9, 0.6, 0.6, 1.4, '#f5c242'); } });
+    if (L.long) Q(() => { for (let i = 0; i < 4; i++) box(ctx, -6 + i * 3, 0, 10.4, 1.2, 1.2, 1.4, '#f5c242'); });
     return r;
   }
   function treant(ctx, L, t) {
@@ -625,7 +737,7 @@
         for (const [f, l] of [[-3, -3], [3, -3]]) box(ctx, f, l, 0, 1.4, 1.4, 13, '#6a4a2a');
         box(ctx, 0, 0, 13, 12, 8, 3, c);
         for (const [f, l] of [[-3, 3], [3, 3]]) box(ctx, f, l, 0, 1.4, 1.4, 13, '#7a5a3a');
-        box(ctx, 0, 0, 16, 1, 1, 14, '#6a4a2a'); P(ctx, [PX(0, 0) + 0.5, PY(0, 0, 30), PX(0, 0) + 0.5, PY(0, 0, 18), PX(0, 0) + 9, PY(0, 0, 20)], '#f0e0c0');
+        box(ctx, 0, 0, 16, 1, 1, 14, '#6a4a2a'); for (let i = 0; i < 4; i++) box(ctx, 1.6 + i * 1.6, 0, 18.5 + i * 0.4, 1.6, 0.4, 10.5 - i * 2.4, i % 2 ? '#e8d8b8' : '#f0e0c0');
         return;
       }
       // walker / generic mech
@@ -666,16 +778,21 @@
     });
   }
   function giantBird(ctx, L, t) {
-    const c = L.tint || L.primary, flap = Math.sin(t * 4) * 4;
-    if (L.kind === 'moth') { P(ctx, [0, -20, -18, -34 + flap, -14, -12], c); Q(() => box(ctx, 0, 0, 10, 3, 3, 14, '#6a4a8a')); P(ctx, [0, -20, 18, -34 + flap, 14, -12], D(c, -0.1)); return; }
-    P(ctx, [4, -20, 20, -32 + flap, 14, -16], D(c, -0.15));
+    const c = L.tint || L.primary, flap = Math.sin(t * 4) * 1.6;
+    if (L.kind === 'moth') {
+      const mw = (sg, col) => Q(() => { for (let i = 0; i < 4; i++) { const z = 10 + i * 2.6 + flap * i * 0.4; box(ctx, 1.2 - i * 0.3, sg * (3.6 + i * 2.2), z, 6.4 - i * 0.6, 2.4, 3.6 - i * 0.3, i % 2 ? D(col, -0.07) : col); } box(ctx, -3.4, sg * 4.4, 7.4 + flap * 0.3, 3.6, 4, 2.6, D(col, -0.12)); });
+      mw(-1, D(c, -0.1)); Q(() => { box(ctx, 0, 0, 8, 9, 3.4, 3.6, '#6a4a8a'); box(ctx, 5.4, 0, 9, 3, 3, 3, '#5a3a7a'); box(ctx, 5.4, -0.9, 12, 0.6, 0.6, 3, '#3a2a4a'); box(ctx, 5.4, 0.9, 12, 0.6, 0.6, 3, '#3a2a4a'); onFront(ctx, 6.92, -1.2, -0.3, 10.2, 11.1, '#ffe04a'); onFront(ctx, 6.92, 0.3, 1.2, 10.2, 11.1, '#ffe04a'); }); mw(1, c);
+      return;
+    }
+    const wing = (sg, col) => Q(() => { for (let i = 0; i < 5; i++) { const z = 14 + i * 2.7 + flap * i * 0.45; box(ctx, -1 - i * 0.6, sg * (4.2 + i * 2.1), z, 7 - i * 0.9, 2.6, 2.2, i % 2 ? D(col, -0.06) : col); if (i) box(ctx, -4.4 - i * 0.6, sg * (4.2 + i * 2.1), z - 1.6, 1.6, 2.2, 1.8, D(col, -0.22)); } });
+    wing(-1, D(c, -0.15));
     Q(() => {
       box(ctx, 0, -1.5, 0, 1, 1, 9, '#c8a040'); box(ctx, 0, 1.5, 0, 1, 1, 9, '#c8a040');
       box(ctx, -1, 0, 9, 12, 7, 7, c); box(ctx, -8, 0, 12, 4, 6, 1.6, D(c, -0.15));
       box(ctx, 6.5, 0, 14, 5, 5, 5, D(c, 0.1)); box(ctx, 10, 0, 15.4, 3, 1.8, 1.6, '#f2c230');
       onSide(ctx, 2.52, 6.8, 7.8, 17, 18.2, '#111');
     });
-    P(ctx, [-2, -22, -20, -30 + flap, -14, -14], c);
+    wing(1, c);
   }
   function boat(ctx, kind, L, t) {
     const p = L.primary, s = L.secondary, bob = Math.sin(t * 2.4) * 0.8;
@@ -812,27 +929,32 @@
     const W = Math.ceil(box.W * sc) + pad * 2, H = Math.ceil(box.H * sc) + pad * 2;
     bufA = fit(bufA, W, H); bufS = fit(bufS, W, H); bufD = fit(bufD, W, H); bufL = fit(bufL, W, H); bufF = fit(bufF, W, H);
     const a = bufA._x, sh = bufS._x, dk = bufD._x, lt = bufL._x, f = bufF._x;
-    for (const c of [a, sh, dk, lt, f]) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(0, 0, W + 1, H + 1); }
-    a.setTransform(sc, 0, 0, sc, pad, pad);
-    { const so = A.solid(opt.solid == null ? 9 : opt.solid, false); try { draw(a, box.OX, box.OY); } finally { A.solidRestore(so); } }
-    a.setTransform(1, 0, 0, 1, 0, 0); a.globalAlpha = 1; if (a.filter && a.filter !== 'none') a.filter = 'none';
-    sh.drawImage(bufA, 0, 0); sh.globalCompositeOperation = 'source-in'; sh.fillStyle = opt.ink || 'rgba(10,16,28,0.9)'; sh.fillRect(0, 0, W, H);
-    dk.drawImage(bufA, 0, 0); dk.globalCompositeOperation = 'source-atop'; dk.fillStyle = 'rgba(8,14,26,0.5)'; dk.fillRect(0, 0, W, H);
-    lt.drawImage(bufA, 0, 0); lt.globalCompositeOperation = 'source-in'; lt.fillStyle = 'rgba(255,250,230,0.9)'; lt.fillRect(0, 0, W, H);
-    // compose the finished piece (offsets in buffer pixels)
-    const px = sc;
-    if (opt.glow) {
-      const k = 0.55 + 0.45 * Math.sin((opt.t || 0) * 3.2);
-      f.globalAlpha = 0.3 + 0.25 * k;
-      for (const [hx, hy] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 1.6], [2.2, 1.6]]) f.drawImage(bufL, hx * px, hy * px);
-    }
-    f.globalAlpha = 1;
-    const T = opt.thick == null ? 1 : Math.min(1, opt.thick);
-    for (let k = T; k >= 1; k--) f.drawImage(bufD, k * 0.55 * px, k * 0.75 * px);
-    const ow = (opt.outline == null ? 0.9 : opt.outline) * px;
-    if (ow > 0) for (const [ax, ay] of [[-ow, 0], [ow, 0], [0, -ow], [0, ow]]) f.drawImage(bufS, ax, ay);
-    f.globalAlpha = opt.rim == null ? 0.75 : opt.rim; f.drawImage(bufL, -0.6 * px, -0.7 * px);
-    f.globalAlpha = opt.top == null ? 1 : opt.top; f.drawImage(bufA, 0, 0);
+    // the scratch buffers only grow, so every step is kept to this piece's W x H corner:
+    // a clip bounds the composite fills, and copies name their source rectangle
+    for (const c of [a, sh, dk, lt, f]) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(0, 0, W + 2, H + 2); c.beginPath(); c.rect(0, 0, W, H); c.clip(); }
+    const cp = (dst, src, dx, dy) => dst.drawImage(src, 0, 0, W, H, dx, dy, W, H);
+    try {
+      a.setTransform(sc, 0, 0, sc, pad, pad);
+      { const so = A.solid(opt.solid == null ? 9 : opt.solid, false); try { draw(a, box.OX, box.OY); } finally { A.solidRestore(so); } }
+      a.setTransform(1, 0, 0, 1, 0, 0); a.globalAlpha = 1; if (a.filter && a.filter !== 'none') a.filter = 'none';
+      cp(sh, bufA, 0, 0); sh.globalCompositeOperation = 'source-in'; sh.fillStyle = opt.ink || 'rgba(10,16,28,0.9)'; sh.fillRect(0, 0, W, H);
+      cp(dk, bufA, 0, 0); dk.globalCompositeOperation = 'source-atop'; dk.fillStyle = 'rgba(8,14,26,0.5)'; dk.fillRect(0, 0, W, H);
+      cp(lt, bufA, 0, 0); lt.globalCompositeOperation = 'source-in'; lt.fillStyle = 'rgba(255,250,230,0.9)'; lt.fillRect(0, 0, W, H);
+      // compose the finished piece (offsets in buffer pixels)
+      const px = sc;
+      if (opt.glow) {
+        const k = 0.55 + 0.45 * Math.sin((opt.t || 0) * 3.2);
+        f.globalAlpha = 0.3 + 0.25 * k;
+        for (const [hx, hy] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 1.6], [2.2, 1.6]]) cp(f, bufL, hx * px, hy * px);
+      }
+      f.globalAlpha = 1;
+      const T = opt.thick == null ? 1 : Math.min(1, opt.thick);
+      for (let k = T; k >= 1; k--) cp(f, bufD, k * 0.55 * px, k * 0.75 * px);
+      const ow = (opt.outline == null ? 0.9 : opt.outline) * px;
+      if (ow > 0) for (const [ax, ay] of [[-ow, 0], [ow, 0], [0, -ow], [0, ow]]) cp(f, bufS, ax, ay);
+      f.globalAlpha = opt.rim == null ? 0.75 : opt.rim; cp(f, bufL, -0.6 * px, -0.7 * px);
+      f.globalAlpha = opt.top == null ? 1 : opt.top; cp(f, bufA, 0, 0);
+    } finally { for (const c of [a, sh, dk, lt, f]) c.restore(); }
     const alpha = opt.alpha == null ? 1 : opt.alpha, u = s;
     ctx.save();
     if (opt.glow) {
@@ -886,6 +1008,39 @@
     const big = A.unitBox(L) === UBIG, ps = o.pose || NOPOSE, alpha = o.alpha == null ? 1 : o.alpha;
     const hs = 1 - Math.min(0.5, (ps.hop || 0) / 16), z = s * hs * (big ? 1.35 : 1) * (o.boat ? 1.3 : 1);
     const a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * alpha; A.ell(ctx, gx + 2.4 * s, gy + 1.4 * s, 13 * z, 4.8 * z, 'rgba(0,10,25,0.16)'); A.ell(ctx, gx + 1.2 * s, gy + 0.8 * s, 9 * z, 3.2 * z, 'rgba(0,10,25,0.24)'); ctx.globalAlpha = a0;
+  };
+  // animated previews (showcase, unit panels, skin cards): each step of the loop is baked once and
+  // stamped afterwards; baking is spread out (a few ms per frame) and falls back to the last frame
+  const LOOP = new Map();
+  let loopWin = 0, loopSpent = 0;
+  A.unitLoop = function (ctx, gx, gy, s, o, t, opt) {
+    opt = opt || {};
+    if (!A.popEnabled || typeof document === 'undefined') { A.drawUnit(ctx, gx, gy, s, Object.assign({}, o, { t, pose: opt.poseFn ? opt.poseFn(t) : o.pose })); return; }
+    const period = opt.period || 4, nF = opt.frames || 16, d = opt.dpr || 1;
+    const f = Math.floor((((t % period) + period) % period) / period * nF) % nF;
+    const sk = o.skin || {}, base = o.type + '|' + o.faction + '|' + (sk.name || '') + '|' + (o.boat || '') + '|' + (o.flip ? 1 : 0) + '|' + s.toFixed(2) + '|' + d + '|' + period + '|' + nF;
+    const k = base + '#' + f;
+    let c = LOOP.get(k);
+    if (!c) {
+      const now = performance.now();
+      if (now - loopWin > 14) { loopWin = now; loopSpent = 0; }
+      const last = LOOP.get(base + '#last');
+      if (last && loopSpent > 5) c = last;
+      else {
+        const L = o.L || A.resolve(o.type, o.faction, o.skin), bx = A.unitBox(L), pad = 10;
+        const W = (bx.W + pad * 2) * s, H = (bx.H + pad * 2) * s, ox = (bx.OX + pad) * s, oy = (bx.OY + pad) * s;
+        c = document.createElement('canvas'); c.width = Math.ceil(W * d); c.height = Math.ceil(H * d);
+        const cx = c.getContext('2d'); cx.setTransform(d, 0, 0, d, 0, 0);
+        const ft = f / nF * period;
+        A.drawUnitPop(cx, ox, oy, s, Object.assign({}, o, { L, t: ft, pose: opt.poseFn ? opt.poseFn(ft) : undefined, noShadow: true }), d);
+        c._ox = ox; c._oy = oy; c._w = W; c._h = H;
+        LOOP.set(k, c); LOOP.set(base + '#last', c);
+        loopSpent += performance.now() - now;
+        if (LOOP.size > 900) { let n = 0; for (const key of LOOP.keys()) { LOOP.delete(key); if (++n > 300) break; } }
+      }
+    }
+    if (o.alpha != null && o.alpha !== 1) { const a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * o.alpha; ctx.drawImage(c, gx - c._ox, gy - c._oy, c._w, c._h); ctx.globalAlpha = a0; }
+    else ctx.drawImage(c, gx - c._ox, gy - c._oy, c._w, c._h);
   };
   A.drawUnitPop = function (ctx, gx, gy, s, o, scale, glow) {
     if (!A.popEnabled || typeof document === 'undefined') { A.drawUnit(ctx, gx, gy, s, o); return; }

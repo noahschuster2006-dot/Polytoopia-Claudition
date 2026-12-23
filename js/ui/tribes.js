@@ -130,28 +130,8 @@
     const stars = []; const r = U.makeRng(idx * 13 + 5);
     for (let i = 0; i < 40; i++) stars.push([r(), r() * 0.8, 0.6 + r() * 1.6, r() * 6]);
     const t0 = performance.now();
-    const baked = new Map();
-    let bakesLeft = 0;
-    const stampUnit = (x, gx, gy, s, o, tt, nF, poseFn, d) => {
-      const period = 4, f = Math.floor(((tt % period) + period) % period / period * nF);
-      const base = o.type + '|' + (o.flip ? 1 : 0) + '|' + s.toFixed(2) + '|' + d, k = base + '#' + f;
-      let c = baked.get(k);
-      if (!c && bakesLeft <= 0) c = baked.get(base + '#last');
-      if (!c) {
-        bakesLeft--;
-        const A = SL.Art, L = A.resolve(o.type, o.faction, o.skin), bx = A.unitBox(L), pad = 10;
-        const W = (bx.W + pad * 2) * s, H = (bx.H + pad * 2) * s, ox = (bx.OX + pad) * s, oy = (bx.OY + pad) * s;
-        c = document.createElement('canvas'); c.width = Math.ceil(W * d); c.height = Math.ceil(H * d);
-        const cx = c.getContext('2d'); cx.setTransform(d, 0, 0, d, 0, 0);
-        const ft = f / nF * period;
-        A.drawUnitPop(cx, ox, oy, s, Object.assign({}, o, { t: ft, pose: poseFn ? poseFn(ft) : undefined }), d);
-        c._ox = ox; c._oy = oy; c._w = W; c._h = H;
-        baked.set(k, c); baked.set(base + '#last', c);
-      }
-      x.drawImage(c, gx - c._ox, gy - c._oy, c._w, c._h);
-    };
+    const stampUnit = (x, gx, gy, s, o, tt, nF, poseFn, d) => SL.Art.unitLoop(x, gx, gy, s, o, tt, { period: 4, frames: nF, poseFn, dpr: d });
     const loop = now => {
-      bakesLeft = 2;
       if (!cv.isConnected) return;
       const d = dpr(), w = cv.clientWidth, ht = cv.clientHeight;
       if (cv.width !== Math.round(w * d) || cv.height !== Math.round(ht * d)) { cv.width = w * d; cv.height = ht * d; }

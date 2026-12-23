@@ -5,6 +5,10 @@ const path = require('path');
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
+// draw with the graphics card even on drivers Chromium is unsure about, for a smooth frame rate
+app.commandLine.appendSwitch('ignore-gpu-blocklist');
+app.commandLine.appendSwitch('enable-gpu-rasterization');
+
 let win = null;
 
 function createWindow() {

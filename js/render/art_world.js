@@ -527,16 +527,16 @@
     ctx.save(); ctx.globalAlpha = a * (p.alpha || 1);
     const x = p.x, y = p.y, c = p.color;
     switch (p.kind) {
-      case 'sparkle': case 'stars': { const r = (p.kind === 'stars' ? 1.6 : 2.4) * s * (0.6 + a * 0.4); ctx.shadowColor = c; ctx.shadowBlur = 4; P(ctx, [x, y - r * 2, x + r * 0.4, y - r * 0.4, x + r * 2, y, x + r * 0.4, y + r * 0.4, x, y + r * 2, x - r * 0.4, y + r * 0.4, x - r * 2, y, x - r * 0.4, y - r * 0.4], c); break; }
-      case 'ember': ctx.shadowColor = c; ctx.shadowBlur = 5; C(ctx, x, y, 1.4 * s, c, 5); break;
+      case 'sparkle': case 'stars': { const r = (p.kind === 'stars' ? 1.6 : 2.4) * s * (0.6 + a * 0.4); P(ctx, [x, y - r * 2, x + r * 0.4, y - r * 0.4, x + r * 2, y, x + r * 0.4, y + r * 0.4, x, y + r * 2, x - r * 0.4, y + r * 0.4, x - r * 2, y, x - r * 0.4, y - r * 0.4], c); break; }
+      case 'ember': { const a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * 0.3; C(ctx, x, y, (1.4 * s) * 2.4, c, 5); ctx.globalAlpha = a0; C(ctx, x, y, 1.4 * s, c, 5); } break;
       case 'snow': C(ctx, x, y, 1.3 * s, '#ffffff', 5); break;
       case 'petal': P(ctx, [x - 2 * s, y, x, y - 1.2 * s, x + 2 * s, y, x, y + 1.2 * s], c); break;
       case 'bubble': ctx.strokeStyle = c; ctx.lineWidth = 0.8 * s; ctx.beginPath(); ctx.arc(x, y, 1.8 * s, 0, Math.PI * 2); ctx.stroke(); break;
       case 'smoke': C(ctx, x, y, (1.5 + p.age / p.life * 3) * s, c, 7); break;
-      case 'lightning': ctx.shadowColor = c; ctx.shadowBlur = 8; A.line(ctx, [x, y - 8 * s, x + 3 * s, y - 3 * s, x - 1 * s, y - 2 * s, x + 2 * s, y + 4 * s], c, 1.2 * s); break;
-      case 'spores': ctx.shadowColor = c; ctx.shadowBlur = 4; C(ctx, x, y, 1.1 * s, c, 5); break;
+      case 'lightning': A.line(ctx, [x, y - 8 * s, x + 3 * s, y - 3 * s, x - 1 * s, y - 2 * s, x + 2 * s, y + 4 * s], c, 1.2 * s); break;
+      case 'spores': { const a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * 0.3; C(ctx, x, y, (1.1 * s) * 2.4, c, 5); ctx.globalAlpha = a0; C(ctx, x, y, 1.1 * s, c, 5); } break;
       case 'leaves': P(ctx, [x - 2 * s, y, x, y - 1.5 * s, x + 2 * s, y, x, y + 0.6 * s], c); break;
-      case 'runes': ctx.shadowColor = c; ctx.shadowBlur = 6; ctx.strokeStyle = c; ctx.lineWidth = 0.9 * s; ctx.beginPath(); ctx.moveTo(x - 2 * s, y + 2 * s); ctx.lineTo(x, y - 2 * s); ctx.lineTo(x + 2 * s, y + 2 * s); ctx.moveTo(x - 1 * s, y); ctx.lineTo(x + 1 * s, y); ctx.stroke(); break;
+      case 'runes': ctx.strokeStyle = c; ctx.lineWidth = 0.9 * s; ctx.beginPath(); ctx.moveTo(x - 2 * s, y + 2 * s); ctx.lineTo(x, y - 2 * s); ctx.lineTo(x + 2 * s, y + 2 * s); ctx.moveTo(x - 1 * s, y); ctx.lineTo(x + 1 * s, y); ctx.stroke(); break;
       case 'dmg': ctx.font = `bold ${12 * s}px sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3 * s; ctx.strokeStyle = '#000'; ctx.strokeText(p.text, x, y); ctx.fillStyle = c; ctx.fillText(p.text, x, y); break;
       case 'puff': C(ctx, x, y, (2 + p.age / p.life * 8) * s, c, 8); break;
     }
