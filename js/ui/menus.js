@@ -57,7 +57,7 @@
         SL.Replays ? h('button', { class: 'btn', onclick: () => SL.Replays.screen() }, '🎬 Replays') : null,
         h('button', { class: 'btn', onclick: () => M.settings() }, '⚙ Settings'),
         h('button', { class: 'btn', onclick: () => M.help() }, '❓ How to Play'),
-        SL.Wiki ? h('button', { class: 'btn', title: 'Every rule, unit, tech and faction (F1)', onclick: () => SL.Wiki.open() }, '📖 Game Wiki') : null,
+        SL.Wiki ? h('button', { class: 'btn', title: 'Every rule, unit, tech and faction (W)', onclick: () => SL.Wiki.open() }, '📖 Game Wiki') : null,
       ),
       h('div', { class: 'version' }, 'Shardlands v1.1 · an original strategy game')));
   };
@@ -303,6 +303,10 @@
       h('b', null, 'Animation speed'), W.seg([[0.6, 'Slow'], [1, 'Normal'], [1.8, 'Fast'], [3, 'Turbo']], S.animSpeed, v => { S.animSpeed = v; save(); }),
       h('b', null, 'Skip AI animations'), tog('fastAI'),
       h('b', null, 'Confirm end turn'), tog('confirmEnd'),
+      SL.Mobile && SL.Mobile.phone() ? null : h('b', null, 'Two-finger swipe / scroll wheel'),
+      SL.Mobile && SL.Mobile.phone() ? null : h('div', { class: 'col', style: 'gap:4px' }, W.seg([['auto', 'Auto'], ['pan', 'Moves the map'], ['zoom', 'Zooms']], S.scroll || 'auto', v => { S.scroll = v; save(); }), h('span', { class: 'dim', style: 'font-size:12px' }, 'Auto: a two-finger swipe on a touchpad moves the map and a mouse wheel zooms. Pinching, or Ctrl + scroll, always zooms.')),
+      SL.Mobile && SL.Mobile.canFullscreen && !SL.Mobile.phone() ? h('b', null, 'Full screen') : null,
+      SL.Mobile && SL.Mobile.canFullscreen && !SL.Mobile.phone() ? h('div', { class: 'col', style: 'gap:4px' }, h('button', { class: 'btn small', style: 'align-self:flex-start', onclick: () => SL.Mobile.toggleFullscreen() }, '⛶ Full screen on / off'), h('span', { class: 'dim', style: 'font-size:12px' }, 'Or press F in a match' + (SL.Mobile.chromeos ? ', or the full-screen key on the top row of your Chromebook keyboard.' : '.'))) : null,
       h('b', null, 'Tile grid'), tog('grid'),
       h('b', null, 'Realistic Army'), h('div', { class: 'col', style: 'gap:4px' }, W.seg([[false, 'Off'], [true, 'On']], !!S.realArmy, v => { S.realArmy = v; save(); }), h('span', { class: 'dim', style: 'font-size:12px' }, 'Units march as companies of small soldiers, sized to their real troop count (120 warriors, 50 riders, 3 catapults…). Zoom in to see them. Toggle in a match with R.')),
       h('b', null, 'Skin particle effects'), tog('fx'),
@@ -336,7 +340,7 @@
       sec('Skins & rewards', 'Every faction has 10 looks: default, 7 themed skins and 2 Legendary skins (the second a homage to a famous story). A skin rebuilds your cities in its own style, re-dresses and renames your troops and changes your shots. Win matches to unlock the first set; earn achievements to unlock the second. Skins never change balance.'),
       SL.Mobile && SL.Mobile.touch
         ? sec('Controls', 'Drag with one finger to pan and pinch to zoom. Tap a unit, town or tile; tap the same spot again to cycle between unit, town and terrain. Press and hold any button or chip to read what it does. The tools down the sides of the screen open the menu, statistics, the 📜 log, diplomacy, research, the wiki and Realistic Army. Save Game offers six named slots, and the game autosaves at the end of each of your turns. On a phone, add the game to your home screen (Share → Add to Home Screen on iPhone, ⋮ → Add to Home screen on Android) to play full-screen.')
-        : sec('Controls', 'Drag to pan, scroll or pinch to zoom. Tap a tile repeatedly to cycle between unit, city and terrain. Keyboard: Space/Enter end turn, N next unit, T tech tree, D diplomacy, L message log, Esc menu, +/- zoom. The 📜 log keeps every event you know about. Save Game offers six named slots, and the game autosaves at the end of each of your turns.'));
+        : sec('Controls', 'Mouse: drag to pan, scroll to zoom. Touchpad (Chromebooks and laptops): swipe with two fingers to move the map, pinch to zoom, tap to select. Right-click or tap with two fingers to let go of a selected unit. Click a tile repeatedly to cycle between unit, city and terrain. Keyboard: arrow keys move the map, Space/Enter end turn, N next unit, T tech tree, D diplomacy, L message log, W wiki, R Realistic Army, F full screen, Esc menu, +/- zoom. The 📜 log keeps every event you know about. Save Game offers six named slots, and the game autosaves at the end of each of your turns.'));
   };
   M.help = function (back) { W.show(page('How to Play', back || M.main, h('div', { class: 'scroll grow' }, M.helpBody()))); };
 })(globalThis.SL = globalThis.SL || {});

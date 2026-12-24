@@ -40,7 +40,19 @@
     if (SL.music.setTheme) SL.music.setTheme(myF.cat, true);
     if (GUI.onStart) GUI.onStart(g);
     if (!cur().human) processTurns(); else beginHumanTurn(true);
+    setTimeout(padHint, 1400);
   };
+  // once, on a Chromebook: how the map follows the touchpad (the tutorial has its own coach)
+  function padHint() {
+    if (!g || !hud || !(SL.Mobile && SL.Mobile.chromeos && !SL.Mobile.phone()) || document.querySelector('.coach')) return;
+    try { if (localStorage.getItem('sl_padhint')) return; localStorage.setItem('sl_padhint', '1'); } catch (_) { return; }
+    const box = h('div', { class: 'padhint panel' },
+      h('b', null, '👆 Playing on a touchpad'),
+      h('ul', null, h('li', null, 'Swipe with two fingers to move the map'), h('li', null, 'Pinch to zoom'), h('li', null, 'Tap to select · two-finger tap to let go'), h('li', null, 'Arrow keys move the map · F full screen · W wiki')),
+      h('button', { class: 'btn small primary', onclick: () => box.remove() }, 'Got it'));
+    hud.append(box); setTimeout(() => box.remove(), 16000);
+    setTimeout(() => { const m = document.getElementById('map'); if (m) m.addEventListener('pointerup', () => box.remove(), { once: true }); }, 2500); // gone once you start playing
+  }
   GUI.load = function (data) {
     try { GUI.start(U.deepCopy(data)); W.toast('Game loaded — turn ' + data.turn); }
     catch (e) { console.error(e); W.toast('Could not load that save'); }
@@ -60,7 +72,7 @@
         h('div', { class: 'stat' }, h('div', { class: 'k' }, 'Turn'), h('div', { class: 'v', id: 'h-turn' }, '1')),
         h('div', { class: 'stat stars' }, h('div', { class: 'k' }, 'Stars'), h('div', { class: 'v', id: 'h-stars' }, '5')),
         g.flags.weather ? h('div', { class: 'stat season', id: 'h-season', title: '' }, h('div', { class: 'k' }, 'Season'), h('div', { class: 'v' }, '')) : null),
-      h('div', { class: 'corner r' }, g.flags.diplomacy ? h('button', { class: 'iconbtn', id: 'h-diplo', title: 'Diplomacy (D)', onclick: openDiplomacy }, '🤝') : null, h('button', { class: 'iconbtn', title: 'Tech tree (T)', onclick: openTech }, '🔬'), SL.Wiki ? h('button', { class: 'iconbtn', title: 'Game wiki (F1)', onclick: openWiki }, '📖') : null, h('button', { class: 'iconbtn' + (SL.settings.realArmy ? ' on' : ''), id: 'h-army', title: 'Realistic Army (R): show units as companies of soldiers', onclick: () => toggleArmy() }, '⚔'), h('button', { class: 'iconbtn zoombtn', title: 'Zoom in', onclick: () => view.zoomSmooth(1.5, view.W / 2, view.H / 2) }, '+'), h('button', { class: 'iconbtn zoombtn', title: 'Zoom out', onclick: () => view.zoomSmooth(1 / 1.5, view.W / 2, view.H / 2) }, '−')),
+      h('div', { class: 'corner r' }, g.flags.diplomacy ? h('button', { class: 'iconbtn', id: 'h-diplo', title: 'Diplomacy (D)', onclick: openDiplomacy }, '🤝') : null, h('button', { class: 'iconbtn', title: 'Tech tree (T)', onclick: openTech }, '🔬'), SL.Wiki ? h('button', { class: 'iconbtn', title: 'Game wiki (W)', onclick: openWiki }, '📖') : null, h('button', { class: 'iconbtn' + (SL.settings.realArmy ? ' on' : ''), id: 'h-army', title: 'Realistic Army (R): show units as companies of soldiers', onclick: () => toggleArmy() }, '⚔'), h('button', { class: 'iconbtn zoombtn', title: 'Zoom in', onclick: () => view.zoomSmooth(1.5, view.W / 2, view.H / 2) }, '+'), h('button', { class: 'iconbtn zoombtn', title: 'Zoom out', onclick: () => view.zoomSmooth(1 / 1.5, view.W / 2, view.H / 2) }, '−')),
       h('div', { id: 'h-info', class: 'infopanel panel hidden' }),
       h('button', { class: 'btn nextunit small', id: 'h-next', onclick: nextUnit }, 'Next unit ⟳'),
       h('button', { class: 'btn primary endturn', id: 'h-end', onclick: endTurnClick }, 'End Turn'),
@@ -168,6 +180,8 @@
     renderInfo();
   }
   function deselect() { sel = null; view.sel = null; view.moves = null; view.attacks = []; view.hl = []; renderInfo(); }
+  // right-click, or a two-finger tap on a touchpad: let go of whatever is selected
+  GUI.cancel = function () { if (g && sel && !busy) { deselect(); SL.sfx('click'); } };
   function reselect() { if (!sel) return renderInfo(); if (sel.kind === 'unit') { const u = G.unit(g, sel.uid); if (u) return select('unit', u.x, u.y); return deselect(); } select(sel.kind, sel.x, sel.y); }
 
   // ---------------- info panel ----------------
@@ -596,7 +610,8 @@
     else if ((k === 'd' || k === 'D') && g.flags.diplomacy) openDiplomacy();
     else if (k === '+' || k === '=') view.zoomSmooth(1.5, view.W / 2, view.H / 2);
     else if (k === '-') view.zoomSmooth(1 / 1.5, view.W / 2, view.H / 2);
-    else if (k === 'F1' && SL.Wiki) { e.preventDefault(); openWiki(); }
+    else if ((k === 'F1' || ((k === 'w' || k === 'W') && !e.ctrlKey && !e.metaKey && !e.altKey)) && SL.Wiki) { e.preventDefault(); openWiki(); } // Chromebook keyboards have no F-keys
+    else if ((k === 'f' || k === 'F') && !e.ctrlKey && !e.metaKey && SL.Mobile && SL.Mobile.canFullscreen) SL.Mobile.toggleFullscreen();
     else if (k === 'r' || k === 'R') toggleArmy();
   };
   function toggleArmy() {

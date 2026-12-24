@@ -79,6 +79,7 @@
     if (!(SL.Wiki && SL.Wiki.isOpen())) {
       autoRes(dt, now);
       if (main.mode === 'menu') demoStep(dt);
+      else if (main.panKeys && main.panKeys.size && dt < 0.25) { const P = main.panKeys, s = 620 * dt; view.pan((P.has('ArrowLeft') - P.has('ArrowRight')) * s, (P.has('ArrowUp') - P.has('ArrowDown')) * s); }
       view.render(now); // also under the splash screen, so the menu's sprites are baked before it shows
     }
     requestAnimationFrame(frame);
@@ -90,12 +91,12 @@
 
   // ---- input ----
   const pts = new Map();
-  let downPos = null, moved = false, pinch0 = null, editorPaint = false, panBtn = false;
+  let downPos = null, moved = false, pinch0 = null, editorPaint = false, panBtn = false, downBtn = 0;
   cv.addEventListener('contextmenu', e => e.preventDefault());
   cv.addEventListener('pointerdown', e => {
     cv.setPointerCapture(e.pointerId);
     pts.set(e.pointerId, [e.clientX, e.clientY]);
-    downPos = [e.clientX, e.clientY]; moved = false; panBtn = e.button !== 0;
+    downPos = [e.clientX, e.clientY]; moved = false; panBtn = e.button !== 0; downBtn = e.button;
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: view.cam.z }; editorPaint = false; }
     else if (main.mode === 'editor') editorPaint = SL.Editor.pointerDown(e.clientX, e.clientY, e.button);
   });
@@ -110,7 +111,7 @@
       view.zoomAt(f, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
       moved = true; return;
     }
-    if (Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]) > (e.pointerType === 'touch' ? 11 : 6)) moved = true; // a fingertip wobbles more than a mouse
+    if (Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]) > (e.pointerType === 'touch' ? 11 : 8)) moved = true; // a fingertip wobbles more than a mouse, and a touchpad click nudges the pointer
     if (editorPaint) { SL.Editor.pointerMove(e.clientX, e.clientY); return; }
     if (moved && main.mode !== 'splash') view.pan(e.clientX - prev[0], e.clientY - prev[1]);
   });
@@ -120,14 +121,56 @@
     if (pts.size < 2) pinch0 = null;
     if (editorPaint) { SL.Editor.pointerUp(); editorPaint = false; return; }
     if (!moved && pts.size === 0 && !panBtn && main.mode === 'game') SL.GameUI.onTap(e.clientX, e.clientY);
+    else if (!moved && pts.size === 0 && downBtn === 2 && main.mode === 'game') SL.GameUI.cancel(); // right-click, or a two-finger tap on a touchpad
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  cv.addEventListener('wheel', e => { e.preventDefault(); if (main.mode === 'splash') return; view.zoomSmooth(Math.exp(-U.clamp(e.deltaY, -240, 240) * 0.0022), e.clientX, e.clientY); }, { passive: false });
+  // ---- scrolling: a touchpad's two-finger swipe moves the map and its pinch zooms; a mouse wheel zooms ----
+  // A touchpad sends many small, often fractional steps and sideways ones; a mouse wheel sends whole
+  // notches straight up or down. One gesture stays one thing, even when a fast swipe sends big steps.
+  const wheel = { t: 0, pan: false };
+  function wheelPans(e) {
+    const mode = SL.settings.scroll || 'auto';
+    if (mode !== 'auto') return mode === 'pan';
+    const now = performance.now(), fresh = now - wheel.t > 220;
+    wheel.t = now;
+    const pad = e.deltaMode === 0 && (e.deltaX !== 0 || !Number.isInteger(e.deltaY) || Math.abs(e.deltaY) < 50);
+    if (pad && SL.Mobile) SL.Mobile.touchpad = true;
+    if (fresh) wheel.pan = pad; else if (pad) wheel.pan = true;
+    return wheel.pan;
+  }
+  function onWheel(e) {
+    e.preventDefault(); // also keeps a sideways swipe from going Back a page
+    if (main.mode === 'splash') return;
+    const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? view.H : 1, dx = e.deltaX * k, dy = e.deltaY * k;
+    if (e.ctrlKey && !(Number.isInteger(e.deltaY) && Math.abs(dy) >= 50 && !e.deltaX)) { // a touchpad pinch arrives as a ctrl-wheel of small steps
+      view.zoomGoal = null; view.zoomAt(Math.exp(-U.clamp(dy, -60, 60) * 0.01), e.clientX, e.clientY); return;
+    }
+    if (!e.ctrlKey && wheelPans(e)) { view.pan(-dx, -dy); return; }
+    view.zoomSmooth(Math.exp(-U.clamp(dy || dx, -240, 240) * 0.0022), e.clientX, e.clientY);
+  }
+  cv.addEventListener('wheel', onWheel, { passive: false });
+  const scrolls = el => { for (; el && el !== document.body; el = el.parentElement) { const o = getComputedStyle(el).overflowY; if ((o === 'auto' || o === 'scroll') && el.scrollHeight > el.clientHeight + 1) return true; } return false; };
+  document.addEventListener('wheel', e => {
+    if (e.target === cv) return;
+    const t = e.target.nodeType === 1 ? e.target : e.target.parentElement;
+    if (!t || t.closest('#wiki')) return; // the wiki scrolls and zooms like any page
+    const overMap = main.mode === 'game' && t.closest('#hud') && !scrolls(t); // the stat bar and tool buttons float over the map
+    if (overMap) return onWheel(e);
+    if (e.ctrlKey && main.mode !== 'splash') e.preventDefault(); // a pinch on a pop-up does not zoom the whole page
+  }, { passive: false, capture: true });
+
+  // ---- keyboard: arrow keys move the map (Chromebook keyboards have no F-keys, so W opens the wiki too) ----
+  const held = new Set(), ARROWS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+  const modalOpen = () => { const m = document.getElementById('modal'); return !!(m && !m.classList.contains('hidden')); };
+  main.panKeys = held;
   window.addEventListener('keydown', e => {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+    if (ARROWS.includes(e.key) && (main.mode === 'game' || main.mode === 'editor') && !modalOpen() && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); held.add(e.key); return; }
     if (main.mode === 'game') SL.GameUI.key(e);
-    else if (e.key === 'F1' && SL.Wiki && main.mode !== 'splash') { e.preventDefault(); SL.Wiki.open(); }
+    else if ((e.key === 'F1' || ((e.key === 'w' || e.key === 'W') && !e.ctrlKey && !e.metaKey && !e.altKey)) && SL.Wiki && main.mode !== 'splash' && !modalOpen()) { e.preventDefault(); SL.Wiki.open(); }
   });
+  window.addEventListener('keyup', e => held.delete(e.key));
+  window.addEventListener('blur', () => held.clear());
   document.addEventListener('pointerdown', () => { if (SL.settings.music && main.mode !== 'splash') SL.music.start(); }, { once: false });
 
   SL.Menus.splash();

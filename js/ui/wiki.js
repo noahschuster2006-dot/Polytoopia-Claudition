@@ -152,7 +152,7 @@
         card('🏳 Factions', 'All ' + SL.FACTION_LIST.length + ' factions in detail', 'factions'),
         card('☠ The Wilds', 'Monsters and marauder camps', 'wilds'),
         card('🎨 Skins', 'Rarities and how to unlock them', 'skins')),
-      note('Tip: search finds any unit, tech, faction, trait, ability or rule. Press ', B('F1'), ' in the game to open this wiki at any time.'));
+      note('Tip: search finds any unit, tech, faction, trait, ability or rule. Press ', B('W'), ' (or F1) in the game to open this wiki at any time.'));
   });
 
   page('winning', 'Start here', '🏆', 'Game modes & winning', () => art(
@@ -213,10 +213,21 @@
     UL([
       'Tap or click a unit, city or tile to select it. Tap the same tile again to cycle between the unit, the city and the terrain.',
       'With a unit selected, white dots show where it can move and red rings show what it can attack. Tap one to act.',
-      'Drag to move the camera. Scroll the mouse wheel or pinch to zoom: zoom glides toward the cursor and goes in deep enough to see single soldiers.',
+      'Drag to move the camera, or swipe with two fingers on a touchpad. Scroll the mouse wheel or pinch to zoom: zoom glides toward the cursor and goes in deep enough to see single soldiers.',
+      'Right-click, or tap with two fingers on a touchpad, to let go of the selected unit or city.',
       'Zoom all the way into one of your cities to open its city hub: the city with its buildings, the units around it, and everything it can build and train.',
       'The info panel at the bottom shows the selection and its actions: train, build, harvest, capture, promote and more.',
       'Units and towns stand up out of their tiles: tapping a figure\'s body or a town\'s towers picks that piece, and with a unit selected, tapping an enemy figure attacks it.',
+    ]),
+    H3('Chromebooks and touchpads', 'chromebooks'),
+    P('On a Chromebook, or any laptop with a touchpad, the map follows your fingers: no click-and-drag needed.'),
+    UL([
+      'Swipe with two fingers to move the map, the way you scroll a page. Pinch to zoom.',
+      'Tap (or click) to select and to act; tap with two fingers (a right-click) to let go of the selection.',
+      'Swiping over the stat bar or the tool buttons moves the map too. A sideways swipe never takes the page Back, and a pinch never zooms the page instead of the map.',
+      'A mouse plugged in still works the usual way: its wheel zooms. Settings → Two-finger swipe / scroll wheel can make swiping zoom, or the wheel pan, if you prefer.',
+      'Chromebook keyboards have no F-keys: press W for this wiki, F (or the full-screen key on the top row) for full screen, and the arrow keys to move the map.',
+      'Chromebooks with 4 GB of memory keep fewer pictures cached, and the map drops to a lower resolution if frames come slowly.',
     ]),
     H3('Phones and tablets', 'phones'),
     P('Shardlands plays on iPhone and Android phones as well as on computers. The screen rearranges itself to fit: on a phone held upright the score, turn, stars and season sit across the top, the tools run down both edges, and ', B('Next unit'), ' and ', B('End Turn'), ' sit along the bottom with the info panel just above them. Turned sideways, the info panel moves to the left and the turn buttons to the right. Pop-ups fill the screen and scroll; the research tree stacks its branches; the leader screen puts a small portrait beside the leader\'s name.'),
@@ -231,7 +242,7 @@
     H3('Keyboard'),
     table(['Key', 'Action'], [
       ['Space or Enter', 'End turn'], ['N', 'Select the next unit that can still act'], ['T', 'Open the tech tree'],
-      ['D', 'Open diplomacy'], ['L', 'Open the message log'], ['R', 'Realistic Army on or off'], ['+ / −', 'Zoom in and out'], ['Esc', 'Open the menu, or close a window'], ['F1', 'Open this wiki'],
+      ['D', 'Open diplomacy'], ['L', 'Open the message log'], ['R', 'Realistic Army on or off'], ['Arrow keys', 'Move the map'], ['+ / −', 'Zoom in and out'], ['F', 'Full screen on or off'], ['Esc', 'Open the menu, or close a window'], ['W or F1', 'Open this wiki'],
     ]),
     H3('Top bar buttons'),
     UL(['☰ menu: save, load, settings, help, restart or quit.', '📊 statistics: scores and records of every faction.', '📜 message log: every event you know about, newest first, with filters for your own news, war, diplomacy and empires. Repeated news merges into one line, and pop-ups never pile up: older ones fold into the log.', '🤝 diplomacy, 🔬 tech tree and 📖 this wiki.', '⚔ Realistic Army: draws each unit as the band of soldiers it stands for (see below).']),

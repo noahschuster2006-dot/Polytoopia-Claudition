@@ -1353,9 +1353,11 @@
   // animated previews (showcase, unit panels, skin cards): each step of the loop is baked once and
   // stamped afterwards; baking is spread out (a few ms per frame) and falls back to the last frame
   // sprite caches held to a memory budget. iOS Safari blanks every canvas on the page once too many
-  // megabytes of them are alive, so phones keep far less than computers; the oldest go first. A
-  // canvas stored under two keys (a frame and its '#last' alias) is counted once.
+  // megabytes of them are alive, so phones keep far less than computers, and a computer with little
+  // memory (most Chromebooks have 4 GB) sits in between; the oldest go first. A canvas stored under
+  // two keys (a frame and its '#last' alias) is counted once.
   const lowMem = () => !!(SL.Mobile && SL.Mobile.phone && SL.Mobile.phone());
+  const smallMem = () => !lowMem() && typeof navigator !== 'undefined' && navigator.deviceMemory > 0 && navigator.deviceMemory <= 4;
   class SpriteCache extends Map {
     constructor(phoneMB, deskMB, maxN) { super(); this.bytes = 0; this.refs = new Map(); this.phoneMB = phoneMB; this.deskMB = deskMB; this.maxN = maxN; }
     static cost(c) { return c && c.width ? (c.width * c.height + (c._halo ? c._halo.width * c._halo.height : 0)) * 4 : 0; }
@@ -1365,7 +1367,7 @@
       if (old === c) return this;
       if (old !== undefined) this.hold(old, -1);
       super.delete(k); super.set(k, c); this.hold(c, 1);
-      const budget = (lowMem() ? this.phoneMB : this.deskMB) * 1048576;
+      const budget = (lowMem() ? this.phoneMB : smallMem() ? Math.round((this.phoneMB + this.deskMB) * 0.4) : this.deskMB) * 1048576;
       if (this.bytes > budget || this.size > this.maxN) { // drop the oldest until a fifth of the room is free again
         for (const key of super.keys()) { if (this.bytes <= budget * 0.8 && this.size <= this.maxN * 0.8) break; if (key !== k) this.delete(key); }
       }
@@ -1376,6 +1378,7 @@
   }
   A.SpriteCache = SpriteCache;
   A.lowMem = lowMem;
+  A.memTier = () => lowMem() ? 0 : smallMem() ? 1 : 2; // phone, small computer, computer
   const LOOP = new SpriteCache(40, 220, 900);
   let loopWin = 0, loopSpent = 0;
   A.unitLoop = function (ctx, gx, gy, s, o, t, opt) {

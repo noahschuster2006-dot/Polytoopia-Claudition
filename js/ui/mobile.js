@@ -1,5 +1,5 @@
-/* Phones and touch screens: body classes the stylesheet keys on, no accidental page zoom, and
-   press-and-hold tips in place of mouse-over tooltips. */
+/* Phones, touch screens and Chromebooks: body classes the stylesheet keys on, no accidental page zoom,
+   press-and-hold tips in place of mouse-over tooltips, and full screen. */
 (function (SL) {
   'use strict';
   const M = SL.Mobile = {};
@@ -9,12 +9,27 @@
   M.phone = () => M.touch && Math.min(window.innerWidth, window.innerHeight) <= 540;
   M.ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   M.standalone = mq('(display-mode: standalone)') || mq('(display-mode: fullscreen)') || navigator.standalone === true;
+  M.chromeos = /\bCrOS\b/.test(navigator.userAgent) || !!(navigator.userAgentData && navigator.userAgentData.platform === 'Chrome OS');
+  M.touchpad = M.chromeos; // a Chromebook steers with its touchpad; anywhere else a two-finger swipe gives one away
+  // full screen: a Chromebook's own full-screen key does the same; iPhones have no such thing
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  M.canFullscreen = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !M.ios;
+  M.isFullscreen = () => !!fsEl();
+  M.toggleFullscreen = () => {
+    const d = document.documentElement;
+    try {
+      const p = fsEl() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (d.requestFullscreen || d.webkitRequestFullscreen).call(d, { navigationUI: 'hide' });
+      if (p && p.catch) p.catch(() => {});
+    } catch (_) { /* refused: not from a click or key press */ }
+  };
   const tag = () => {
     const b = document.body.classList;
-    b.toggle('touch', M.touch); b.toggle('phone', M.phone()); b.toggle('ios', M.ios); b.toggle('standalone', M.standalone);
+    b.toggle('touch', M.touch); b.toggle('phone', M.phone()); b.toggle('ios', M.ios); b.toggle('standalone', M.standalone); b.toggle('chromeos', M.chromeos);
+    b.toggle('fullscreen', M.isFullscreen());
   };
   tag();
   window.addEventListener('resize', tag);
+  document.addEventListener('fullscreenchange', tag);
   window.addEventListener('orientationchange', () => setTimeout(tag, 120));
 
   // iOS Safari ignores user-scalable=no: stop pinches from zooming the page (the map handles its own
