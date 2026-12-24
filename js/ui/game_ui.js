@@ -537,11 +537,15 @@
     upd(); SL.music.onTrack = upd;
     return h('div', { class: 'row musicstrip' }, h('button', { class: 'btn small', title: 'Previous track', onclick: () => { SL.music.prev(); upd(); } }, '⏮'), name, h('button', { class: 'btn small', title: 'Next track', onclick: () => { SL.music.next(); upd(); } }, '⏭'));
   }
+  function openSaves() {
+    W.modal(h('div', { class: 'mbox panel wide' }, h('h2', null, '💾 Save Game'), h('div', { class: 'scroll', style: 'max-height:66vh' }, SL.Menus.slotsBody('save', g, () => W.closeModal())),
+      h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn', onclick: openMenu }, 'Back'))));
+  }
   function openMenu() {
     const menu = h('div', { class: 'mbox panel', style: 'width:min(380px,92vw)' }, h('h2', null, 'Paused'),
       h('button', { class: 'btn primary', onclick: W.closeModal }, 'Resume'),
       musicStrip(),
-      h('button', { class: 'btn', onclick: () => { const name = 'Turn ' + g.turn + ' · ' + SL.FACTIONS[g.players[humanView].faction].name + ' · ' + new Date().toLocaleTimeString(); if (SL.saves.put(name, g)) W.toast('💾 Saved'); else W.toast('Save failed (storage full?)'); W.closeModal(); } }, '💾 Save Game'),
+      h('button', { class: 'btn', onclick: openSaves }, '💾 Save Game'),
       h('button', { class: 'btn', onclick: () => { W.closeModal(); SL.Menus.loadGame(() => { W.show(null); }); } }, 'Load Game'),
       h('button', { class: 'btn', onclick: () => W.modal(h('div', { class: 'mbox panel' }, h('h2', null, 'Settings'), SL.Menus.settingsBody(), h('button', { class: 'btn', onclick: openMenu }, 'Back'))) }, '⚙ Settings'),
       h('button', { class: 'btn', onclick: () => W.modal(h('div', { class: 'mbox panel wide' }, h('h2', null, 'How to Play'), h('div', { class: 'scroll', style: 'max-height:65vh' }, SL.Menus.helpBody()), h('button', { class: 'btn', onclick: openMenu }, 'Back'))) }, '❓ How to Play'),
@@ -567,7 +571,7 @@
   }
   function endTurnClick() {
     if (!isMyTurn()) return;
-    const go = () => { W.closeModal(); deselect(); G.endTurn(g, { deferWilds: true }); SL.store.set('sl_autosave', g); processTurns(); };
+    const go = () => { W.closeModal(); deselect(); G.endTurn(g, { deferWilds: true }); SL.saves.autosave(g); processTurns(); };
     if (SL.settings.confirmEnd) W.confirm('End your turn?', go); else go();
   }
   GUI.key = function (e) {

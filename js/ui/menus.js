@@ -254,17 +254,41 @@
       h('table', { class: 'scoretable' }, P.history.slice(0, 12).map(r => h('tr', null, h('td', null, new Date(r.date).toLocaleDateString()), h('td', null, SL.FACTIONS[r.fid] ? SL.FACTIONS[r.fid].name : r.fid), h('td', null, (SL.G.MODES[r.mode] || { name: r.mode }).name), h('td', { class: r.won ? 'good' : 'bad' }, r.won ? 'Victory' : 'Defeat'), h('td', null, r.score)))))));
   };
 
-  // ---------- load ----------
+  // ---------- save slots ----------
+  // mode 'save' (with the game to save) or 'load'; each slot shows who, when and how far
+  M.slotsBody = function (mode, g, done) {
+    const S = SL.saves, box = h('div', { class: 'col', style: 'gap:8px' });
+    const nameIn = mode === 'save' ? h('input', { class: 'slotname', maxlength: 40, value: S.info(g).name, placeholder: 'Name this save' }) : null;
+    const card = (slot, m, auto) => {
+      const f = m && SL.FACTIONS[m.faction], ch = f ? (f.champion || f.uniqueA).id : null;
+      const when = m && m.date ? new Date(m.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
+      const acts = h('div', { class: 'row', style: 'gap:6px' });
+      if (mode === 'save' && !auto) acts.append(h('button', { class: 'btn ' + (m ? '' : 'primary') + ' small', onclick: () => {
+        const go = () => { if (S.put(slot, g, nameIn.value.trim() || null)) { W.toast('💾 Saved to slot ' + slot); done && done(); } else W.toast('Not enough storage: delete a slot or some replays first', { nolog: true }); };
+        if (m) W.confirm('Overwrite “' + m.name + '”?', go); else go();
+      } }, m ? 'Overwrite' : 'Save here'));
+      if (mode === 'load' && m) acts.append(h('button', { class: 'btn primary small', onclick: () => { const d = auto ? SL.store.get('sl_autosave', null) : S.load(slot); if (d) SL.GameUI.load(d); else W.toast('Save is missing'); } }, 'Load'));
+      if (m && !auto) acts.append(h('button', { class: 'btn danger small', title: 'Delete', onclick: () => W.confirm('Delete “' + m.name + '”?', () => { S.del(slot); refresh(); }) }, '✕'));
+      if (!m) return h('div', { class: 'ucard slot empty' }, h('div', { class: 'slotnum' }, slot), h('div', { class: 'col grow dim' }, 'Empty slot'), acts);
+      return h('div', { class: 'ucard slot' + (auto ? ' auto' : '') }, ch ? W.unitPreview(ch, m.faction, m.skin || 0, 64, 64, { bg: false }) : h('div', { class: 'slotnum' }, slot),
+        h('div', { class: 'col grow', style: 'gap:2px' },
+          h('b', null, (auto ? '⟲ ' : slot + ' · ') + m.name),
+          h('span', { class: 'dim' }, (f ? f.name : '?') + ' · turn ' + m.turn + (m.maxTurns ? '/' + m.maxTurns : '') + ' · ' + ((SL.G.MODES[m.mode] || {}).name || m.mode)),
+          h('span', { class: 'dim', style: 'font-size:12px' }, [m.score ? '★ ' + m.score.toLocaleString() : null, m.cities != null ? m.cities + (m.cities === 1 ? ' city' : ' cities') : null, m.rivals != null ? m.rivals + ' rival' + (m.rivals === 1 ? '' : 's') + ' left' : null, when].filter(Boolean).join(' · '))),
+        acts);
+    };
+    const refresh = () => {
+      box.innerHTML = '';
+      if (nameIn) box.append(h('label', { class: 'row', style: 'gap:8px;align-items:center' }, h('b', null, 'Name'), nameIn));
+      const meta = S.meta();
+      if (mode === 'load') { const a = S.autoInfo(); if (a) box.append(card(0, a, true)); }
+      for (let k = 1; k <= S.SLOTS; k++) box.append(card(k, meta[k] || null));
+    };
+    refresh();
+    return box;
+  };
   M.loadGame = function (back) {
-    const list = SL.saves.list();
-    const body = h('div', { class: 'col scroll grow' });
-    if (!list.length) body.append(h('div', { class: 'dim' }, 'No saved games. Save from the in-game menu.'));
-    for (const s of list) body.append(h('div', { class: 'ucard' },
-      W.unitPreview('warrior', s.faction, 0, 64, 64),
-      h('div', { class: 'col grow', style: 'gap:2px' }, h('b', null, s.name), h('span', { class: 'dim' }, SL.FACTIONS[s.faction].name, ' · turn ', s.turn, ' · ', (SL.G.MODES[s.mode] || {}).name, ' · ', new Date(s.date).toLocaleString())),
-      h('button', { class: 'btn primary small', onclick: () => { const g = SL.saves.load(s.name); if (g) SL.GameUI.load(g); else W.toast('Save is missing'); } }, 'Load'),
-      h('button', { class: 'btn danger small', onclick: () => { SL.saves.del(s.name); M.loadGame(back); } }, '✕')));
-    W.show(page('Load Game', back || M.main, body));
+    W.show(page('Load Game', back || M.main, h('div', { class: 'col scroll grow' }, M.slotsBody('load'))));
   };
 
   // ---------- settings ----------

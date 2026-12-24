@@ -70,19 +70,39 @@
   };
   P.reset = () => { for (const k of ['unlocked', 'wins', 'plays', 'best', 'feats', 'daily']) P[k] = {}; P.wheel = { last: null, won: [] }; P.games = 0; P.totalWins = 0; P.history = []; P.tutorial = false; P.save(); };
 
-  // ---- saves ----
+  // ---- saves: six named slots, plus the autosave taken at the end of every turn ----
+  const SLOTS = 6;
+  const slim = g => Object.assign({}, g, { events: [] }); // what is in flight is not worth keeping
   SL.saves = {
-    list: () => store.get('sl_saves', []),
-    put(name, g) {
-      const list = SL.saves.list().filter(s => s.name !== name);
-      const human = g.players.find(p => p.human) || g.players[0];
-      list.unshift({ name, date: Date.now(), faction: human.faction, turn: g.turn, mode: g.mode });
-      store.set('sl_saves', list.slice(0, 12));
-      return store.set('sl_save_' + name, g);
+    SLOTS,
+    meta: () => store.get('sl_slots', {}),
+    info(g, name) {
+      const human = g.players.find(p => p.human) || g.players[0], G = SL.G;
+      return { name: name || ('Turn ' + g.turn + ' · ' + SL.FACTIONS[human.faction].name), date: Date.now(), faction: human.faction, skin: human.skin || 0, turn: g.turn,
+        maxTurns: g.maxTurns || null, mode: g.mode, score: G && G.score ? G.score(g, human.id) : 0, rivals: g.players.filter(p => p.id !== human.id && p.alive).length, cities: g.cities.filter(c => c.owner === human.id).length };
     },
-    load: name => store.get('sl_save_' + name, null),
-    del(name) { store.set('sl_saves', SL.saves.list().filter(s => s.name !== name)); store.del('sl_save_' + name); },
+    put(slot, g, name) {
+      if (!store.set('sl_slot_' + slot, slim(g))) return false;
+      const m = SL.saves.meta(); m[slot] = SL.saves.info(g, name); store.set('sl_slots', m);
+      return true;
+    },
+    load: slot => store.get('sl_slot_' + slot, null),
+    del(slot) { const m = SL.saves.meta(); delete m[slot]; store.set('sl_slots', m); store.del('sl_slot_' + slot); },
+    autosave(g) { store.set('sl_autosave_t', Date.now()); return store.set('sl_autosave', slim(g)); },
+    autoInfo() { const g = store.get('sl_autosave', null); return g && g.players ? Object.assign(SL.saves.info(g, 'Autosave'), { date: store.get('sl_autosave_t', null) }) : null; },
+    // the old list of named saves moves into free slots, once
+    migrate() {
+      const old = store.get('sl_saves', null); if (!old) return;
+      const m = SL.saves.meta();
+      for (const s of old) {
+        const g = store.get('sl_save_' + s.name, null), free = [...Array(SLOTS).keys()].map(k => k + 1).find(k => !m[k]);
+        if (g && free) { if (store.set('sl_slot_' + free, slim(g))) m[free] = Object.assign({ skin: 0, score: 0 }, s); }
+        store.del('sl_save_' + s.name);
+      }
+      store.set('sl_slots', m); store.del('sl_saves');
+    },
   };
+  SL.saves.migrate();
   SL.maps = {
     list: () => store.get('sl_maps', []),
     put(name, m) { const l = SL.maps.list().filter(s => s !== name); l.unshift(name); store.set('sl_maps', l.slice(0, 20)); return store.set('sl_map_' + name, m); },

@@ -675,3 +675,9 @@ body:has(#modal:not(.hidden)) .toast { font-size: 13px; padding: 7px 14px; }
 .logtabs { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
 .logtabs .btn { padding: 6px 12px; min-height: 0; font-size: 14px; }
 .logn { margin-left: auto; padding: 0 7px; border-radius: 999px; background: rgba(255,224,74,.18); color: #ffe04a; font-size: 12px; }
+/* save slots */
+.ucard.slot { min-height: 76px; }
+.ucard.slot.empty { background: none; border: 2px dashed rgba(255,255,255,.14); }
+.ucard.slot.auto { border: 1px solid rgba(255,224,74,.35); }
+.slotnum { width: 64px; height: 64px; display: grid; place-items: center; font-size: 26px; font-weight: 900; color: rgba(255,255,255,.3); }
+.slotname { flex: 1; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.25); color: #fff; font: inherit; }
