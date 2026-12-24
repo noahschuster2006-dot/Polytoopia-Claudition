@@ -155,7 +155,7 @@
     const seed = () => g.turn + ':' + pid + ':' + (LD.n = (LD.n || 0) + 1);
     const say = (key, extra) => fill(pickLine(L[key], seed()), Object.assign({}, vars, extra || {}));
     let mood = LD.mood(g, pid, me), done = false;
-    const bubble = h('div', { class: 'lead-bubble' }), opts = h('div', { class: 'lead-opts' }), chips = h('div', { class: 'lead-chips' }), meterBox = h('div');
+    const bubble = h('div', { class: 'lead-bubble' }), opts = h('div', { class: 'lead-opts' }), chips = h('div', { class: 'lead-chips' }), meterBox = h('div', { class: 'lead-meter' });
     const speak = txt => { bubble.textContent = '“' + txt + '”'; bubble.classList.remove('pop'); void bubble.offsetWidth; bubble.classList.add('pop'); if (SL.sfx) SL.sfx('diplo'); };
     const close = () => { if (done) return; done = true; W.closeModal(); api.onClose && api.onClose(); };
     const persona = q.persona ? SL.PERSONAS[q.persona] : null;

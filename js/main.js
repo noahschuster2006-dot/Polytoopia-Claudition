@@ -85,6 +85,8 @@
   }
   requestAnimationFrame(frame);
   window.addEventListener('resize', () => view.resize());
+  // phone browsers show and hide their bars without always sending a resize
+  if (window.ResizeObserver) new ResizeObserver(() => { const r = cv.getBoundingClientRect(); if (Math.round(r.width) !== Math.round(view.W) || Math.round(r.height) !== Math.round(view.H)) view.resize(); }).observe(cv);
 
   // ---- input ----
   const pts = new Map();
@@ -108,7 +110,7 @@
       view.zoomAt(f, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
       moved = true; return;
     }
-    if (Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]) > 6) moved = true;
+    if (Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]) > (e.pointerType === 'touch' ? 11 : 6)) moved = true; // a fingertip wobbles more than a mouse
     if (editorPaint) { SL.Editor.pointerMove(e.clientX, e.clientY); return; }
     if (moved && main.mode !== 'splash') view.pan(e.clientX - prev[0], e.clientY - prev[1]);
   });

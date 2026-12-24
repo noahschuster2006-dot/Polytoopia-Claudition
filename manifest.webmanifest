@@ -1,0 +1,16 @@
+{
+  "name": "Shardlands",
+  "short_name": "Shardlands",
+  "description": "An original low-poly strategy game of sixty factions on floating island shards.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#10243a",
+  "theme_color": "#10243a",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

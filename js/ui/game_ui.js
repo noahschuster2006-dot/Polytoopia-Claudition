@@ -60,7 +60,7 @@
         h('div', { class: 'stat' }, h('div', { class: 'k' }, 'Turn'), h('div', { class: 'v', id: 'h-turn' }, '1')),
         h('div', { class: 'stat stars' }, h('div', { class: 'k' }, 'Stars'), h('div', { class: 'v', id: 'h-stars' }, '5')),
         g.flags.weather ? h('div', { class: 'stat season', id: 'h-season', title: '' }, h('div', { class: 'k' }, 'Season'), h('div', { class: 'v' }, '')) : null),
-      h('div', { class: 'corner r' }, g.flags.diplomacy ? h('button', { class: 'iconbtn', id: 'h-diplo', title: 'Diplomacy (D)', onclick: openDiplomacy }, '🤝') : null, h('button', { class: 'iconbtn', title: 'Tech tree (T)', onclick: openTech }, '🔬'), SL.Wiki ? h('button', { class: 'iconbtn', title: 'Game wiki (F1)', onclick: openWiki }, '📖') : null, h('button', { class: 'iconbtn' + (SL.settings.realArmy ? ' on' : ''), id: 'h-army', title: 'Realistic Army (R): show units as companies of soldiers', onclick: () => toggleArmy() }, '⚔'), h('button', { class: 'iconbtn', title: 'Zoom in', onclick: () => view.zoomSmooth(1.5, view.W / 2, view.H / 2) }, '+'), h('button', { class: 'iconbtn', title: 'Zoom out', onclick: () => view.zoomSmooth(1 / 1.5, view.W / 2, view.H / 2) }, '−')),
+      h('div', { class: 'corner r' }, g.flags.diplomacy ? h('button', { class: 'iconbtn', id: 'h-diplo', title: 'Diplomacy (D)', onclick: openDiplomacy }, '🤝') : null, h('button', { class: 'iconbtn', title: 'Tech tree (T)', onclick: openTech }, '🔬'), SL.Wiki ? h('button', { class: 'iconbtn', title: 'Game wiki (F1)', onclick: openWiki }, '📖') : null, h('button', { class: 'iconbtn' + (SL.settings.realArmy ? ' on' : ''), id: 'h-army', title: 'Realistic Army (R): show units as companies of soldiers', onclick: () => toggleArmy() }, '⚔'), h('button', { class: 'iconbtn zoombtn', title: 'Zoom in', onclick: () => view.zoomSmooth(1.5, view.W / 2, view.H / 2) }, '+'), h('button', { class: 'iconbtn zoombtn', title: 'Zoom out', onclick: () => view.zoomSmooth(1 / 1.5, view.W / 2, view.H / 2) }, '−')),
       h('div', { id: 'h-info', class: 'infopanel panel hidden' }),
       h('button', { class: 'btn nextunit small', id: 'h-next', onclick: nextUnit }, 'Next unit ⟳'),
       h('button', { class: 'btn primary endturn', id: 'h-end', onclick: endTurnClick }, 'End Turn'),
@@ -752,7 +752,9 @@
   function relationsMap() {
     const me = g.players[humanView];
     const known = g.players.filter(q => q.alive && (q.id === humanView || G.met(g, humanView, q.id)));
-    const W0 = 600, H0 = 440, cx = W0 / 2, cy = H0 / 2 - 6, R = Math.min(W0, H0) / 2 - 62;
+    // phones get a smaller, squarer ring with smaller heads
+    const small = window.innerWidth < 660, W0 = small ? Math.max(290, Math.min(600, window.innerWidth - 40)) : 600, H0 = small ? Math.round(W0 * 0.96) : 440;
+    const cx = W0 / 2, cy = H0 / 2 - 6, R = Math.min(W0, H0) / 2 - (small ? 46 : 62);
     const pos = new Map(known.map((q, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / known.length; return [q.id, [cx + Math.cos(a) * R, cy + Math.sin(a) * R]]; }));
     const wrap = h('div', { class: 'relwrap', style: 'width:' + W0 + 'px;height:' + H0 + 'px' });
     const cv = h('canvas', { width: W0 * 2, height: H0 * 2, style: 'width:' + W0 + 'px;height:' + H0 + 'px' });
@@ -784,11 +786,12 @@
     for (const q of known) {
       const [x, y] = pos.get(q.id), f = SL.FACTIONS[q.faction], sk = SL.getSkin(q.faction, q.skin || 0), persona = q.persona ? SL.PERSONAS[q.persona] : null;
       const st = q.id === humanView ? null : G.relState(g, humanView, q.id);
-      const node = h('div', { class: 'relnode' + (q.id === humanView ? ' me' : ''), style: 'left:' + x + 'px;top:' + y + 'px;--c:' + sk.primary,
+      const node = h('div', { class: 'relnode' + (q.id === humanView ? ' me' : '') + (small ? ' small' : ''), style: 'left:' + x + 'px;top:' + y + 'px;--c:' + sk.primary,
         title: q.name + (persona ? ' · ' + persona.name : '') + (q.id === humanView ? ' (you)' : ''),
         onmouseenter: () => { focus = q.id; draw(); }, onmouseleave: () => { focus = null; draw(); },
-        onclick: () => { if (q.id !== humanView && q.alive) talkTo(q.id, 'talk'); } },
-        h('div', { class: 'relhead' }, W.unitPreview((f.champion || f.uniqueA).id, q.faction, q.skin, 54, 54, { bg: false })),
+        // on a touch screen the first tap lights up their ties (there is no mouse-over), the second talks
+        onclick: () => { if (SL.Mobile && SL.Mobile.touch && focus !== q.id) { focus = q.id; draw(); return; } if (q.id !== humanView && q.alive) talkTo(q.id, 'talk'); } },
+        h('div', { class: 'relhead' }, W.unitPreview((f.champion || f.uniqueA).id, q.faction, q.skin, small ? 40 : 54, small ? 40 : 54, { bg: false })),
         h('div', { class: 'relname' }, (q.id === humanView ? '★ ' : '') + q.name),
         persona && q.id !== humanView ? h('div', { class: 'relper' }, persona.icon + ' ' + persona.name) : null);
       wrap.append(node);
@@ -798,7 +801,7 @@
     const unknown = g.players.filter(q => q.alive && q.id !== humanView && !G.met(g, humanView, q.id)).length;
     return h('div', { class: 'col', style: 'align-items:center;gap:6px' }, wrap,
       h('div', { class: 'row relkeys' }, key('#ff4a3a', 3, false, 'War'), key('#ffd84a', 2, true, 'Truce'), key('#7ac8ff', 2, false, 'Peace'), key('#ffd24a', 4, false, 'Alliance'), h('span', { class: 'relkey' }, '🚪 Open borders')),
-      h('div', { class: 'dim', style: 'font-size:12px;text-align:center' }, 'Hover a faction to see its ties; click one to meet its leader. A line appears once you have met both sides and they have met each other.' + (unknown ? ' ' + unknown + ' faction(s) not yet met.' : '')));
+      h('div', { class: 'dim', style: 'font-size:12px;text-align:center' }, (SL.Mobile && SL.Mobile.touch ? 'Tap a faction to see its ties; tap it again to meet its leader.' : 'Hover a faction to see its ties; click one to meet its leader.') + ' A line appears once you have met both sides and they have met each other.' + (unknown ? ' ' + unknown + ' faction(s) not yet met.' : '')));
   }
   // ---- talking to leaders ----
   let talkQ = [];

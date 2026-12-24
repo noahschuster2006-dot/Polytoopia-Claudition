@@ -796,7 +796,6 @@
         this.bakeBudget--;
         c = A.popBake(bs, box, (b, x, y) => draw(b, x, y, f / frames * period), opt);
         this.sprites.set(k, c); this.sprites.set(key + '#last', c);
-        if (this.sprites.size > 3000) { let n = 0; for (const key of this.sprites.keys()) { this.sprites.delete(key); if (++n >= 800) break; } } // drop the oldest quarter, never everything at once
       }
       return c;
     }
@@ -840,8 +839,8 @@
       if (!this.sprites || this.spriteScale !== want) {
         if (!this.scaleCache) this.scaleCache = new Map();
         if (this.sprites) { this.oldSprites = this.sprites; this.scaleCache.set(this.spriteScale, this.sprites); }
-        this.sprites = this.scaleCache.get(want) || new Map(); this.scaleCache.delete(want); this.spriteScale = want;
-        while (this.scaleCache.size > 3) this.scaleCache.delete(this.scaleCache.keys().next().value);
+        this.sprites = this.scaleCache.get(want) || new A.SpriteCache(110, 600, 3000); this.scaleCache.delete(want); this.spriteScale = want;
+        while (this.scaleCache.size > (A.lowMem() ? 1 : 3)) this.scaleCache.delete(this.scaleCache.keys().next().value); // a phone keeps one older zoom, a computer three
       }
       const lod = this.cam.z * this.dpr >= 1.1; // fine details only when they are big enough to see
       if (!this.treeFn) this.treeFn = (k, c, sz, dk) => this.treeSprite(k, c, sz, dk);

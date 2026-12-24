@@ -1352,7 +1352,31 @@
   };
   // animated previews (showcase, unit panels, skin cards): each step of the loop is baked once and
   // stamped afterwards; baking is spread out (a few ms per frame) and falls back to the last frame
-  const LOOP = new Map();
+  // sprite caches held to a memory budget. iOS Safari blanks every canvas on the page once too many
+  // megabytes of them are alive, so phones keep far less than computers; the oldest go first. A
+  // canvas stored under two keys (a frame and its '#last' alias) is counted once.
+  const lowMem = () => !!(SL.Mobile && SL.Mobile.phone && SL.Mobile.phone());
+  class SpriteCache extends Map {
+    constructor(phoneMB, deskMB, maxN) { super(); this.bytes = 0; this.refs = new Map(); this.phoneMB = phoneMB; this.deskMB = deskMB; this.maxN = maxN; }
+    static cost(c) { return c && c.width ? (c.width * c.height + (c._halo ? c._halo.width * c._halo.height : 0)) * 4 : 0; }
+    hold(c, d) { if (!c || typeof c !== 'object') return; const n = (this.refs.get(c) || 0) + d; if (n > 0) this.refs.set(c, n); else this.refs.delete(c); if ((d > 0 && n === 1) || (d < 0 && n <= 0)) this.bytes += d * SpriteCache.cost(c); }
+    set(k, c) {
+      const old = super.get(k);
+      if (old === c) return this;
+      if (old !== undefined) this.hold(old, -1);
+      super.delete(k); super.set(k, c); this.hold(c, 1);
+      const budget = (lowMem() ? this.phoneMB : this.deskMB) * 1048576;
+      if (this.bytes > budget || this.size > this.maxN) { // drop the oldest until a fifth of the room is free again
+        for (const key of super.keys()) { if (this.bytes <= budget * 0.8 && this.size <= this.maxN * 0.8) break; if (key !== k) this.delete(key); }
+      }
+      return this;
+    }
+    delete(k) { const old = super.get(k); if (old !== undefined) this.hold(old, -1); return super.delete(k); }
+    clear() { super.clear(); this.refs.clear(); this.bytes = 0; }
+  }
+  A.SpriteCache = SpriteCache;
+  A.lowMem = lowMem;
+  const LOOP = new SpriteCache(40, 220, 900);
   let loopWin = 0, loopSpent = 0;
   A.unitLoop = function (ctx, gx, gy, s, o, t, opt) {
     opt = opt || {};
@@ -1377,7 +1401,6 @@
         c._ox = ox; c._oy = oy; c._w = W; c._h = H;
         LOOP.set(k, c); LOOP.set(base + '#last', c);
         loopSpent += performance.now() - now;
-        if (LOOP.size > 900) { let n = 0; for (const key of LOOP.keys()) { LOOP.delete(key); if (++n > 300) break; } }
       }
     }
     if (o.alpha != null && o.alpha !== 1) { const a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * o.alpha; ctx.drawImage(c, gx - c._ox, gy - c._oy, c._w, c._h); ctx.globalAlpha = a0; }

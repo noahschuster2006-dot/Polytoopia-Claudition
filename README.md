@@ -131,14 +131,19 @@ The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`: unzip it and doub
     - New buildings spring up, founded cities rise out of the ground, and levelled-up cities throw confetti. Captured cities flash in the new owner's colours.
   - **Interface:** screens slide in and buttons shine on hover. HUD numbers count up or down and flash green or red. End Turn pulses once every unit has acted. Winning ends with fireworks. Everything respects the system's reduced-motion setting.
 
+### Phones
+
+The game fits iPhone and Android phones in portrait and landscape: stats across the top, tools down the edges, turn buttons and the info panel along the bottom, full-screen scrolling pop-ups, and the notch and home bar kept clear (`css/mobile.css`, `js/ui/mobile.js`). Drag to pan, pinch to zoom, and press and hold any button to read its tip. Add it to the home screen (Safari: Share → Add to Home Screen; Chrome: ⋮ → Add to Home screen) to play full-screen; `manifest.webmanifest` and `icons/` provide the app name and icon (`node tools/make_icons.js` redraws the icons from the game's art). The world editor is hidden on phones, and the sprite caches keep to a memory budget so long games stay within the phone's canvas memory.
+
 ## Controls
 
 | Action | Input |
 | --- | --- |
-| Select | Tap or click. Tapping the same tile again cycles unit → city → tile. |
+| Select | Tap or click a unit, town or tile (a figure's body or a town's towers count). Tapping the same spot again cycles unit → city → tile. |
 | Move or attack | Tap a highlighted tile. |
 | Pan | Drag. |
 | Zoom | Wheel, pinch, or `+` / `-`. Zoom fully into a city for its hub. |
+| Tips | Hover with a mouse; press and hold on a touch screen. |
 | Realistic Army | `R` or the ⚔ button. |
 | End turn | `Space` or `Enter`. |
 | Next unit | `N`. |
@@ -153,11 +158,13 @@ The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`: unzip it and doub
 index.html          entry point
 wiki.html           the game wiki as a page of its own
 css/style.css       UI styling
+css/mobile.css      phone and touch layouts (portrait and landscape, safe areas)
+manifest.webmanifest, icons/   home-screen app name and icons
 js/util.js          RNG, math, colour helpers
 js/data/            techs, units & abilities, traits, factions, skins, names
 js/engine/          map generation, game rules, AI (DOM-free)
 js/render/          procedural unit/world art and the isometric view
-js/ui/              profile/storage, audio, menus, in-game UI, editor,
+js/ui/              profile/storage, audio, menus, in-game UI, editor, mobile (touch tips, phone detection),
                     extras (achievements, daily, replays, tutorial, map codes, accessibility),
                     wiki (the searchable game guide, built from the data files)
 tools/              Node scripts (engine loader, balance simulator, difficulty ladder)

@@ -270,10 +270,10 @@
     { id: 'end', title: 'Ending your turn', text: 'Each unit can move and attack once per turn. Press END TURN (bottom right) to let the world move.', done: g => g.turn >= 2 },
     { id: 'capture', title: 'Founding a city', text: 'Walk your Warrior onto the village, then press Capture at the start of your next turn. Villages become new cities.', done: g => g.cities.filter(c => c.owner === 0).length >= 2 },
     { id: 'harvest', title: 'Growing your cities', text: 'Tap a fruit tile (🍎) inside your borders and press Harvest. Population fills the city bar; a full bar levels the city up.', done: (g, s) => grow(g) > s.grow },
-    { id: 'tech', title: 'Technology', text: 'Open the tech tree (🔬, top right, or press T) and research something new. Each tech unlocks units, buildings or harvests.', done: (g, s) => Object.keys(g.players[0].techs).length > s.techs },
+    { id: 'tech', title: 'Technology', text: 'Open the tech tree (🔬, top right' + (SL.Mobile && SL.Mobile.touch ? '' : ', or press T') + ') and research something new. Each tech unlocks units, buildings or harvests.', done: (g, s) => Object.keys(g.players[0].techs).length > s.techs },
     { id: 'train', title: 'Training units', text: 'Tap one of your cities and train a unit. Cities can hold a few units each, so grow them to raise a bigger army.', done: g => g.players[0].stats.trained >= 1 },
     { id: 'wilds', title: 'The Wilds', text: 'A marauder camp (⛺) to the south guards a ruin. Monsters attack anything that comes close. Defeat the guardian, then move onto the camp and raze it for stars.', done: g => (g.players[0].monsters || 0) >= 1 || (g.players[0].camps || 0) >= 1 },
-    { id: 'diplo', title: 'Diplomacy', text: 'Explore east to meet the Marovia. First contact brings a short truce. Then open 🤝 Diplomacy (or press D) to propose peace or send a gift.', done: (g, s) => s.diploOpened },
+    { id: 'diplo', title: 'Diplomacy', text: 'Explore east to meet the Marovia. First contact brings a short truce. Then open 🤝 Diplomacy' + (SL.Mobile && SL.Mobile.touch ? '' : ' (or press D)') + ' to propose peace or send a gift.', done: (g, s) => s.diploOpened },
     { id: 'done', title: 'You are ready!', text: 'Build your wonder in a level 3 city (✦), watch the seasons (❄ snow slows units), and win! Keep playing this match, or return to the menu for a real game.', done: () => false, final: true },
   ];
   const grow = g => g.cities.filter(c => c.owner === 0).reduce((a, c) => a + c.level * 20 + c.pop, 0);
