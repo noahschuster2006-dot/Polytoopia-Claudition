@@ -180,7 +180,7 @@
     const own = u.owner === g.current && mine;
     box.append(W.unitPreview(u.type, p.faction, p.skin, 92, 92, { boat: u.boat, live: true }));
     const body = h('div', { class: 'body' });
-    body.append(h('div', { class: 'title' }, s.name, SL.Wiki ? h('button', { class: 'wkbtn', title: 'Read about this unit in the wiki', onclick: () => SL.Wiki.open('unit', u.type) }, '📖') : null, u.boat ? h('span', { class: 'dim', style: 'font-size:12px' }, '(' + def.name + ')') : null, def.champion ? h('span', { class: 'chip champchip' }, '♛ Champion') : def.fbUnit ? h('span', { class: 'chip' }, 'Faction unit') : def.unique ? h('span', { class: 'chip' }, 'Unique') : null, def.super ? h('span', { class: 'chip r-Legendary' }, 'Super') : null, ownerTag(u.owner)));
+    body.append(h('div', { class: 'title' }, s.name, SL.Wiki ? h('button', { class: 'wkbtn', title: 'Read about this unit in the wiki', onclick: () => SL.Wiki.open('unit', u.type) }, '📖') : null, u.boat ? h('span', { class: 'dim', style: 'font-size:12px' }, '(' + def.name + ')') : null, def.champion ? h('span', { class: 'chip champchip', title: 'The leader of the faction, in the field' }, '♛ Leader') : def.fbUnit ? h('span', { class: 'chip' }, 'Faction unit') : def.unique ? h('span', { class: 'chip' }, 'Unique') : null, def.super ? h('span', { class: 'chip r-Legendary' }, 'Super') : null, ownerTag(u.owner)));
     body.append(h('div', { class: 'stats' }, 'HP ', h('b', null, u.hp + '/' + s.maxHp), ' · ATK ', h('b', null, +s.atk.toFixed(1)), ' · DEF ', h('b', null, +s.def.toFixed(1)), ' · MOVE ', h('b', null, s.mv), ' · RANGE ', h('b', null, s.rng), ' · XP ', h('b', null, u.xp + (u.promos.length < 3 ? '/' + SL.PROMO_XP[u.promos.length] : '')),
       u.promos.length ? [' · ', h('span', { class: 'gold' }, u.promos.map(k => SL.PROMOTIONS[k].name).join(', '))] : null,
       u.frozen ? h('span', { class: 'chip' }, '❄ Frozen') : null, u.poison ? h('span', { class: 'chip' }, '☠ Poisoned') : null));
@@ -300,10 +300,10 @@
     for (const o of opts) {
       const d = SL.UNITS[o.type], b = o.home ? W.bDef(o.home) : null, dn = G.uName(g, o.type, c.owner);
       const why = o.champion ? o.why : !o.ok ? 'Build ' + (/^[AEIOU]/.test(b.name) ? 'an ' : 'a ') + b.name + ' in this city to train ' + dn + 's here.' : '';
-      const tip = dn + (dn !== d.name ? ' (' + d.name + ')' : '') + (o.champion ? ' (champion)' : '') + ' — HP ' + d.hp + ' ATK ' + d.atk + ' DEF ' + d.def + ' MOVE ' + d.mv + ' RANGE ' + d.rng + '\n' + d.ab.map(a => SL.ABILITIES[a].name).join(', ') + (d.blurb ? '\n' + d.blurb : d.role ? '\n' + d.role : '') + (why ? '\n🔒 ' + why : '');
+      const tip = dn + (dn !== d.name ? ' (' + d.name + ')' : '') + (o.champion ? ' (your faction\'s leader)' : '') + ' — HP ' + d.hp + ' ATK ' + d.atk + ' DEF ' + d.def + ' MOVE ' + d.mv + ' RANGE ' + d.rng + '\n' + d.ab.map(a => SL.ABILITIES[a].name).join(', ') + (d.blurb ? '\n' + d.blurb : d.role ? '\n' + d.role : '') + (why ? '\n🔒 ' + why : '');
       const canChamp = o.champion && o.ok;
       train.append(h('button', { class: 'act' + (o.champion ? ' champ' : '') + (o.ok ? '' : ' locked'), disabled: !o.ok || !(canT || canChamp && !G.unitAt(g, c.x, c.y)) || cur().stars < o.cost, title: tip, onclick: () => doTrain(c, o.type) },
-        W.unitPreview(o.type, p.faction, p.skin, 54, 50, { bg: false }), h('span', { class: 'nm' }, (o.champion ? '★ ' : '') + dn), o.ok ? h('span', { class: 'c' }, '★' + o.cost) : h('span', { class: 'lockc' }, '🔒 ' + (o.champion ? (G.oathDone && !G.oathDone(g, c.owner) ? (() => { const ot = SL.oathIn(g, p.faction); return ot.icon + ' ' + Math.min(ot.goal, G.oathValue(g, c.owner, ot.kind)) + '/' + ot.goal; })() : 'Champion') : b.name))));
+        W.unitPreview(o.type, p.faction, p.skin, 54, 50, { bg: false }), h('span', { class: 'nm' }, (o.champion ? '★ ' : '') + dn), o.ok ? h('span', { class: 'c' }, '★' + o.cost) : h('span', { class: 'lockc' }, '🔒 ' + (o.champion ? (G.oathDone && !G.oathDone(g, c.owner) ? (() => { const ot = SL.oathIn(g, p.faction); return ot.icon + ' ' + Math.min(ot.goal, G.oathValue(g, c.owner, ot.kind)) + '/' + ot.goal; })() : 'Leader') : b.name))));
     }
     return train;
   }
@@ -401,7 +401,7 @@
     for (const e of evs) {
       if (e.type === 'levelup' && e.owner === g.current && cur().human) { const c = G.city(g, e.city); W.toast('🎉 ' + c.name + ' reached level ' + (e.level || c.level) + '!'); setTimeout(() => { if (!document.querySelector('#modal:not(.hidden)')) rewardModal(c); }, 250); }
       else if (e.type === 'oath' && e.owner === humanView) { const ch = SL.FACTIONS[g.players[humanView].faction].champion; SL.sfx('unlock'); banner('★ Oath fulfilled!', '#ffe04a'); W.toast('★ Your leader\'s oath is fulfilled: ' + (ch ? G.uName(g, ch.id, humanView) + ' can now be called from a level ' + SL.CHAMP_LEVEL + '+ city.' : '')); }
-      else if (e.type === 'champion' && view.canSee(e.x, e.y)) { SL.sfx('unlock'); view.ring(e.x, e.y, '#ffe04a', 4, true); view.sparkles(e.x, e.y, '#ffe680', 22); view.confetti(e.x, e.y); if (e.owner === humanView) banner('♛ ' + SL.UNITS[e.utype].name, '#ffe04a'); else W.toast('♛ ' + g.players[e.owner].name + ' called their champion, ' + SL.UNITS[e.utype].name + '!'); }
+      else if (e.type === 'champion' && view.canSee(e.x, e.y)) { SL.sfx('unlock'); view.ring(e.x, e.y, '#ffe04a', 4, true); view.sparkles(e.x, e.y, '#ffe680', 22); view.confetti(e.x, e.y); if (e.owner === humanView) banner('♛ ' + SL.UNITS[e.utype].name, '#ffe04a'); else W.toast('♛ ' + g.players[e.owner].name + ' called their leader, ' + SL.UNITS[e.utype].name + ', into the field!'); }
       else if (e.type === 'rebirth') { if (view.canSee(e.x, e.y)) { SL.sfx('grow'); view.ring(e.x, e.y, '#bff0ff', 4, true); view.sparkles(e.x, e.y, '#e0f8ff', 20); view.burst(e.x, e.y, '#bff0ff', 'Reborn!'); } }
       else if (e.type === 'terraform' && e.owner === humanView && e.tiles.length >= 3) W.toast('🌿 The land around ' + G.city(g, e.city).name + ' takes on your homeland\'s look.');
       else if (e.type === 'eliminated') { W.toast('☠ ' + g.players[e.pid].name + ' has been destroyed!'); }

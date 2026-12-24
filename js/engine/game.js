@@ -534,7 +534,7 @@
     }
     g.units.splice(i, 1);
     if (victim.owner >= 0) g.players[victim.owner].losses++;
-    if (vdef.champion && victim.owner >= 0) { g.players[victim.owner].champFell = g.turn; G.msg(g, `${vdef.name} has fallen!`, victim.owner); }
+    if (vdef.champion && victim.owner >= 0) { g.players[victim.owner].champFell = g.turn; G.msg(g, `${vdef.name}, leader of the ${g.players[victim.owner].name}, has fallen!`, victim.owner); }
     G.event(g, { type: 'death', x: victim.x, y: victim.y, owner: victim.owner, utype: victim.type });
     // a martyr takes its neighbours with it
     if (vs.ab.has('martyr')) {
@@ -734,7 +734,7 @@
   // why this city cannot call its faction's champion now (null when it can)
   G.championBlock = function (g, c) {
     const p = g.players[c.owner];
-    if (G.championOf(g, c.owner)) return 'Your champion is already in the field.';
+    if (G.championOf(g, c.owner)) return 'Your leader is already in the field.';
     if (!G.oathDone(g, c.owner)) { const o = SL.oathIn(g, p.faction); return 'Oath: ' + o.text + ' (' + Math.min(o.goal, G.oathValue(g, c.owner, o.kind)) + '/' + o.goal + ').'; }
     if (c.level < SL.CHAMP_LEVEL) return 'Needs a city of level ' + SL.CHAMP_LEVEL + '.';
     if (p.champFell != null && g.turn < p.champFell + SL.CHAMP_WAIT) return 'Mourning: ready again on turn ' + (p.champFell + SL.CHAMP_WAIT) + '.';
@@ -775,7 +775,7 @@
     const p = g.players[pid];
     if (p.oath != null) return true;
     const o = SL.oathIn && SL.oathIn(g, p.faction);
-    if (!o || G.oathValue(g, pid, o.kind) >= o.goal) { p.oath = g.turn; if (o) { G.msg(g, `${p.name} fulfilled their oath: ${o.text.split(':')[0]}. ${SL.FACTIONS[p.faction].champion ? SL.FACTIONS[p.faction].champion.name + ' will answer the call!' : ''}`, pid); G.event(g, { type: 'oath', owner: pid }); } return true; }
+    if (!o || G.oathValue(g, pid, o.kind) >= o.goal) { p.oath = g.turn; if (o) { G.msg(g, `${p.name} fulfilled their oath: ${o.text.split(':')[0]}. ${SL.FACTIONS[p.faction].champion ? SL.FACTIONS[p.faction].champion.name + ', their leader, will take the field!' : ''}`, pid); G.event(g, { type: 'oath', owner: pid }); } return true; }
     return false;
   };
   G.canTrainAt = (g, c) => !G.unitAt(g, c.x, c.y) && G.supported(g, c) < G.unitCap(g, c);
@@ -786,7 +786,7 @@
     p.stars -= opt.cost;
     // a champion answers the call without taking one of the city's unit places
     const u = G.spawn(g, type, c.owner, c.x, c.y, opt.champion ? null : c.id);
-    if (opt.champion) { p.champs = (p.champs || 0) + 1; G.msg(g, `${G.uName(g, type, c.owner)} answers the call of ${c.name}!`, c.owner); G.event(g, { type: 'champion', x: c.x, y: c.y, owner: c.owner, utype: type }); }
+    if (opt.champion) { p.champs = (p.champs || 0) + 1; G.msg(g, `${G.uName(g, type, c.owner)}, leader of the ${g.players[c.owner].name}, takes the field at ${c.name}!`, c.owner); G.event(g, { type: 'champion', x: c.x, y: c.y, owner: c.owner, utype: type }); }
     if (c.upgrades.barracks) u.xp = 2;
     if (G.wonderBonus(g, c.owner, 'muster')) u.xp += 1;
     p.stats.trained++;

@@ -20,7 +20,7 @@ The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`: unzip it and doub
 
 ## Features
 
-- **60 factions**, each with its own trait, starting tech, AI personality, biome, city style, mount, unique replacement unit, unique tech unit, faction unit, named champion and super unit:
+- **60 factions**, each with its own trait, starting tech, AI personality, biome, city style, mount, unique replacement unit, unique tech unit, faction unit, named leader and super unit:
   - 30 tribes
   - 10 mythological factions
   - 10 evil factions
@@ -31,7 +31,7 @@ The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`: unzip it and doub
   - Units earn XP and choose from 6 promotions.
   - Unique units are priced automatically from their stats and abilities.
   - **Faction units**: every faction researches its own technology, builds its own hall, and trains a unit there with its own weapon, role and playstyle (a lasso rider that drags enemies, a mirror-bearer that blinds, a boarding marine, a dog sled, a flame trooper...).
-  - **Champions**: one named hero per faction, who is also its leader. A faction must first fulfil its **leader's oath**, a deed that suits it (win battles, raise shrines, chart the map, build walls, grow a great city...), all doable within about 30 turns. Then the champion is called for 12★ from a level 2+ city, one at a time, with 5 turns of mourning if it falls.
+  - **Leaders**: every faction is led by one named hero, who meets you in diplomacy and can take the field. A faction must first fulfil its **leader's oath**, a deed that suits it (win battles, raise shrines, chart the map, build walls, grow a great city...), all doable within about 30 turns. Then the leader is called into the field for 12★ from a level 2+ city, one at a time, with 5 turns of mourning if it falls.
   - **Production buildings**: every unit a technology unlocks is trained only in cities that have its building: Archery Range, Stables, Forge, Siege Workshop, Knights' Hall, Beast Pens and 12 more. Only low-quality levies can be raised anywhere.
   - **Distinct models**: every class dresses differently (hoods and quivers, padded coats and kettle hats, plate and closed helmets, furs and war paint...), in each faction's own metals, cloth and helmet shapes.
   - **Realistic Army** (setting, ⚔ button or `R`): draws each unit as a formation of soldiers sized to the troops it stands for, thinning out as it takes damage.

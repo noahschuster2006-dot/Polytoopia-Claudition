@@ -56,7 +56,7 @@
     inspire:   { name: 'Inspire', v: 0.8, desc: 'When it kills, allies next to it heal 3.' },
     farsight:  { name: 'Farsight', v: 0.4, desc: 'Sees 2 tiles further.' },
     builder:   { name: 'Builder', v: 0.5, desc: 'Action: lays roads on its tile and the tiles around it inside your borders, for free.' },
-    hero:      { name: 'Heroic', v: 0, desc: 'A champion: cannot be converted, frozen or pinned. Only one at a time.' },
+    hero:      { name: 'Heroic', v: 0, desc: 'A faction leader: cannot be converted, frozen or pinned. Only one in the field at a time.' },
   };
 
   // look: renderer hints. body: humanoid|beast|golem|spirit|serpent|dragon|treant|construct|machine|giant

@@ -227,7 +227,7 @@
     H3('Realistic Army', 'realistic-army'),
     P('With Realistic Army on, a unit is drawn as a small formation of soldiers sized to the troops it represents: a block of spearmen, ranks of archers, a wedge of riders, a pair of siege engines with their crews. Figures fall away as the unit loses health, and a label under its health badge says how many it stands for once you zoom in. It changes nothing in the rules.'),
     table(['Class', 'Soldiers', 'Formation'], SL.BASE_TRAINABLE.filter(k => SL.UNITS[k]).map(k => { const T = SL.Art && SL.Art.troops ? SL.Art.troops(k, SL.Art.resolve(k, 'hollenvar')) : null; return T ? [unitLink(k), T.men + (T.what && T.what !== 'men' ? ' ' + T.what : '') + (T.crew ? ' (' + T.crew + ' crew)' : ''), T.shape] : [unitLink(k), '', '']; })),
-    note('Factions with the Horde trait field bigger bands; small peoples field more, smaller figures; a champion is drawn with a bodyguard of 24.'),
+    note('Factions with the Horde trait field bigger bands; small peoples field more, smaller figures; a faction leader is drawn with a bodyguard of 24.'),
     note('Progress is saved automatically at the end of each of your turns. Use ', B('Continue'), ' on the main menu to pick up where you left off.')));
 
   // ================= pages: economy =================
@@ -292,7 +292,7 @@
         'A faction\'s own version of a class is trained in the same building as the standard one.',
         'Every faction also has a faction hall, unlocked by its own technology, that trains its faction unit (see ', link('Units', 'units', null, 'faction-units'), ').',
         'A faction\'s signature unit comes from its signature hall when its technology is not the one that unlocks the usual building for its class.',
-        'Champions need no building: any city of level ' + SL.CHAMP_LEVEL + ' or more can call one.',
+        'Leaders need no building: any city of level ' + SL.CHAMP_LEVEL + ' or more can call yours into the field.',
       ]),
       H3('Capturing cities', 'capturing'),
       UL([
@@ -456,7 +456,7 @@
         [B('Unique unit: '), 'replaces one standard class with a stronger or stranger version.'],
         [B('Signature unit: '), 'an extra unit unlocked by a technology, found only in that faction.'],
         [B('Faction unit: '), 'trained only in the faction\'s own hall, which its own technology unlocks. Each has its own weapon, role and way to play.'],
-        [B('Champion: '), 'one named hero per faction, called from any city of level ' + SL.CHAMP_LEVEL + '+ for ' + SL.CHAMP_COST + '★.'],
+        [B('Leader: '), 'every faction\'s own leader, a named hero called into the field from any city of level ' + SL.CHAMP_LEVEL + '+ for ' + SL.CHAMP_COST + '★.'],
         [B('Super unit: '), 'a towering hero, summoned by choosing the Super Unit reward when a city reaches level 5.'],
       ]),
       P('Every class dresses differently, and every faction dresses its classes in its own style: archers wear hoods and quivers, spearmen padded coats and kettle hats, shieldbearers plate and closed helmets, berserkers furs and war paint, all in the metals, cloth and helmet shapes of their culture.'),
@@ -464,15 +464,15 @@
       H3('Faction units', 'faction-units'),
       P('Each faction researches one technology of its own that unlocks its faction hall. Only cities with that hall can train the faction unit.'),
       table(['', 'Faction', 'Unit', 'Hall', ...STAT_HEAD, 'Role'], SL.FACTION_LIST.map(f => { const u = f.fbUnit, B0 = SL.buildingDef('fb:' + f.id); return [portrait(u.id, f.id, 0, 44), flink(f.id), unitLink(u.id), B0 ? B0.icon + ' ' + B0.name : '', ...statCells(u), u.role || '']; }), { sort: true }),
-      H3('Champions', 'champions'),
-      P('Every faction has one champion: a named hero with its own weapon and way to fight. Rules:'),
+      H3('Leaders', 'champions'),
+      P('Every faction is led by one named hero, its leader, with its own weapon and way to fight. The same leader meets you in diplomacy. Rules for calling them into the field:'),
       UL([
-        'First the faction must fulfil its leader\'s oath: a deed that suits it (win battles, raise shrines, chart the map, build walls, grow a great city...). Every oath can be done within about 30 turns. The oath is shown on the champion\'s button in the city menu, and on each faction page.',
+        'First the faction must fulfil its leader\'s oath: a deed that suits it (win battles, raise shrines, chart the map, build walls, grow a great city...). Every oath can be done within about 30 turns. The oath is shown on the leader\'s button in the city menu, and on each faction page.',
         'Called from any of your cities of level ' + SL.CHAMP_LEVEL + ' or more with an empty city tile, for ' + SL.CHAMP_COST + '★. It does not count against the city\'s unit limit.',
-        'Only one champion can be in the field at a time. If it falls, your people mourn for ' + SL.CHAMP_WAIT + ' turns before another can be called.',
-        'Champions have the Heroic ability: they cannot be converted, frozen or pinned, and their death is announced to every player.',
+        'Only one leader can be in the field at a time. If they fall, your people mourn for ' + SL.CHAMP_WAIT + ' turns before another can be called.',
+        'Leaders have the Heroic ability: they cannot be converted, frozen or pinned, and their death is announced to every player. AI factions guard their leaders and pull them back when hurt; yours go wherever you send them.',
       ]),
-      table(['', 'Faction', 'Champion', ...STAT_HEAD, 'Abilities', 'Oath', 'Legend'], SL.FACTION_LIST.map(f => { const u = f.champion; return [portrait(u.id, f.id, 0, 48), flink(f.id), unitLink(u.id), ...statCells(u), h('div', null, abChips(u.ab)), SL.oathOf ? SL.oathOf(f.id).icon + ' ' + SL.oathOf(f.id).text : '', h('span', { class: 'dim' }, u.blurb || '')]; }), { sort: true }),
+      table(['', 'Faction', 'Leader', ...STAT_HEAD, 'Abilities', 'Oath', 'Legend'], SL.FACTION_LIST.map(f => { const u = f.champion; return [portrait(u.id, f.id, 0, 48), flink(f.id), unitLink(u.id), ...statCells(u), h('div', null, abChips(u.ab)), SL.oathOf ? SL.oathOf(f.id).icon + ' ' + SL.oathOf(f.id).text : '', h('span', { class: 'dim' }, u.blurb || '')]; }), { sort: true }),
       H3('Super units'),
       P('Super units are worth 250 score, cannot be disbanded and do not count against a city\'s unit limit. The base template is the ', unitLink('colossus'), ':'),
       table(['', 'Unit', ...STAT_HEAD], [[portrait('colossus', null, 0, 52), unitLink('colossus'), ...statCells(SL.UNITS.colossus)]]),
@@ -651,7 +651,7 @@
         ['Home climate', SL.climateOf(fid)[0].toUpperCase() + SL.climateOf(fid).slice(1) + (SL.climateOf(fid) === 'cold' ? ' (not slowed by winter snow)' : '')],
         ['Playstyle', style.join(', ')],
         ['Wonder', wd ? [B(wd.name), ' — ', wb ? wb.name + ': ' + wb.desc : ''] : '—'],
-        ['Leader\'s oath', SL.oathOf ? [SL.oathOf(fid).icon + ' ', SL.oathOf(fid).text, h('span', { class: 'dim' }, ' (unlocks the champion ' + (f.champion ? f.champion.name : '') + ')')] : '—'],
+        ['Leader\'s oath', SL.oathOf ? [SL.oathOf(fid).icon + ' ', SL.oathOf(fid).text, h('span', { class: 'dim' }, ' (calls the leader ' + (f.champion ? f.champion.name : '') + ')')] : '—'],
       ], { cls: 'wk-facts' }),
       h('div', { class: 'wk-bars' }, bar(f.ai.agg, 'Aggression'), bar(f.ai.naval, 'Seafaring'), bar(f.ai.exp, 'Expansion')),
       H3('Unique units'),
@@ -762,7 +762,7 @@
 
   page('diplomacy', 'World', '🤝', 'Diplomacy', () => art(
     H2('Diplomacy'),
-    lead('Open 🤝 Diplomacy (or press D) to see every faction you have met and your relation with each. Pick one to meet its leader (the faction\'s champion) face to face, standing before their capital. Leaders greet you according to their mood and personality, and answer everything you say.'),
+    lead('Open 🤝 Diplomacy (or press D) to see every faction you have met and your relation with each. Pick one to meet its leader face to face, standing before their capital. Leaders greet you according to their mood and personality, and answer everything you say.'),
     H3('Leaders come to you'),
     UL(['On first contact, the other leader introduces themself.', 'Peace and alliance offers, and demands for tribute, are made in person: accept, refuse, pay or stand firm.', 'A leader who declares war on you tells you so to your face.']),
     table(['Relation', 'Meaning'], [
