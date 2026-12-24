@@ -117,6 +117,7 @@
           h('div', { class: 'lore' }, f.lore),
           h('div', { class: 'pills' },
             h('span', { class: 'pill' }, '★ ', SL.TRAITS[f.trait].name),
+            (pz => pz ? h('span', { class: 'pill', title: 'AI personality: ' + pz.desc }, pz.icon + ' ', pz.name) : null)(SL.PERSONAS && SL.PERSONAS[SL.personaOf(f.id)]),
             h('span', { class: 'pill' }, '⚔ ', f.uniqueA.name),
             h('span', { class: 'pill' }, '⚔ ', f.uniqueB.name),
             h('span', { class: 'pill' }, '♛ ', f.superUnit.name)),

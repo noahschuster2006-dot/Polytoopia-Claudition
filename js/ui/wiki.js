@@ -647,6 +647,7 @@
       table(['', ''], [
         ['Family', link(famName(f.cat), 'families', null, 'fam-' + f.cat)],
         ['Trait', tr ? [link(tr.name, 'traits', null, 'tr-' + f.trait), ': ' + tr.desc] : '—'],
+        ['Personality', (pz => pz ? [link(pz.icon + ' ' + pz.name, 'ai', null, 'pz-' + SL.personaOf(fid)), ': ' + pz.desc] : '—')(SL.PERSONAS[SL.personaOf(fid)])],
         ['Starting tech', techLink(f.tech, fid)],
         ['Home climate', SL.climateOf(fid)[0].toUpperCase() + SL.climateOf(fid).slice(1) + (SL.climateOf(fid) === 'cold' ? ' (not slowed by winter snow)' : '')],
         ['Playstyle', style.join(', ')],
@@ -792,9 +793,18 @@
 
   page('ai', 'World', '🤖', 'AI opponents', () => art(
     H2('AI opponents'),
-    lead('Every AI faction has a personality that shapes how it plays, on top of the difficulty level. Personalities are chosen per match, so the same faction can surprise you.'),
-    table(['Personality', 'How it plays'], Object.values(SL.PERSONAS).map(p => [B(p.icon + ' ' + p.name), p.desc])),
-    P('Aggressive factions lean toward Rusher and peaceful ones toward Builder, but any faction can roll any personality. The diplomacy screen shows each opponent\'s personality.'),
+    lead('Every faction has one fixed personality, the same in every game, and its AI follows it closely on top of the difficulty level: what it builds, when it goes to war, how it treats treaties, what it trades, and how its leader speaks to you.'),
+    table(['Personality', 'How it plays', 'Factions'], Object.entries(SL.PERSONAS).filter(([, p]) => !p.legacy).map(([k, p]) => Object.assign([B(p.icon + ' ' + p.name), p.desc,
+      h('div', null, join(SL.FACTION_LIST.filter(f => SL.personaOf(f.id) === k).map(f => flink(f.id))))], { _id: 'pz-' + k }))),
+    H3('How personalities show'),
+    UL([
+      'Conquerors and Raiders pick fights with weaker neighbours, demand tribute and march on cities; Guardians and Hermits wall their borders and punish trespassers.',
+      'Builders, Merchants and Scholars prefer peace: they trade knowledge, maps and open borders, and choose markets and temples for their cities.',
+      'Pathfinders spread and scout; Sea Powers build ports and fleets and land armies from the sea.',
+      'Schemers sign anything and break it when strong; Oathkeepers never break their word and never forgive a betrayal; Zealots raise shrines and hold grudges.',
+      'Each leader\'s relationship meter toward you is coloured by its personality: what it admires and what it cannot forgive.',
+    ]),
+    P('The diplomacy screen and every faction page show each faction\'s personality.'),
     H3('Difficulty'),
     table(['Level', 'How the AI plays'], Object.values(G.DIFFICULTY).map(d => [B(d.name), d.desc])),
     P('AI opponents never get extra stars. Winning on Crazy earns the Against All Odds achievement and a Legendary skin.')));
@@ -916,6 +926,7 @@
     const seen = new Set();
     for (const f of SL.FACTION_LIST) { const T = SL.treeFor(f.id); for (const k in T.names) { const t = SL.TECHS[k]; if (!t || t.faction || T.names[k] === t.name || seen.has(T.names[k])) continue; seen.add(T.names[k]); add(T.names[k], famName(f.cat) + ' name for ' + t.name, 'techs', null, 't-' + k, '', 1); } }
     for (const k in SL.TRAITS) add(SL.TRAITS[k].name, 'Trait', 'traits', null, 'tr-' + k, SL.TRAITS[k].desc, 3);
+    for (const k in SL.PERSONAS) if (!SL.PERSONAS[k].legacy) add(SL.PERSONAS[k].name, 'Personality', 'ai', null, 'pz-' + k, SL.PERSONAS[k].desc, 3);
     for (const f of SL.FACTION_LIST) { const w = SL.WONDERS[f.id]; if (w) add(w.name, 'Wonder · ' + f.name, 'faction', f.id, 'wonder', (SL.WONDER_BONUS[w.bonus] || {}).desc, 2); }
     for (const k in SL.CAMPS) add(SL.CAMPS[k].name, 'Camp', 'wilds', null, 'camp-' + k, '', 2);
     for (const k in SL.BUILDINGS) add(SL.BUILDINGS[k].name, 'Building', 'tiles', null, 'b-' + k, '', 3);

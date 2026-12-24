@@ -185,6 +185,7 @@
       h('div', { class: 'col grow' },
         h('div', null, h('span', { class: 'tag ' + f.cat }, SL.CATEGORIES[f.cat]), ' ', h('i', { class: 'dim' }, f.lore)),
         h('div', null, h('b', null, 'Trait — ' + SL.TRAITS[f.trait].name + ': '), SL.TRAITS[f.trait].desc),
+        (pz => pz ? h('div', null, h('b', null, 'Personality — ' + pz.icon + ' ' + pz.name + ': '), pz.desc, h('span', { class: 'dim' }, ' (how its AI plays and how its leader treats you)')) : null)(SL.PERSONAS[SL.personaOf(f.id)]),
         h('div', null, h('b', null, 'Starts with: '), SL.techName(f.id, f.tech), ' · ', h('b', null, 'Unique: '), f.uniqueA.name, ' (replaces ', SL.UNITS[f.uniqueA.replaces].name, '), ', f.uniqueB.name, ' (', SL.TECHS[f.uniqueB.tech].name, '), super unit ', f.superUnit.name)));
   }
 
