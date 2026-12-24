@@ -220,15 +220,16 @@
     H3('Keyboard'),
     table(['Key', 'Action'], [
       ['Space or Enter', 'End turn'], ['N', 'Select the next unit that can still act'], ['T', 'Open the tech tree'],
-      ['D', 'Open diplomacy'], ['R', 'Realistic Army on or off'], ['+ / −', 'Zoom in and out'], ['Esc', 'Open the menu, or close a window'], ['F1', 'Open this wiki'],
+      ['D', 'Open diplomacy'], ['L', 'Open the message log'], ['R', 'Realistic Army on or off'], ['+ / −', 'Zoom in and out'], ['Esc', 'Open the menu, or close a window'], ['F1', 'Open this wiki'],
     ]),
     H3('Top bar buttons'),
-    UL(['☰ menu: save, load, settings, help, restart or quit.', '📊 statistics: scores and records of every faction.', '🤝 diplomacy, 🔬 tech tree and 📖 this wiki.', '⚔ Realistic Army: draws each unit as the band of soldiers it stands for (see below).']),
+    UL(['☰ menu: save, load, settings, help, restart or quit.', '📊 statistics: scores and records of every faction.', '📜 message log: every event you know about, newest first, with filters for your own news, war, diplomacy and empires. Repeated news merges into one line, and pop-ups never pile up: older ones fold into the log.', '🤝 diplomacy, 🔬 tech tree and 📖 this wiki.', '⚔ Realistic Army: draws each unit as the band of soldiers it stands for (see below).']),
     H3('Realistic Army', 'realistic-army'),
     P('With Realistic Army on, a unit is drawn as a small formation of soldiers sized to the troops it represents: a block of spearmen, ranks of archers, a wedge of riders, a pair of siege engines with their crews. Figures fall away as the unit loses health, and a label under its health badge says how many it stands for once you zoom in. It changes nothing in the rules.'),
     table(['Class', 'Soldiers', 'Formation'], SL.BASE_TRAINABLE.filter(k => SL.UNITS[k]).map(k => { const T = SL.Art && SL.Art.troops ? SL.Art.troops(k, SL.Art.resolve(k, 'hollenvar')) : null; return T ? [unitLink(k), T.men + (T.what && T.what !== 'men' ? ' ' + T.what : '') + (T.crew ? ' (' + T.crew + ' crew)' : ''), T.shape] : [unitLink(k), '', '']; })),
     note('Factions with the Horde trait field bigger bands; small peoples field more, smaller figures; a faction leader is drawn with a bodyguard of 24.'),
-    note('Progress is saved automatically at the end of each of your turns. Use ', B('Continue'), ' on the main menu to pick up where you left off.')));
+    H3('Saving', 'saving'),
+    P('Progress is saved automatically at the end of each of your turns: use ', B('Continue'), ' on the main menu to pick up where you left off. ', B('Save Game'), ' in the menu offers six named slots; each shows the leader, faction, turn, mode, score, cities and rivals left. Saving over a slot asks first; load or delete from the main menu or in game.')));
 
   // ================= pages: economy =================
   page('stars', 'Economy', '⭐', 'Stars & economy', () => art(
@@ -264,7 +265,7 @@
     note('Plan ahead: research the techs you need before founding many cities, while they are still cheap.')));
 
   page('cities', 'Economy', '🏰', 'Cities', () => {
-    const lv = Object.keys(SL.LEVEL_REWARDS).map(Number);
+    const lv = Object.keys(SL.LEVEL_REWARDS).filter(k => !isNaN(+k)).map(Number);
     return art(
       H2('Cities'),
       lead('Cities earn your stars, train your units and claim the land around them. More cities and bigger cities mean a stronger empire.'),
@@ -282,6 +283,19 @@
       H3('Level rewards'),
       table(['Reaching', 'Choose one of'], lv.map(l => [B('Level ' + l + (l === 5 ? '+' : '')), h('div', { class: 'wk-opts' }, SL.LEVEL_REWARDS[l].map(k => h('div', null, B(SL.REWARDS[k].name), ' — ', SL.REWARDS[k].desc)))])),
       note('Every level from 5 upwards offers the level 5 choices again. The Super Unit reward summons your faction\'s ', link('super unit', 'units', null, 'super-units'), '.'),
+      H3('Specialisations', 'specialisations'),
+      P('When a city reaches level 3 it also chooses, once and for good, what it will be known for. Each specialisation adds its own building to the town, built in that town\'s architecture and colours.'),
+      table(['Specialisation', 'Effect'], (SL.SPECS || []).map(k => Object.assign([B(SL.REWARDS[k].icon + ' ' + SL.REWARDS[k].name), SL.REWARDS[k].desc], { _id: 'spec-' + k }))),
+      note('A Harbour needs the sea next to the city. A captured city keeps its specialisation, rebuilt in the new owner\'s style.'),
+      H3('Trade routes', 'trade-routes'),
+      P('Your trade hub is your original capital (or your oldest city if it is lost). Every other city linked to the hub earns extra stars each turn:'),
+      UL([
+        'By road: a chain of roads (and your own cities) from the city to the hub.',
+        'By sea: a port in the hub\'s land and a port in the city\'s land joined by water (deep ocean needs Sailing).',
+        'A route pays +1★, +2★ once the city reaches level 4, and double for a Market Town.',
+        'Every faction you have an open-borders treaty with adds +1★ of border trade.',
+      ]),
+      note('Linked cities show gold caravans moving along their roads. The city panel shows each route, and the stars tooltip breaks your income down.'),
       H3('City upgrades'),
       P('Bought from the city panel with stars once you know the tech.'),
       table(['Upgrade', 'Tech', 'Cost', 'Effect'], Object.entries(SL.CITY_UPGRADES).map(([k, u]) => Object.assign([B(u.name), techLink(u.tech), star(u.cost), u.desc], { _id: 'up-' + k }))),
@@ -366,6 +380,7 @@
   page('combat', 'War', '⚔', 'Combat', () => art(
     H2('Combat'),
     lead('Damage depends on attack against defence, both scaled by how healthy each unit is. A wounded unit hits softer and defends worse.'),
+    P('You never have to work it out yourself: select a unit and every target in reach shows a ', B('damage preview'), ' above it: the damage you will deal, the retaliation you will take (↩), and a ☠ mark when either side would fall.'),
     H3('The formula'),
     h('div', { class: 'wk-formula' },
       h('div', null, B('Attack force'), ' = attack × (health ÷ max health)'),
@@ -779,6 +794,30 @@
       'AI factions judge offers by their attitude toward you, their personality and the balance of power.',
       'An unanswered offer lapses when its sender\'s next turn begins.',
     ]),
+    H3('Deals', 'deals'),
+    P('Beyond peace and alliances, leaders trade:'),
+    UL([
+      'Knowledge: ask a leader to teach you a tech they know, swap one of yours for one of theirs, or teach them one for stars or as a favour.',
+      'Maps: both sides see everything the other has explored.',
+      'Open borders: units of both factions may enter each other\'s land at peace without giving offence, and each treaty adds +1★ of border trade.',
+      'Joining a war: pay (or persuade) a faction to declare war on a common enemy.',
+      'Gifts and tribute in stars, both ways.',
+    ]),
+    P('If a leader will not take your offer as it stands, they often name their price: a counter-offer you can accept or turn down on the spot.'),
+    H3('The relationship meter', 'relationship'),
+    P('Every leader keeps a meter of how they feel about you, from −100 to +100, shown on their screen and in the diplomacy list. Press ', B('Why?'), ' to see every reason behind it.'),
+    table(['Mood', 'How they treat you'], (SL.REL_TIERS || []).map(t => [h('b', { style: 'color:' + t.color }, t.icon + ' ' + t.name + (t.min > -100 ? ' (' + (t.min > 0 ? '+' : '') + t.min + ' or more)' : '')), t.desc])),
+    UL([
+      'Leaders remember: cities you took, leaders you struck down, broken treaties, wars, demands, trespassing, attacks on their allies and alliances with their enemies. Grave wrongs fade slowly; lesser ones are forgotten in time.',
+      'They also remember the good: gifts, tribute, trades, wars fought side by side and peace made.',
+      'Where things stand counts too: war, peace, alliance, open borders, a shared enemy, troops on their land right now, and whether you are known to break your word.',
+      'Personality colours it all: Hermits distrust everyone, Zealots and Oathkeepers hold grudges longest, Conquerors respect strength, Merchants forgive quickly.',
+      'A cold leader will not discuss alliances, open borders or joint wars; a hostile or furious one talks only of peace and tribute, and a furious one asks three times the usual price for peace. Devoted leaders give better terms and sometimes send gifts and maps of their own.',
+    ]),
+    H3('Trespassing', 'trespass'),
+    P('Anyone may march into another faction\'s land, but without an open-borders treaty the owner may take it as an act of war. Move dots turn orange over land where that would happen, and you are asked to confirm the first step in. Repeated trespass wears out a leader\'s patience, and a faction may declare war on trespassers without being called treacherous.'),
+    H3('Relations map'),
+    P('The 🕸 Relations map tab of the diplomacy window shows every faction you know and how they stand with each other: wars, truces, peace, alliances and open borders. Hover a faction to see only its ties; click it to meet its leader.'),
     H3('Tribute and attitude'),
     P('Send a gift of stars to any faction you have met. Each faction remembers how you treat it: gifts raise its attitude toward you, refused offers and wars lower it.'),
     P('In peace or a truce you can also demand tribute (★5 or ★10). A weaker, more timid faction may pay; a proud one refuses and resents you for it. Strong, warlike AI factions make such demands of their neighbours too.'),
@@ -805,6 +844,14 @@
       'Each leader\'s relationship meter toward you is coloured by its personality: what it admires and what it cannot forgive.',
     ]),
     P('The diplomacy screen and every faction page show each faction\'s personality.'),
+    H3('How AI armies fight', 'ai-armies'),
+    UL([
+      'Sieges: on Normal and above, an AI picks one enemy city at a time, gathers its army at a staging point out of reach, brings siege engines against walls, and attacks once it is strong enough.',
+      'Sea invasions: when the target is across the water, the AI builds a port, musters boats there, sails together and lands next to the target.',
+      'Wounded units fall back to their cities or to healers and rest before returning.',
+      'AI leaders are guarded by one or two sturdy units, avoid fights that could kill them and pull back when threatened. Your own leader goes wherever you send it.',
+      'AI units judge danger before moving: they weigh the damage every enemy within reach could do to them on the tile they are about to stand on.',
+    ]),
     H3('Difficulty'),
     table(['Level', 'How the AI plays'], Object.values(G.DIFFICULTY).map(d => [B(d.name), d.desc])),
     P('AI opponents never get extra stars. Winning on Crazy earns the Against All Odds achievement and a Legendary skin.')));

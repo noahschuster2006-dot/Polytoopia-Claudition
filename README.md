@@ -40,21 +40,27 @@ The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`: unzip it and doub
   - 4 purchasable city upgrades (Barracks, Bastion, Shipyard, Sanctum), 18 production buildings, a hall per faction and 10 tile buildings. Built halls stand around the city on the map.
   - **City hub**: zoom all the way into a city to see it up close with its buildings, the units around it, and everything it can build and train.
   - Capturing a city remakes the land around it in the conqueror's home landscape, in a wave from the centre.
+  - **Specialisations** at level 3: Market Town, Fortress, Temple City or Harbour, each adding its own building in the town's architecture and skin colours.
+  - **Trade routes**: cities linked to your capital by road, or port to port by sea, earn extra stars; caravans travel the roads.
 - **Tech tree**: 25 techs in 5 branches.
 - **Worlds**: land and sea maps in 6 map types and 6 sizes, with biome-blended generation, villages, fish and leviathans, and 14 kinds of ruin (colonnades, arches, toppled statues, obelisks, stone circles, giant bones, fallen stars; shipwrecks, sunken pillars, atolls and stone heads at sea).
 - **Living cities**: no two cities look alike. Every town is laid out from its own seed (houses, roofs, chimneys, gardens and a signature building such as a windmill, arena, bathhouse or aqueduct), and grows in grandeur with its level: hall, then bell tower, cathedral and gold-domed palace for one people; a pagoda, then torii gates and a palace hall for another. Capitals fly a standard; walled cities get walls in their own style.
 - **Roads and walls**: roads can be built only inside your borders and up to 1 tile beyond them. The Wallcraft tech lets you raise Walls along your borders (and 1 tile outside): your units on a wall defend ×2, enemies must stop when they reach one, and siege engines (or a unit standing on it) can tear it down.
 - **Game modes**: Score Rush (30 turns), Conquest, Renown (10k points) and Custom, plus **hotseat** play for 2–6 players on one device. Monsters, seasons, diplomacy and live fog can each be switched off in the game setup.
 - **AI**:
-  - Every AI has a personality: **Rusher** (early armies, attacks early), **Turtle** (walls and defenders, stays home), **Builder** (economy and its wonder) or **Balanced**.
-  - Difficulty comes from smarter play, not bonus stars. Higher levels focus fire, finish wounded units, retreat damaged ones, weigh danger, save up for plans and coordinate sieges.
+  - Every faction has one fixed **personality** its AI follows closely, game after game: Conqueror, Raider, Guardian, Builder, Merchant, Scholar, Pathfinder, Zealot, Schemer, Oathkeeper, Sea Power or Hermit. It shapes what the AI builds, when it goes to war, how it keeps treaties, what it trades and how its leader speaks to you.
+  - Difficulty comes from smarter play, not bonus stars. Higher levels focus fire, finish wounded units, weigh the danger of every tile, and plan **sieges** (one target at a time, a staging point out of reach, siege engines against walls) and **sea invasions** (a port, a mustered fleet, a landing next to the target).
+  - Wounded AI units fall back to heal, and AI leaders are guarded and kept out of fatal fights. Your own units go wherever you send them.
 - **Diplomacy**:
   - Meeting a faction starts a 3-turn truce, which settles into peace unless someone breaks it.
   - Diplomacy happens face to face: pick a faction to meet its leader, standing before their capital. Leaders greet you by mood and personality and answer what you say: propose peace (optionally adding stars), propose an alliance after 3 turns of peace, send a gift, demand tribute, or declare war.
   - Leaders come to you too: on first contact, with offers, with demands for tribute and when they declare war.
   - Allies share vision and win together.
+  - **Deals**: trade knowledge (teach, learn or swap techs), share maps, open borders (with border trade income) and pay a faction to join your war. Leaders name a counter-price when your offer falls short.
+  - **Relationship meter**: every leader remembers what you did (cities taken, leaders slain, broken treaties, trespass, demands, gifts, wars fought together, attacks on their allies) and feels about you from Furious to Devoted. The meter decides what they will discuss and at what price, how they greet you and how they refuse; a **Why?** list shows every reason.
+  - **Trespass**: you may march into anyone's land, but without an open-borders treaty they may take it as an act of war; orange move dots warn you.
+  - **Relations map**: see who is at war, at peace or allied with whom.
   - Breaking a treaty makes you treacherous for 10 turns, and your victim's allies join the war.
-  - The AI remembers how you treated it.
 - **Wonders**: each of the 60 factions has its own monument. Build it once, in a level 3+ city, for 18 stars. It adds 400 score and a small bonus (stars, defence, vision, healing, cheaper techs, faster boats and more). Whoever holds the city keeps the bonus.
 - **The Wilds**:
   - Marauder camps guard ruins and send raiders every few turns.
@@ -80,7 +86,9 @@ The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`: unzip it and doub
 - **Menus and tools**:
   - An animated splash screen, and a main menu with a live AI diorama.
   - A faction codex, skin collection and hall of records.
-  - Settings, a how-to-play page, and save/load with autosave every turn.
+  - Settings, a how-to-play page, six named **save slots** (each showing the leader, turn, mode, score and date) plus an autosave every turn.
+  - A **message log** (📜 or `L`) of every event you know about, filterable by war, diplomacy and empires; repeated news merges and pop-ups never pile up.
+  - A **damage preview** over every target in reach: the damage you deal, the retaliation you take, and whether either side falls.
 - **World editor**:
   - Paint terrain, resources, villages, ruins, roads, cities, units and start slots.
   - Paint marauder camps too.
