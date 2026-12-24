@@ -23,7 +23,7 @@ fs.mkdirSync(path.join(stage, 'game'), { recursive: true });
 fs.writeFileSync(path.join(stage, 'package.json'), JSON.stringify({
   name: pkg.name, productName: pkg.productName, version: pkg.version, description: pkg.description, main: 'main.js',
 }, null, 2));
-for (const f of ['main.js', 'shortcuts.js', 'icon.png']) fs.copyFileSync(path.join(here, f), path.join(stage, f));
+for (const f of ['main.js', 'shortcuts.js', 'install.js', 'icon.png']) fs.copyFileSync(path.join(here, f), path.join(stage, f));
 for (const f of ['index.html', 'wiki.html', 'manifest.webmanifest']) fs.copyFileSync(path.join(root, f), path.join(stage, 'game', f));
 for (const d of ['css', 'js', 'icons']) fs.cpSync(path.join(root, d), path.join(stage, 'game', d), { recursive: true });
 
@@ -63,17 +63,26 @@ fs.writeFileSync(path.join(appDir, 'README.txt'), [
   'SHARDLANDS for Windows',
   '======================',
   '',
-  'How to play',
-  '  1. Unzip this whole folder somewhere, for example your Desktop or Documents.',
-  '     (Do not run it from inside the zip.)',
-  '  2. Double-click Shardlands.exe.',
+  'How to play (either way works)',
+  '  A. Quickest: open the zip and double-click Shardlands.exe. The game sets itself up in',
+  '     your own Programs folder (%LOCALAPPDATA%\\Programs\\Shardlands, no administrator',
+  '     needed), puts a Shardlands shortcut on your Desktop and in the Start menu, and opens.',
+  '     From then on, play from the Desktop shortcut.',
+  '  B. Or unzip this whole folder anywhere (right-click the zip, Extract All) and',
+  '     double-click Shardlands.exe there. The first time, it puts the shortcuts on your',
+  '     Desktop and in the Start menu, pointing at that folder.',
   '',
   'Shortcuts',
-  '  The first time the game opens it adds two shortcuts to your Desktop and Start menu:',
+  '  The game makes two shortcuts, on your Desktop and in the Start menu:',
   '    Shardlands            - opens the game app',
   '    Shardlands (Browser)  - opens the game in your web browser',
-  '  Delete any you do not want; they will not come back. If you move this folder,',
-  '  open Shardlands.exe from the new place once and the shortcuts follow it.',
+  '  Delete any you do not want; they will not come back (unless you set the game up',
+  '  again from the zip). If you move the game folder, open Shardlands.exe from the new',
+  '  place once and the shortcuts follow it.',
+  '',
+  'Removing the game',
+  '  Delete the shortcuts and the game folder (for way A: %LOCALAPPDATA%\\Programs\\Shardlands).',
+  '  Saves are in %APPDATA%\\Shardlands.',
   '',
   'First launch',
   '  Windows may show "Windows protected your PC", because the game is not from a',

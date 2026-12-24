@@ -1,5 +1,6 @@
-// First-launch shortcuts on Windows: the first time Shardlands.exe runs it puts two shortcuts on
-// the Desktop and in the Start menu:
+// First-launch shortcuts on Windows: the first time Shardlands.exe runs from a folder it puts two
+// shortcuts on the Desktop and in the Start menu (and when it installs itself from the zip, see
+// install.js, it puts them there again, pointing at the installed copy):
 //   Shardlands            - opens the app
 //   Shardlands (Browser)  - opens the same game's home page in the default web browser
 // Shortcuts the player deletes are left deleted. If the game folder is moved, the shortcuts that
@@ -8,7 +9,7 @@ const path = require('path');
 
 const STATE = 'shortcuts.json';
 
-// d: { platform, exePath, gameIndex, desktopDir, startMenuDir, tempDir, dataDir, fs, shell, appId }
+// d: { platform, exePath, gameIndex, desktopDir, startMenuDir, tempDir, dataDir, fs, shell, appId, install }
 function ensureShortcuts(d) {
   if (d.platform !== 'win32') return { skipped: 'not windows' };
   const low = p => path.win32.normalize(p).toLowerCase();
@@ -34,8 +35,8 @@ function ensureShortcuts(d) {
   }
 
   const made = [];
-  if (!state) {
-    // first launch: make them all
+  if (!state || d.install) {
+    // first launch, or a fresh install from the downloaded zip: make them all
     for (const l of links) {
       try { if (d.shell.writeShortcutLink(l.file, d.fs.existsSync(l.file) ? 'replace' : 'create', l.opts)) made.push(l.file); } catch (e) { /* keep going */ }
     }
@@ -51,7 +52,7 @@ function ensureShortcuts(d) {
   }
 
   if (!state && !made.length) return { made }; // nothing could be made: try again next launch
-  const keep = state ? (state.links || []).filter(f => d.fs.existsSync(f)) : [];
+  const keep = state && !d.install ? (state.links || []).filter(f => d.fs.existsSync(f)) : [];
   const all = [...new Set([...keep, ...made])];
   try {
     d.fs.mkdirSync(d.dataDir, { recursive: true });
