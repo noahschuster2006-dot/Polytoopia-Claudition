@@ -644,3 +644,19 @@ body:has(#modal:not(.hidden) .mbox.leader) #toasts { top: auto; bottom: 22px; fl
 .choices.specs .choice canvas { display: block; margin: 0 auto 4px; }
 .choices.specs .choice.off { opacity: .45; cursor: not-allowed; }
 @media (max-width: 760px) { .choices.specs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* the relationship meter */
+.relmeter { background: rgba(0,0,0,.22); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
+.relmeter.small { padding: 0; background: none; min-width: 90px; }
+.relhead2 { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
+.relhead2 .dim { font-weight: 600; }
+.relwhybtn { margin-left: auto; padding: 3px 12px; font: 700 12px inherit; font-family: inherit; color: #fff; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); border-radius: 8px; min-height: 0; cursor: pointer; box-shadow: none; }
+.relwhybtn:hover { background: rgba(255,255,255,.24); }
+.relbar { position: relative; height: 10px; border-radius: 6px; background: linear-gradient(90deg, #d83030 0%, #e86a3a 20%, #e8a040 37%, #e8d050 47.5%, #a8d85a 57.5%, #5ad06a 72.5%, #3ab05a 100%); box-shadow: inset 0 1px 3px rgba(0,0,0,.4); }
+.relmeter.small .relbar { height: 7px; }
+.relbar i { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(0,0,0,.35); }
+.relmark { position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; transform: translate(-50%, -50%); box-shadow: 0 1px 4px rgba(0,0,0,.6); transition: left .5s ease; }
+.relmeter.small .relmark { width: 11px; height: 11px; }
+.reldesc { font-size: 12px; }
+.relwhy { display: flex; flex-direction: column; gap: 2px; font-size: 13px; max-height: 150px; overflow-y: auto; }
+.relwhy .good b { color: #7ad87a; } .relwhy .bad b { color: #ff8a6a; }
+.relwhy b { display: inline-block; min-width: 30px; text-align: right; margin-right: 4px; }

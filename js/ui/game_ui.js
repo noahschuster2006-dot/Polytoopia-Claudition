@@ -666,14 +666,14 @@
       if (q.id === humanView || q.team === me.team) continue;
       if (!G.met(g, humanView, q.id)) { list.append(h('div', { class: 'diprow dim' }, h('div', { class: 'portrait' }, '?'), h('div', { class: 'grow' }, h('b', null, 'Unknown faction'), h('div', { style: 'font-size:12px' }, 'Explore to make contact.')))); continue; }
       const st = G.relState(g, humanView, q.id), rt = (G.power(g, q.id) + 4) / (myPow + 4);
-      const att = G.attitude(g, q.id, humanView), mood = att >= 6 ? '😊 Friendly' : att <= -6 ? '😠 Hostile' : '😐 Wary';
+      const rel = G.relation(g, q.id, humanView), mood = h('b', { style: 'color:' + rel.tier.color }, rel.tier.icon + ' ' + rel.tier.name);
       const strength = rt > 1.5 ? 'Much stronger' : rt > 1.15 ? 'Stronger' : rt < 0.67 ? 'Much weaker' : rt < 0.87 ? 'Weaker' : 'Evenly matched';
       const persona = q.persona ? SL.PERSONAS[q.persona] : null;
       const acts = h('div', { class: 'actions' }, q.alive ? h('button', { class: 'act gold', onclick: () => talkTo(q.id, 'talk') }, '🗣 Meet ' + SL.Leader.leaderName(q.faction)) : null);
       list.append(h('div', { class: 'diprow' + (q.alive ? ' clickable' : ' dim'), onclick: e => { if (q.alive && e.target.tagName !== 'BUTTON') talkTo(q.id, 'talk'); } }, W.unitPreview((SL.FACTIONS[q.faction].champion || SL.FACTIONS[q.faction].uniqueA).id, q.faction, q.skin, 56, 56, { bg: false }),
         h('div', { class: 'col grow', style: 'gap:3px' },
           h('div', { class: 'row', style: 'gap:6px' }, h('b', null, q.name), q.alive ? relChip(st, q.id) : h('span', { class: 'chip' }, '☠ Destroyed'), persona ? h('span', { class: 'chip', title: persona.desc }, persona.icon + ' ' + persona.name) : null, G.treacherous(g, q.id) ? h('span', { class: 'chip bad' }, 'Treacherous') : null),
-          q.alive ? h('div', { class: 'dim', style: 'font-size:12px' }, mood, ' · ', strength, ' · score ', G.score(g, q.id).toLocaleString()) : null,
+          q.alive ? h('div', { class: 'row', style: 'gap:8px;font-size:12px;align-items:center' }, mood, SL.Leader.meter(g, q.id, humanView, { small: true }), h('span', { class: 'dim' }, strength + ' · score ' + G.score(g, q.id).toLocaleString())) : null,
           acts)));
     }
     const offers = (g.offers || []).filter(o => o.to === humanView);

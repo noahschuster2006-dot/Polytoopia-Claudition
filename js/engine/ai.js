@@ -739,7 +739,12 @@
   // what this faction's memories of another add up to (positive: favours, negative: wrongs), weighed by its grudge
   const GOOD = { gift: 1, paid: 1, joined: 1, traded: 1, helped: 1 };
   const memScore = (g, pid, q) => G.memories ? G.memories(g, pid, q).reduce((a, m) => a + (GOOD[m.k] ? m.w * 0.5 : -m.w * persOf(g, pid).grudge), 0) : 0;
-  const feel = (g, pid, q) => G.attitude(g, pid, q) + memScore(g, pid, q) * 0.35; // attitude, coloured by memory
+  const feel = (g, pid, q) => G.relation(g, pid, q).score / 6; // the relationship meter: memories, dealings and where things stand
+  // what a leader will not even discuss at each level of the meter, and how its prices change
+  const REFUSE = { furious: ['ally', 'borders', 'map', 'tech', 'joinwar'], hostile: ['ally', 'borders', 'map', 'tech', 'joinwar'], cold: ['ally', 'borders', 'joinwar'] };
+  const PRICE = { furious: 3, hostile: 2, cold: 1.5, wary: 1, cordial: 0.8, devoted: 0.6 };
+  const GOODWILL = { devoted: 6, cordial: 2 };
+  AI.willDiscuss = (g, pid, from, kind) => !(REFUSE[G.relation(g, pid, from).tier.id] || []).includes(kind);
   const round5 = n => Math.ceil(n / 5) * 5;
 
   // would this AI sign the offer it was sent? { yes, counter: { give, ask } at which it would }
@@ -750,12 +755,15 @@
     // a counter-offer it made this turn stands
     const ct = me.aimem && me.aimem.counter;
     if (ct && ct.turn === g.turn && ct.from === o.from && ct.kind === o.kind && (ct.gt || null) === (o.gt || null) && (ct.at || null) === (o.at || null) && (ct.target == null ? null : ct.target) === (o.target == null ? null : o.target) && o.give >= ct.give && (o.ask || 0) <= ct.ask) return { yes: true };
+    // how this leader feels about the one asking decides what it will discuss, and at what price
+    const tier = G.relation(g, pid, o.from).tier.id, mul = PRICE[tier] || 1;
+    if ((REFUSE[tier] || []).includes(o.kind)) return { yes: false, refuse: tier };
     const noise = (G.rand(g) - 0.5) * 0.3;
     // turn a shortfall in "want" into the stars that would close it
     const counterFor = (short, per, cap) => {
       if (short <= 0) return null;
-      const extra = round5(short / per);
-      if (extra > cap) return null;
+      const extra = round5(short / per * mul);
+      if (extra > cap * mul) return null;
       return o.ask >= extra ? { give: o.give, ask: o.ask - extra } : { give: o.give + Math.max(0, extra - (o.ask || 0)), ask: 0 };
     };
     const decide = (want, need, per, cap) => want > need ? { yes: true } : { yes: false, counter: counterFor(need - want + 0.01, per, cap) };
@@ -791,9 +799,9 @@
         const recv = o.gt ? G.techCost(g, pid, o.gt) : 0, giveUp = o.at ? G.techCost(g, o.from, o.at) : 0;
         if (att < (pers.trade < 0.6 ? 2 : -8)) return { yes: false };
         const wary = 1.1 + (near ? 0.3 : 0) + (att < 0 ? 0.4 : 0) + (rt < 0.9 ? 0.3 : 0) - (pers.trade - 1) * 0.3;
-        const value = recv * (0.8 + 0.2 * pers.tech) + o.give - (o.ask || 0) - giveUp * Math.max(0.6, wary) + att * 0.3 + noise * 4;
+        const value = recv * (0.8 + 0.2 * pers.tech) + o.give - (o.ask || 0) - giveUp * Math.max(0.6, wary) + att * 0.3 + noise * 4 + (GOODWILL[tier] || 0);
         if (value >= 0) return { yes: true };
-        const need = Math.ceil(-value);
+        const need = Math.ceil(-value * mul);
         if (need > 25) return { yes: false };
         return { yes: false, counter: (o.ask || 0) >= need ? { give: o.give, ask: o.ask - need } : { give: o.give + need - (o.ask || 0), ask: 0 } };
       }
@@ -840,7 +848,7 @@
     for (const q of g.players) {
       if (q.id === pid || !q.alive || q.team === me.team || !G.met(g, pid, q.id)) continue;
       const st = G.relState(g, pid, q.id), rt = ratio(g, pid, q.id), near = nearest(g, pid, q.id);
-      const since = g.turn - (asked[q.id] || -99), att = feel(g, pid, q.id), mem = memScore(g, pid, q.id);
+      const since = g.turn - (asked[q.id] || -99), relS = G.relation(g, pid, q.id).score, att = relS / 6, mem = memScore(g, pid, q.id);
       // trespassers on our land: a provocation every personality answers in its own way
       const tres = st !== 'war' ? G.trespassers(g, pid, q.id).length : 0;
       if (tres && !G.treacherous(g, pid)) {
@@ -866,12 +874,12 @@
         // fighting someone dangerous already? then keep the other borders quiet
         const busy = g.players.some(o => o.alive && o.id !== pid && o.id !== q.id && G.relState(g, pid, o.id) === 'war' && G.met(g, pid, o.id) && ratio(g, pid, o.id) < 1.4 && nearest(g, pid, o.id) <= 6);
         const spurned = asked.spurned && asked.spurned[q.id] != null && g.turn - asked.spurned[q.id] <= 6;
-        const grudge = mem < -5 ? Math.min(0.25, -mem * 0.015) * pers.grudge : 0;
+        const grudge = (mem < -5 ? Math.min(0.25, -mem * 0.015) * pers.grudge : 0) + (relS < -25 ? Math.min(0.2, (-relS - 25) * 0.005) : 0);
         let pw = 0;
         if (st === 'peace' && rel.auto) { // an unsigned peace: land-hungry, stronger neighbours pick a fight
           // how much this personality wants war at all: a conqueror a lot, a guardian or a builder hardly
           const warF = U.clamp(0.25 + pers.war + pers.agg * 0.5, 0.04, 1.6);
-          pw = ((near <= 6 ? 0.05 : 0) + 0.1 + Math.max(0, aggOf(g, pid) - 0.45) * 0.35 + (rt > 1.25 ? 0.08 : 0) + (rt > 1.7 ? 0.1 : 0) + (spurned ? 0.25 : 0)) * warF + grudge - (G.attitude(g, pid, q.id) >= 6 ? 0.15 : 0);
+          pw = ((near <= 6 ? 0.05 : 0) + 0.1 + Math.max(0, aggOf(g, pid) - 0.45) * 0.35 + (rt > 1.25 ? 0.08 : 0) + (rt > 1.7 ? 0.1 : 0) + (spurned ? 0.25 : 0)) * warF + grudge - (relS >= 15 ? 0.15 : 0) - (relS >= 45 ? 0.15 : 0);
           pw *= 1.4 - pers.honour * 0.6;
           if (age < 2 || near > 7 || rt < 1.05 || busy) pw = 0;
         } else if (st === 'peace') { // betrayal: an oathkeeper never, a schemer whenever it pays
@@ -892,8 +900,8 @@
           yield* offer(q.id, 'ally', 0, 0); continue;
         }
       }
-      // trade: knowledge, maps and open borders, as each personality likes
-      if (st !== 'war' && att >= (pers.trade >= 1.5 ? -2 : 1) && g.turn - (deal[q.id] || -99) >= Math.max(2, Math.round(6 / pers.trade))) {
+      // trade: knowledge, maps and open borders, as each personality likes (never with those it resents)
+      if (st !== 'war' && relS >= -25 && att >= (pers.trade >= 1.5 ? -2 : 1) && g.turn - (deal[q.id] || -99) >= Math.max(2, Math.round(6 / pers.trade))) {
         const roll = G.rand(g);
         if (roll < 0.22 * pers.trade) {
           const d = pickTechDeal(g, pid, q.id);
@@ -905,6 +913,12 @@
         if (st === 'peace' && !G.bordersOpen(g, pid, q.id) && pers.border <= 1 && roll < 0.12 * pers.trade && att >= 2) {
           deal[q.id] = g.turn; yield* offer(q.id, 'borders', 0, 0); continue;
         }
+      }
+      // a leader devoted to you shows it: a gift now and then, or its maps
+      if (st !== 'war' && relS >= 45 && since >= 6 && G.rand(g) < 0.08 + Math.max(0, pers.trade - 1) * 0.04) {
+        asked[q.id] = g.turn;
+        if (me.stars >= 18 && G.tribute(g, pid, q.id, 5)) { yield { type: 'diplo', kind: 'tribute', from: pid, to: q.id }; continue; }
+        if (G.mapGain(g, pid, q.id) > 4 && pers.border < 1.5) { deal[q.id] = g.turn; yield* offer(q.id, 'map', 0, 0); continue; }
       }
       if (st === 'war' && pers.peace > 0.3 && rt < 0.5 && me.stars >= 20 && since >= 3 && G.rand(g) < 0.3) {
         asked[q.id] = g.turn;

@@ -15,6 +15,9 @@
       fantasy: ['Well met, {me}! {leader} of the {them}, at your service. For now.', 'Oh! Visitors! The {them} have not had visitors in ages. I am {leader}.', 'Hail, {me}. {leader} speaks for the {them}. Let us keep the peace while we learn your ways.'],
     },
     greet: {
+      devoted: ['Our dearest friends, the {me}! {leader}\'s hall is yours.', 'The {me}! There is no one we would rather see.', 'Come in, come in. Whatever you need, {me}, ask it.'],
+      cold: ['The {me}. We have not forgotten what you are.', 'Speak, {me}, though we doubt we will like it.', 'Our trust in you is thin, {me}. Do not waste our time.'],
+      furious: ['YOU. You have the gall to come here?', 'Every word you speak makes us angrier, {me}. Choose them carefully.', 'The {them} remember everything you have done. Everything.'],
       friendly: ['Our friends the {me}! What brings you to {leader}\'s hall?', 'Always good to see the {me}. Speak, and we listen.', 'Ah, the {me}. You are welcome here.'],
       wary: ['The {me}. What do you want?', '{leader} is listening. Be brief.', 'Speak your piece, {me}.'],
       hostile: ['You dare show your face here, {me}?', 'Say what you came to say, and go.', 'The {them} have long memories, {me}. Choose your words with care.'],
@@ -53,6 +56,9 @@
       traded: ['Our trade has served us both well.', 'A good partner in trade, you are.'],
       helped: ['You came to our aid when we needed it.', 'We have not forgotten your help.'],
       trespass: ['Your soldiers walk our land without leave. Take them home.', 'Keep your troops off our land, {me}.'],
+      allyfoe: ['You call the {a} your allies. The {a} are our enemies.', 'You chose the {a} over us. We noticed.'],
+      hitally: ['You attacked the {a}, our friends. That was an attack on us.', 'The {a} are our allies, and you made war on them.'],
+      peace: ['We ended a war together once. Let us not start another.', 'The peace we made still holds. Good.'],
     },
     counter: ['Not for that. Make it ★{amt} and we have a deal.', 'You will have to do better. ★{amt}, and it is done.', 'Hmm. ★{amt}, and you have yourself a bargain.'],
     counterAsk: ['We would want less in return: ask only ★{amt}.', 'Take ★{amt} off your price, and we agree.'],
@@ -86,20 +92,38 @@
     youRefused: ['You will regret that.', 'Brave. Foolish, but brave.', 'Then we shall settle this another way.'],
     youAccept: ['Good. Our people will rejoice.', 'Then it is done.', 'A fine day for the {them} and the {me}.'],
     youDecline: ['A pity. The offer will not stay open forever.', 'As you wish.', 'Remember that you refused us.'],
+    refuse: {
+      cold: ['{why}. Until that is mended, we will not discuss such things.', 'Trust is earned, {me}, and you have not earned it. {why}.', 'No. {why}, and we have not forgotten.'],
+      hostile: ['{why}. And now you ask us for favours? Peace or tribute: those are the only words we will hear.', 'After this? {why}. No.', 'Do not mistake our patience for friendship. {why}.'],
+      furious: ['{why}! Get out of our sight!', 'You ask this of us? {why}! We would sooner burn our own fields.', 'Not while {leader} draws breath. {why}.'],
+    },
     later: ['Until we meet again.', 'Farewell, {me}.', 'Go well.'],
   };
   const pickLine = (a, seed) => a[U.hash(String(seed)) % a.length];
   const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] != null ? v[k] : k);
 
   LD.leaderName = fid => { const f = SL.FACTIONS[fid]; return f.champion ? SL.UNITS[f.champion.id].name : f.name + ' Chief'; };
+  // how a leader greets you follows its relationship meter; war and alliance colour it
   LD.mood = (g, pid, me) => {
-    const st = G.relState(g, me, pid), att = G.attitude(g, pid, me);
+    const st = G.relState(g, me, pid);
     if (st === 'war') return 'war';
-    if (st === 'ally') return 'ally';
-    return att >= 6 ? 'friendly' : att <= -6 ? 'hostile' : 'wary';
+    if (st === 'ally' || st === 'team') return 'ally';
+    return G.relation(g, pid, me).tier.id;
   };
-  const MOOD_ICON = { friendly: '😊 Friendly', wary: '😐 Wary', hostile: '😠 Hostile', war: '⚔ At war', ally: '🤝 Allied' };
-  const MOOD_COL = { friendly: '#7ad87a', wary: '#ffd84a', hostile: '#ff7a5a', war: '#ff4a3a', ally: '#7ac8ff' };
+  const MOOD_ICON = { war: '⚔ At war', ally: '🤝 Allied' }, MOOD_COL = { war: '#ff4a3a', ally: '#7ac8ff' };
+  for (const t of SL.REL_TIERS || []) { MOOD_ICON[t.id] = t.icon + ' ' + t.name; MOOD_COL[t.id] = t.color; }
+  // the relationship meter: a bar from furious to devoted, and every reason behind it
+  LD.meter = function (g, pid, me, opt) {
+    const r = G.relation(g, pid, me), pct = (r.score + 100) / 2, small = opt && opt.small;
+    const bar = h('div', { class: 'relbar' }, h('div', { class: 'relmark', style: 'left:' + pct + '%;background:' + r.tier.color }));
+    for (const t of SL.REL_TIERS) if (t.min > -100) bar.append(h('i', { style: 'left:' + (t.min + 100) / 2 + '%' }));
+    if (small) return h('div', { class: 'relmeter small', title: r.tier.name + ' (' + (r.score > 0 ? '+' : '') + r.score + '): ' + r.tier.desc }, bar);
+    const why = h('div', { class: 'relwhy hidden' }, r.reasons.length ? r.reasons.slice(0, 9).map(x => h('div', { class: x.v > 0 ? 'good' : 'bad' }, h('b', null, (x.v > 0 ? '+' : '') + x.v), ' ' + x.text)) : h('div', { class: 'dim' }, 'They hardly know you yet.'));
+    return h('div', { class: 'relmeter' },
+      h('div', { class: 'relhead2' }, h('span', { style: 'color:' + r.tier.color }, r.tier.icon + ' ' + r.tier.name), h('span', { class: 'dim' }, (r.score > 0 ? '+' : '') + r.score),
+        h('button', { class: 'relwhybtn', onclick: e => { why.classList.toggle('hidden'); e.target.textContent = why.classList.contains('hidden') ? 'Why?' : 'Hide'; } }, 'Why?')),
+      bar, h('div', { class: 'reldesc dim' }, r.tier.desc), why);
+  };
 
   // the stage: their land and capital behind, their leader in front
   function stage(g, q, mood, w, hh) {
@@ -131,7 +155,7 @@
     const seed = () => g.turn + ':' + pid + ':' + (LD.n = (LD.n || 0) + 1);
     const say = (key, extra) => fill(pickLine(L[key], seed()), Object.assign({}, vars, extra || {}));
     let mood = LD.mood(g, pid, me), done = false;
-    const bubble = h('div', { class: 'lead-bubble' }), opts = h('div', { class: 'lead-opts' }), chips = h('div', { class: 'lead-chips' });
+    const bubble = h('div', { class: 'lead-bubble' }), opts = h('div', { class: 'lead-opts' }), chips = h('div', { class: 'lead-chips' }), meterBox = h('div');
     const speak = txt => { bubble.textContent = '“' + txt + '”'; bubble.classList.remove('pop'); void bubble.offsetWidth; bubble.classList.add('pop'); if (SL.sfx) SL.sfx('diplo'); };
     const close = () => { if (done) return; done = true; W.closeModal(); api.onClose && api.onClose(); };
     const persona = q.persona ? SL.PERSONAS[q.persona] : null;
@@ -139,7 +163,8 @@
       mood = LD.mood(g, pid, me);
       const st = G.relState(g, me, pid);
       chips.innerHTML = '';
-      chips.append(...[api.relChip(st, pid), (mood === 'war' && st === 'war') || (mood === 'ally' && st === 'ally') ? null : h('span', { class: 'chip', style: 'color:' + MOOD_COL[mood] }, MOOD_ICON[mood]), persona ? h('span', { class: 'chip', title: persona.desc }, persona.icon + ' ' + persona.name) : null, G.bordersOpen && G.bordersOpen(g, me, pid) ? h('span', { class: 'chip', title: 'Your units may pass through each other\'s land.' }, '🚪 Open borders') : null, G.treacherous(g, pid) ? h('span', { class: 'chip bad' }, 'Treacherous') : null].filter(Boolean));
+      meterBox.innerHTML = ''; meterBox.append(LD.meter(g, pid, me));
+      chips.append(...[api.relChip(st, pid), persona ? h('span', { class: 'chip', title: persona.desc }, persona.icon + ' ' + persona.name) : null, G.bordersOpen && G.bordersOpen(g, me, pid) ? h('span', { class: 'chip', title: 'Your units may pass through each other\'s land.' }, '🚪 Open borders') : null, G.treacherous(g, pid) ? h('span', { class: 'chip bad' }, 'Treacherous') : null].filter(Boolean));
     };
     const btn = (label, fn, cls, dis, title) => h('button', { class: 'lead-opt' + (cls ? ' ' + cls : ''), disabled: !!dis, title: title || '', onclick: fn }, label);
     const farewell = () => btn('“' + fill(pickLine(L.later, seed()), vars) + '”', close, 'bye');
@@ -212,6 +237,11 @@
           btn('❌ “No deal.”', () => { speak(say('later')); talkOptions(); }));
         api.after(); return;
       }
+      if (res.refuse && L.refuse[res.refuse]) {
+        const top = G.relation(g, pid, me).reasons.find(x => x.v < 0);
+        speak(fill(pickLine(L.refuse[res.refuse], seed()), Object.assign({}, vars, extra || {}, { why: top ? top.text : 'You know what you did' })));
+        api.after(); talkOptions(); return;
+      }
       speak(say(noKey, extra)); api.after(); talkOptions();
     };
     // what opens the screen
@@ -222,7 +252,7 @@
       bubble.textContent = '“' + say(key, { amt: of.ask, a: of.target != null && g.players[of.target] ? g.players[of.target].name : '' }) + '”';
     } else {
       const p = persona && L.persona[q.persona];
-      const g1 = fill(pickLine(L.greet[mood], seed()), vars), g2 = p && mood !== 'war' ? ' ' + fill(pickLine(p, seed()), vars) : '';
+      const g1 = fill(pickLine(L.greet[mood] || L.greet[{ cordial: 'friendly' }[mood]] || L.greet.wary, seed()), vars), g2 = p && mood !== 'war' ? ' ' + fill(pickLine(p, seed()), vars) : '';
       // the strongest thing they remember about you
       const m = G.memories ? G.memories(g, pid, me).find(x => x.w >= 1.2 && L.mem[x.k]) : null;
       const g3 = m ? ' ' + fill(pickLine(L.mem[m.k], seed()), Object.assign({}, vars, { a: m.a || '' })) : '';
@@ -260,6 +290,6 @@
       h('div', { class: 'lead-side' },
         h('div', { class: 'lead-name' }, vars.leader),
         h('div', { class: 'lead-title' }, 'Leader of the ', h('b', null, q.name), ' · ', f.lore ? h('span', { class: 'dim' }, f.lore.split('.')[0] + '.') : null),
-        chips, bubble, opts)), () => { api.onClose && api.onClose(); });
+        chips, meterBox, bubble, opts)), () => { api.onClose && api.onClose(); });
   };
 })(globalThis.SL = globalThis.SL || {});

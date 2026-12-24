@@ -248,7 +248,69 @@
     else { list.push(m = { k: kind, t: g.turn, n: 1, a: arg != null ? arg : null }); if (list.length > 10) list.sort((x, y) => y.t - x.t).length = 10; }
     if (att) bump(g, of, toward, att);
   };
-  const MEM_W = { took: 9, slew: 8, betrayed: 8, walled: 3, attacked: 5, demanded: 4, refused: 2, gift: 4, paid: 5, joined: 7, traded: 3, helped: 5 };
+  const MEM_W = { took: 9, slew: 8, betrayed: 8, walled: 3, attacked: 5, demanded: 4, refused: 2, gift: 4, paid: 5, joined: 7, traded: 3, helped: 5, trespass: 3, allyfoe: 4, hitally: 5, peace: 3 };
+  // ---- the relationship meter: how one leader feels about another (-100 to 100), and every reason why ----
+  const MEM_TEXT = {
+    took: m => 'You took ' + (m.a || 'one of our cities'), slew: m => 'You struck down ' + (m.a || 'our leader'), walled: () => 'You walled off our border',
+    betrayed: () => 'You broke a treaty with us', attacked: () => 'You made war on us', demanded: () => 'You demanded tribute from us', refused: () => 'You turned down our offers',
+    trespass: () => 'Your troops entered our land uninvited', allyfoe: m => 'You allied with our enemy' + (m.a ? ', the ' + m.a : ''), hitally: m => 'You attacked our ally' + (m.a ? ', the ' + m.a : ''),
+    gift: () => 'You sent us gifts', paid: () => 'You paid us tribute', joined: m => 'You fought beside us' + (m.a ? ' against the ' + m.a : ''), traded: () => 'We have traded well together',
+    helped: () => 'You came to our aid', peace: () => 'You made peace with us',
+  };
+  const GOOD_MEM = { gift: 1, paid: 1, joined: 1, traded: 1, helped: 1, peace: 1 };
+  const GRAVE = { took: 1, slew: 1, betrayed: 1 }; // grave wrongs fade slowly; the rest are forgotten in time
+  SL.REL_TIERS = [
+    { min: 45, id: 'devoted', name: 'Devoted', icon: '😊', color: '#5ad06a', desc: 'They trust you completely: generous terms, favours granted, war at your side.' },
+    { min: 15, id: 'cordial', name: 'Cordial', icon: '🙂', color: '#a8d85a', desc: 'They like you: fair or better terms, open to alliances and open borders.' },
+    { min: -5, id: 'wary', name: 'Wary', icon: '😐', color: '#e8d050', desc: 'They are unsure of you: ordinary terms, no favours.' },
+    { min: -25, id: 'cold', name: 'Cold', icon: '😒', color: '#e8a040', desc: 'They distrust you: steep prices, no alliances, borders or joint wars.' },
+    { min: -60, id: 'hostile', name: 'Hostile', icon: '😠', color: '#e86a3a', desc: 'They resent you: they will talk only of peace and tribute.' },
+    { min: -1e9, id: 'furious', name: 'Furious', icon: '😡', color: '#d83030', desc: 'They hate you: they barely listen, and peace will cost you dearly.' },
+  ];
+  SL.relTier = score => SL.REL_TIERS.find(t => score >= t.min);
+  G.relation = function (g, of, toward) {
+    const P = g.players[of], Q = g.players[toward], reasons = [];
+    if (!P || !Q || of === toward) return { score: 0, tier: SL.relTier(0), reasons };
+    const add = (text, v) => { v = Math.round(v); if (v) reasons.push({ text, v }); };
+    const pers = (SL.AI && SL.AI.PERSONA && SL.AI.PERSONA[P.persona]) || {}, grudge = pers.grudge || 1, kind = P.persona;
+    // what they remember: each wrong or favour, weighed by how grave, how often and how long ago
+    for (const m of (P.mem && P.mem[toward]) || []) {
+      const age = Math.max(0, g.turn - m.t), fade = 1 / (1 + age / (GRAVE[m.k] ? 30 : 10));
+      const base = (MEM_W[m.k] || 2) * (1 + Math.min(3, m.n - 1) * 0.35) * fade;
+      add((MEM_TEXT[m.k] ? MEM_TEXT[m.k](m) : m.k) + (m.n > 1 ? ' (' + m.n + ' times)' : ''), GOOD_MEM[m.k] ? base * 2 : -base * 2.4 * grudge);
+    }
+    // where things stand now
+    const st = G.relState(g, of, toward), r = G.rel(g, of, toward);
+    if (st === 'war') add('We are at war', -30);
+    else if (st === 'cease') add('Only a fragile truce holds between us', -4);
+    else if (st === 'peace') add(r.auto ? 'We live in peace' : 'We signed a peace treaty', r.auto ? 4 : 8);
+    else if (st === 'ally' || st === 'team') add('We are allies', 30);
+    if (G.bordersOpen(g, of, toward)) add('Our borders are open to each other', 6 + (kind === 'merchant' ? 6 : 0));
+    if (G.treacherous(g, toward)) add('You are known to break your word', kind === 'oathkeeper' ? -30 : kind === 'schemer' ? -5 : -15);
+    const tres = G.trespassers ? G.trespassers(g, of, toward).length : 0;
+    if (tres) add('Your troops stand on our land right now', -5 * Math.min(3, tres) * (pers.border || 1));
+    for (const x of g.players) {
+      if (!x.alive || x.id === of || x.id === toward || !G.met(g, of, x.id)) continue;
+      const a = G.relState(g, of, x.id), b = G.relState(g, toward, x.id);
+      if (a === 'war' && b === 'war' && st !== 'war') add('We share an enemy: the ' + x.name, 12);
+      else if (a === 'war' && (b === 'ally' || b === 'team')) add('You stand with our enemy, the ' + x.name, -12);
+      else if ((a === 'ally' || a === 'team') && b === 'war') add('You are at war with our ally, the ' + x.name, -14);
+    }
+    // the way they see the world
+    const rt = (G.power(g, toward) + 4) / (G.power(g, of) + 4);
+    if (kind === 'conqueror') add(rt > 1.4 ? 'They respect your strength' : rt < 0.7 ? 'They think you weak' : '', rt > 1.4 ? 8 : rt < 0.7 ? -8 : 0);
+    else if (kind === 'raider' && rt < 0.7) add('They see easy prey', -6);
+    else if (kind === 'hermit') add('They distrust all outsiders', -10);
+    else if (kind === 'zealot') { const sh = g.map.tiles.filter(t => t.imp === 'shrine' && G.terrOwner(g, t) === toward).length; add(sh >= 3 ? 'They admire your shrines' : 'They find you faithless', sh >= 3 ? 8 : -5); }
+    else if (kind === 'scholar' && Object.keys(Q.techs).length > Object.keys(P.techs).length + 3) add('They admire your learning', 6);
+    else if (kind === 'guardian' && g.cities.some(c => c.owner === toward && g.cities.some(o => o.owner === of && U.dist(o.x, o.y, c.x, c.y) <= 3))) add('Your cities crowd our border', -6);
+    if (kind !== 'hermit' && kind !== 'guardian' && g.cities.some(c => c.owner === toward && g.cities.some(o => o.owner === of && U.dist(o.x, o.y, c.x, c.y) <= 3))) add('Our borders press against each other', -3);
+    // all the rest of your dealings
+    add('Your dealings so far', G.attitude(g, of, toward) * 0.8);
+    reasons.sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
+    const score = Math.max(-100, Math.min(100, Math.round(reasons.reduce((a, x) => a + x.v, 0))));
+    return { score, tier: SL.relTier(score), reasons };
+  };
   G.memories = function (g, of, toward) {
     const p = g.players[of], list = (p && p.mem && p.mem[toward]) || [];
     return list.map(m => Object.assign({ w: (MEM_W[m.k] || 1) * (1 + Math.min(3, m.n - 1) * 0.3) / (1 + Math.max(0, g.turn - m.t) / 8) }, m)).sort((a, b) => b.w - a.w);
@@ -339,7 +401,7 @@
         counter = { kind, from, to, give: v.counter.give, ask: v.counter.ask, gt: offer.gt || null, at: offer.at || null, target: offer.target != null ? offer.target : null, turn: g.turn };
         const am = g.players[to].aimem = g.players[to].aimem || {}; am.counter = counter;
       }
-      return { accepted: !!v.yes, offer, counter };
+      return { accepted: !!v.yes, offer, counter, refuse: v.refuse || null };
     }
     g.offers.push(offer);
     G.event(g, { type: 'offer', offer });
@@ -406,8 +468,15 @@
     }
     const give = Math.min(o.give, pf.stars), ask = Math.min(o.ask, pt.stars);
     pf.stars -= give; pt.stars += give; pt.stars -= ask; pf.stars += ask;
+    const wasWar = G.relState(g, o.from, o.to) === 'war';
     setState(g, o.from, o.to, o.kind === 'ally' ? 'ally' : 'peace', { auto: false });
     bump(g, o.to, o.from, 3 + give); bump(g, o.from, o.to, 3);
+    if (wasWar) { G.remember(g, o.from, o.to, 'peace'); G.remember(g, o.to, o.from, 'peace'); }
+    if (o.kind === 'ally') for (const x of g.players) { // whoever is at war with one of them takes note
+      if (!x.alive || x.id === o.from || x.id === o.to) continue;
+      if (G.relState(g, x.id, o.from) === 'war' && G.met(g, x.id, o.to)) G.remember(g, x.id, o.to, 'allyfoe', pf.name, -3);
+      if (G.relState(g, x.id, o.to) === 'war' && G.met(g, x.id, o.from)) G.remember(g, x.id, o.from, 'allyfoe', pt.name, -3);
+    }
     if (o.kind === 'ally') shareAllyMaps(g, o.from), shareAllyMaps(g, o.to);
     G.msg(g, o.kind === 'ally' ? `${pf.name} and ${pt.name} formed an alliance.` : `${pf.name} and ${pt.name} made peace.`, o.from);
   }
@@ -435,6 +504,7 @@
     if (brk) g.players[a].treachery = Math.max(g.players[a].treachery || 0, g.turn + brk);
     for (const q of g.players) if (q.alive && q.id !== a) bump(g, q.id, a, provoked ? (q.id === b ? -6 : 0) : q.id === b ? (informal ? -12 : -20) : (informal ? -2 : -6));
     if (!provoked) G.remember(g, b, a, was === 'peace' && !informal || was === 'ally' ? 'betrayed' : 'attacked');
+    for (const x of g.players) if (x.alive && x.id !== a && x.id !== b && G.relState(g, x.id, b) === 'ally' && G.met(g, x.id, a)) G.remember(g, x.id, a, 'hitally', g.players[b].name, provoked ? -1 : -3);
     // allies honour their pact
     for (const q of g.players) {
       if (!q.alive || q.id === a || q.id === b || q.team === g.players[a].team) continue;
