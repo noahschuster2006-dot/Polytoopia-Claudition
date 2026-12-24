@@ -133,7 +133,7 @@
     if (kind === 'unit') {
       const u = G.unitAt(g, x, y); sel.uid = u.id;
       view.uf(u.id).pick = view.t;
-      if (u.owner === g.current && cur().human) { view.moves = G.moveTargets(g, u); view.attacks = G.attackTargets(g, u); }
+      if (u.owner === g.current && cur().human) { view.moves = G.moveTargets(g, u); view.attacks = G.attackTargets(g, u); view.forecast = new Map(view.attacks.map(o => [o.y * g.map.w + o.x, G.preview(g, u, o)])); }
       SL.sfx('click'); view.uSound('voice', u.type, u.owner, u.boat, u.x, u.y, 0.9);
     } else if (kind === 'city') {
       const c = G.cityAt(g, x, y); sel.cid = c.id;
@@ -175,7 +175,7 @@
       for (const a of G.unitActions(g, u)) {
         acts.append(h('button', { class: 'act', disabled: !a.ok, title: a.tech && !G.has(g, u.owner, a.tech) ? 'Requires ' + SL.techName(g.players[u.owner].faction, a.tech) : '', onclick: () => doUnitAction(u, a) }, a.name, a.cost ? h('span', { class: 'c' }, '★' + a.cost) : null));
       }
-      const hint = !u.moved || !u.attacked ? (view.attacks.length ? 'Tap a red ring to attack.' : (view.moves && view.moves.size ? 'Tap a white dot to move.' : '')) : 'This unit has finished its turn.';
+      const hint = !u.moved || !u.attacked ? (view.attacks.length ? 'Tap a red ring to attack. Labels show the damage you deal and (↩) the damage you take back.' : (view.moves && view.moves.size ? 'Tap a white dot to move.' : '')) : 'This unit has finished its turn.';
       body.append(acts, h('div', { class: 'dim', style: 'font-size:12px' }, hint));
     } else if (u.owner < 0) {
       body.append(h('div', { class: 'dim', style: 'font-size:12px' }, def.water ? 'A sea monster. ' : '', 'Monsters guard their lair and attack anything nearby. Slay it for ★' + (def.bounty || 2) + '.'));

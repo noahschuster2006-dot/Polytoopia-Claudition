@@ -821,7 +821,7 @@
       const live = fogOn ? G.visible(g, viewer) : null;
       const seenBy = {};
       if (fogOn) for (const m of G.seenMarkers(g, viewer)) (seenBy[m.y * w + m.x] = seenBy[m.y * w + m.x] || []).push(m);
-      const stormSpots = [];
+      const stormSpots = [], fcSpots = [];
       const unitsBy = {};
       for (const u of g.units) {
         if (G.hidden(g, viewer, u)) continue;
@@ -960,6 +960,7 @@
             const rr = 1 + Math.sin(t * 6) * 0.06;
             for (let q = 0; q < 4; q++) { const a0 = t * 1.6 + q * Math.PI / 2; ctx.beginPath(); ctx.ellipse(0, 0, 20 * rr, 10 * rr, 0, a0, a0 + 0.9); ctx.stroke(); }
             ctx.restore();
+            const fc = this.forecast && this.forecast.get(i); if (fc) fcSpots.push([cx, gy, fc]);
           }
           const rv = this.reveal.get(i);
           if (rv != null) {
@@ -971,6 +972,7 @@
       }
       this.fishSpots = fish; this.smokeSpots = smoke; this.stormSpots = stormSpots;
       for (const [sx, sy] of stormSpots) A.drawStorm(ctx, sx, sy, 1, t, (sx * 7 + sy * 3) | 0);
+      for (const [fx, fy, fc] of fcSpots) this.drawForecast(ctx, fx, fy, fc, t);
       for (const gh of this.ghosts) this.drawGhost(ctx, gh, t);
       this.drawProjectiles(ctx, t);
       for (const p of this.particles) if (p.world) this.drawFx(ctx, p);
@@ -1250,6 +1252,23 @@
       ctx.globalAlpha = 0.85; A.circ(ctx, bx, by, 6, 'rgba(10,16,30,0.8)', 10);
       ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = m.owner < 0 ? '#e8c890' : this.ownerColor(m.owner);
       ctx.fillText(m.age ? m.age + 't' : '?', bx, by + 0.5);
+      ctx.restore();
+    }
+    // expected result of attacking this target: damage dealt, a kill, and damage taken back
+    drawForecast(ctx, x, y, f, t) {
+      const parts = [];
+      if (f.convert) parts.push(['✦ Convert', '#c9a8ff']);
+      else {
+        parts.push([f.kills ? '✖ Defeat' : '−' + f.dmg, f.kills ? '#ffe04a' : '#ff7a6a']);
+        if (f.ret > 0) parts.push(['↩ −' + f.ret, f.dies ? '#ff3a2a' : '#ffb35a']);
+        if (f.dies) parts.push(['☠', '#ff3a2a']);
+      }
+      ctx.save(); ctx.font = 'bold 9px sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      const gap = 4, ws = parts.map(p => ctx.measureText(p[0]).width), w = ws.reduce((a, b) => a + b, 0) + gap * (parts.length - 1) + 10, hgt = 13;
+      const bx = x - w / 2, by = y - 46 + Math.sin(t * 3) * 1.2;
+      ctx.fillStyle = 'rgba(14,20,34,0.88)'; ctx.strokeStyle = f.dies ? '#ff3a2a' : f.kills ? '#ffe04a' : 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1;
+      ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx, by - hgt / 2, w, hgt, 6); else ctx.rect(bx, by - hgt / 2, w, hgt); ctx.fill(); ctx.stroke();
+      let px = bx + 5; parts.forEach((p, k) => { ctx.fillStyle = p[1]; ctx.fillText(p[0], px, by + 0.5); px += ws[k] + gap; });
       ctx.restore();
     }
     drawCityLabel(ctx, c) {
