@@ -103,7 +103,7 @@ add('Read me - Chromebook.html', `<!DOCTYPE html>
   <ul>
     <li><b>The file opens in another app or as text:</b> right-click <b>Play Shardlands</b> &rarr; <b>Open with</b> &rarr; <b>Chrome</b>.</li>
     <li><b>Nothing opens on a school or work Chromebook:</b> some managed Chromebooks block pages saved on the device. Only the administrator can allow it.</li>
-    <li><b>It feels slow:</b> the game lowers its own resolution when frames come slowly. You can also open Settings and turn off <i>3D pop-out pieces</i> and <i>Skin particle effects</i>, and turn on <i>Skip AI animations</i>.</li>
+    <li><b>It feels slow:</b> on a Chromebook the game runs in <i>Performance mode</i> by itself (Settings &rarr; Performance mode): the map redraws 30 times a second while nothing moves, with lighter mist and weather. It also lowers its own resolution when frames come slowly. You can also turn off <i>Skin particle effects</i>, turn on <i>Skip AI animations</i>, close other tabs, and plug in the charger (battery saver slows a Chromebook down).</li>
     <li><b>Swiping zooms instead of moving the map:</b> Settings &rarr; <i>Two-finger swipe / scroll wheel</i> &rarr; <i>Moves the map</i>.</li>
   </ul>
   <p class="note">Shardlands is an original strategy game. Open <b>Game Wiki</b> in the folder (or press ${key('W')} in the game) for every rule, unit, tech and faction.</p>
