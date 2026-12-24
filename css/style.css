@@ -640,3 +640,7 @@ body:has(#modal:not(.hidden) .mbox.leader) #toasts { top: auto; bottom: 22px; fl
 .relkey { display: inline-flex; align-items: center; gap: 6px; }
 .relkey i { display: inline-block; width: 26px; }
 .diptabs { margin: 4px 0 2px; }
+.choices.specs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.choices.specs .choice canvas { display: block; margin: 0 auto 4px; }
+.choices.specs .choice.off { opacity: .45; cursor: not-allowed; }
+@media (max-width: 760px) { .choices.specs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

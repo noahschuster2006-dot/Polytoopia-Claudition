@@ -80,6 +80,18 @@
     const lvl = c.pending[0], opts = SL.LEVEL_REWARDS[lvl], f = G.F(g, pid);
     const threat = g.units.some(u => G.enemy(g, u.owner, pid) && U.dist(u.x, u.y, c.x, c.y) <= 3);
     const r = G.rand(g);
+    if (lvl === 'S') { // the specialisation fits the faction's character, and the city's place
+      const pers = persOf(g, pid), ports = g.map.tiles.filter(t => t.terr === c.id && t.imp === 'port').length;
+      const sc = {
+        market: 1 + pers.trade * 0.8 + pers.eco * 0.4 + (G.tradeRoute(g, c) ? 0.6 : 0),
+        fortress: pers.def * 0.8 + pers.walls * 0.3 + (threat ? 2 : 0) + (g.cities.some(o => o.owner >= 0 && o.owner !== pid && U.dist(o.x, o.y, c.x, c.y) <= 5) ? 0.6 : 0),
+        temple: pers.faith * 1.1 + (G.trait(g, pid) === 'zealots' || G.trait(g, pid) === 'sanctified' ? 1 : 0),
+        harbour: G.coastal(g, c) ? 0.5 + navOf(g, pid) * 2.5 + ports * 0.5 : -9,
+      };
+      let best = 'market', bv = -1e9;
+      for (const k of SL.SPECS) { const v = sc[k] + G.rand(g) * 0.5; if (v > bv && G.specOk(g, c, k)) { bv = v; best = k; } }
+      return best;
+    }
     switch (lvl) {
       case 2: return r < 0.75 ? 'workshop' : (r < 0.9 ? 'granary' : 'explorer');
       case 3: return threat || (persOf(g, pid).walls >= 1.5 && r < 0.7) ? 'walls' : (r < 0.5 * persOf(g, pid).eco ? 'treasury' : 'watchtower');

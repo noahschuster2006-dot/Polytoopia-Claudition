@@ -147,7 +147,14 @@
     park:       { name: 'Park', desc: '+1 star per turn and +250 score.' },
     super:      { name: 'Super Unit', desc: 'Summon your faction\'s super unit.' },
     citadel:    { name: 'Citadel', desc: 'Walls and +2 stars per turn.' },
+    // specialisations: one per city, chosen once it reaches level 3
+    market:     { name: 'Market Town', icon: '💰', spec: true, desc: '+2 stars per turn, and its trade route pays double.' },
+    fortress:   { name: 'Fortress', icon: '🏰', spec: true, desc: 'City walls; units inside defend +1 and heal 2 extra a turn.' },
+    temple:     { name: 'Temple City', icon: '🛕', spec: true, desc: '+1 star per turn, +2 population now, and units within 1 tile heal 2 extra a turn.' },
+    harbour:    { name: 'Harbour', icon: '⚓', spec: true, desc: 'Coastal cities only. +1 star per turn, plus 1 per port in its land (up to 3).' },
   };
+  SL.LEVEL_REWARDS.S = ['market', 'fortress', 'temple', 'harbour'];
+  SL.SPECS = SL.LEVEL_REWARDS.S;
   // Purchasable city upgrades (one each per city)
   SL.CITY_UPGRADES = {
     barracks: { name: 'Barracks', tech: 'tactics', cost: 8, desc: 'Units trained here start with 2 experience.' },

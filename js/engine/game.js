@@ -417,6 +417,7 @@
     let def = ds.def;
     if (dtr === 'ambush' && (dtl.t === 'forest' || dtl.t === 'mountain')) def += 0.5;
     if (adjAlly(g, d, o => G.stats(g, o).ab.has('guard'))) def += 0.5;
+    if (dtl.city >= 0) { const dc = G.city(g, dtl.city); if (dc && dc.owner === d.owner && dc.spec === 'fortress') def += 1; }
     if (ds.ab.has('duelist') && !adjAlly(g, d)) def += 1;
     if (dtr === 'phalanx' && adjAlly(g, d)) def += 0.5;
     if (d.owner >= 0 && G.terrOwner(g, dtl) === d.owner && G.wonderBonus(g, d.owner, 'bulwark')) def += 0.5;
@@ -589,6 +590,7 @@
       c.pop -= G.cityNeed(g, c);
       c.level++;
       c.pending.push(Math.min(5, c.level));
+      if (c.level === 3 && !c.spec && !c.pending.includes('S')) c.pending.push('S'); // and it may specialise
       if (c.granary) { c.granary = 0; c.pop += 1; }
       G.event(g, { type: 'levelup', city: c.id, owner: c.owner });
     }
@@ -623,6 +625,9 @@
       }
       s += Math.min(t.imp === 'market' ? 4 : 3, n);
     }
+    if (c.spec === 'market') s += 2;
+    else if (c.spec === 'temple') s += 1;
+    else if (c.spec === 'harbour') { let ports = 0; for (const t of g.map.tiles) if (t.terr === c.id && t.imp === 'port') ports++; s += 1 + Math.min(3, ports); }
     if (!noRoute && c.owner >= 0) s += G.routeStars(g, c);
     return s;
   };
@@ -679,13 +684,14 @@
     return out;
   };
   G.tradeRoute = (g, c) => c.owner >= 0 ? G.tradeLinks(g, c.owner).get(c.id) || null : null;
-  G.routeStars = (g, c) => G.tradeRoute(g, c) ? 1 + (c.level >= 4 ? 1 : 0) : 0;
+  const routeWorth = c => (1 + (c.level >= 4 ? 1 : 0)) * (c.spec === 'market' ? 2 : 1);
+  G.routeStars = (g, c) => G.tradeRoute(g, c) ? routeWorth(c) : 0;
   // each open-borders treaty brings a star of trade across the border
   G.borderTrade = (g, pid) => G.bordersOpen ? g.players.filter(q => q.alive && q.id !== pid && G.bordersOpen(g, pid, q.id)).length : 0;
   G.income = function (g, pid) {
     let s = 0;
     { const links = G.tradeLinks(g, pid); // computed once here rather than once per city
-      for (const c of g.cities) if (c.owner === pid) s += G.cityIncome(g, c, true) + (links.has(c.id) ? 1 + (c.level >= 4 ? 1 : 0) : 0); }
+      for (const c of g.cities) if (c.owner === pid) s += G.cityIncome(g, c, true) + (links.has(c.id) ? routeWorth(c) : 0); }
     s += G.borderTrade(g, pid);
     const fx = G.tfx(g, pid);
     if (fx.cityStar || fx.marketStar || fx.shrineStar || fx.lvlStar || fx.portStar) {
@@ -786,13 +792,25 @@
     p.stats.trained++;
     return u;
   };
+  // a harbour needs the sea at its door
+  G.coastal = (g, c) => U.neighbors(c.x, c.y, g.map.w, g.map.h).some(([a, b]) => G.isWater(G.T(g, a, b)));
+  G.specOk = (g, c, key) => SL.SPECS.includes(key) && (key !== 'harbour' || G.coastal(g, c));
   G.chooseReward = function (g, cid, key) {
     const c = G.city(g, cid);
     if (!c || !c.pending.length) return false;
     const lvl = c.pending[0];
     if (!SL.LEVEL_REWARDS[lvl].includes(key)) return false;
+    if (lvl === 'S' && !G.specOk(g, c, key)) return false;
     c.pending.shift();
     const p = g.players[c.owner];
+    if (lvl === 'S') {
+      c.spec = key;
+      if (key === 'fortress') c.walls = true;
+      if (key === 'temple') G.addPop(g, c, 2);
+      G.msg(g, `${c.name} became a ${SL.REWARDS[key].name}.`, c.owner);
+      G.event(g, { type: 'spec', city: c.id, spec: key, owner: c.owner });
+      return true;
+    }
     switch (key) {
       case 'workshop': c.workshop++; break;
       case 'explorer': {
@@ -1172,7 +1190,8 @@
       if (tr === 'zealots' && G.terrOwner(g, t) === pid) heal += 2;
       if (G.wonderBonus(g, pid, 'mending')) heal += 2;
       { const fx = G.tfx(g, pid); if (fx.heal && G.terrOwner(g, t) === pid) heal += fx.heal; if (fx.forestHeal && t.t === 'forest') heal += fx.forestHeal; }
-      if (heal && g.cities.some(c => c.owner === pid && c.upgrades.sanctum && U.dist(c.x, c.y, u.x, u.y) <= 1)) heal += 2;
+      if (heal && g.cities.some(c => c.owner === pid && (c.upgrades.sanctum || c.spec === 'temple') && U.dist(c.x, c.y, u.x, u.y) <= 1)) heal += 2;
+      if (heal && g.cities.some(c => c.owner === pid && c.spec === 'fortress' && c.x === u.x && c.y === u.y)) heal += 2;
       if (u.poison > 0) { heal = 0; u.poison--; }
       u.hp = Math.min(s.maxHp, u.hp + heal);
       if (u.burn > 0) { u.hp = Math.max(1, u.hp - 2); u.burn--; }

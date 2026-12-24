@@ -196,7 +196,7 @@
     const p = c.owner >= 0 ? g.players[c.owner] : null;
     box.append(p ? W.cityPreview(p.faction, p.skin, 92, 92, c.level) : h('div', { class: 'portrait' }));
     const body = h('div', { class: 'body' });
-    body.append(h('div', { class: 'title' }, (c.capital && c.owner === c.founder ? '♛ ' : '') + c.name, h('span', { class: 'chip' }, 'Level ' + c.level), c.owner >= 0 ? ownerTag(c.owner) : null, c.walls ? h('span', { class: 'chip' }, '🧱 Walls') : null));
+    body.append(h('div', { class: 'title' }, (c.capital && c.owner === c.founder ? '♛ ' : '') + c.name, h('span', { class: 'chip' }, 'Level ' + c.level), c.owner >= 0 ? ownerTag(c.owner) : null, c.walls ? h('span', { class: 'chip' }, '🧱 Walls') : null, c.spec ? h('span', { class: 'chip gold', title: SL.REWARDS[c.spec].desc }, SL.REWARDS[c.spec].icon + ' ' + SL.REWARDS[c.spec].name) : null));
     if (c.wonder) { const wd = SL.WONDERS[c.wonder]; body.append(h('div', { class: 'gold', style: 'font-size:12px' }, '✦ ' + wd.name + ' — ' + SL.WONDER_BONUS[wd.bonus].name + ': ' + SL.WONDER_BONUS[wd.bonus].desc)); }
     const need = G.cityNeed(g, c);
     body.append(h('div', { class: 'row' }, h('div', { class: 'bar grow' }, h('i', { style: `width:${c.pop / need * 100}%` })), h('span', { class: 'dim', style: 'font-size:12px' }, 'Pop ' + c.pop + '/' + need)));
@@ -209,7 +209,7 @@
     if (blt.length) body.append(h('div', { class: 'bchips' }, ...blt.map(k => { const b = W.bDef(k); return h('span', { class: 'chip bchip' + (k.includes(':') ? ' fbchip' : ''), title: b.desc || '' }, (b.icon || '🏛') + ' ' + b.name); })));
     body.append(h('button', { class: 'act hubbtn', title: 'Open the city hub (or zoom all the way in on the city)', onclick: () => openHub(c) }, '🏛 City hub'));
     if (own) {
-      if (c.pending.length) body.append(h('button', { class: 'btn gold small', onclick: () => rewardModal(c) }, '▲ Choose level ' + c.pending[0] + ' reward'));
+      if (c.pending.length) body.append(h('button', { class: 'btn gold small', onclick: () => rewardModal(c) }, c.pending[0] === 'S' ? '▲ Choose a specialisation' : '▲ Choose level ' + c.pending[0] + ' reward'));
       const canT = G.canTrainAt(g, c);
       body.append(h('div', { class: 'dim', style: 'font-size:12px' }, canT ? 'Train a unit:' : (G.unitAt(g, c.x, c.y) ? 'Move the unit out of the city to train.' : 'Unit limit reached — level up the city.')), trainGrid(c, canT));
       const ws = G.wonderStatus(g, c);
@@ -322,7 +322,7 @@
       const back = ordered.filter(o => o[1][1] < 0), front = ordered.filter(o => o[1][1] >= 0);
       const bld = ([b, [bx, by]]) => A.drawBuilding(ctx, cx + bx, cy + by, 2.3, b.look, skin.primary, skin.secondary, t, b.icon);
       back.forEach(bld);
-      A.drawCity(ctx, cx, cy, 2.1, { style: skin.city || f.city, seed: c.id + ':' + c.name, tree: bl.tree, treeColor: bl.treeColor, level: c.level, primary: skin.primary, secondary: skin.secondary, capital: c.capital && c.owner === c.founder, walls: c.walls, legendary: skin.legendary, aura: skin.aura, deco: skin.deco, t, ground: bl.ground });
+      A.drawCity(ctx, cx, cy, 2.1, { style: skin.city || f.city, seed: c.id + ':' + c.name, tree: bl.tree, treeColor: bl.treeColor, level: c.level, primary: skin.primary, secondary: skin.secondary, capital: c.capital && c.owner === c.founder, walls: c.walls, legendary: skin.legendary, aura: skin.aura, deco: skin.deco, t, ground: bl.ground, spec: c.spec || null });
       if (c.wonder) { const wd = SL.WONDERS[c.wonder], wsk = SL.getSkin(c.wonder, 0); A.drawWonder(ctx, cx + 40, cy - 6, 2.6, wd.shape, wsk.primary, wsk.secondary, t); }
       front.forEach(bld);
       ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,20,30,0.75)'; ctx.fillStyle = '#fff';
@@ -339,6 +339,7 @@
     const head = h('div', { class: 'hubhead' },
       h('h2', null, (c.capital && c.owner === c.founder ? '♛ ' : '') + c.name),
       h('span', { class: 'chip' }, 'Level ' + c.level), p ? ownerTag(c.owner) : h('span', { class: 'chip' }, 'Unclaimed'), c.walls ? h('span', { class: 'chip' }, '🧱 Walls') : null,
+      c.spec ? h('span', { class: 'chip gold', title: SL.REWARDS[c.spec].desc }, SL.REWARDS[c.spec].icon + ' ' + SL.REWARDS[c.spec].name) : null,
       p ? h('span', { class: 'chip gold' }, '+' + G.cityIncome(g, c) + '★ a turn') : null,
       p && G.tradeRoute(g, c) ? h('span', { class: 'chip gold', title: 'Joined to ' + G.tradeHub(g, c.owner).name + ' for trade' }, (G.tradeRoute(g, c) === 'sea' ? '⚓' : '🛣') + ' Trade route') : null,
       h('span', { class: 'chip' }, '👥 Pop ' + c.pop + '/' + need), p ? h('span', { class: 'chip' }, '⚔ Units ' + G.supported(g, c) + '/' + G.unitCap(g, c)) : null);
@@ -367,7 +368,7 @@
     if (own) {
       const canT = G.canTrainAt(g, c);
       right.append(h('h3', null, '⚔ Train'), h('div', { class: 'dim', style: 'font-size:12px' }, canT ? 'Units this city can train now, and the ones a building would add:' : (G.unitAt(g, c.x, c.y) ? 'Move the unit out of the city to train.' : 'Unit limit reached — level up the city.')), trainGrid(c, canT));
-      if (c.pending.length) right.append(h('button', { class: 'btn gold small', onclick: () => { W.closeModal(); hubShown = null; rewardModal(c); } }, '▲ Choose level ' + c.pending[0] + ' reward'));
+      if (c.pending.length) right.append(h('button', { class: 'btn gold small', onclick: () => { W.closeModal(); hubShown = null; rewardModal(c); } }, c.pending[0] === 'S' ? '▲ Choose a specialisation' : '▲ Choose level ' + c.pending[0] + ' reward'));
     }
     body.append(left, right);
     W.modal(h('div', { class: 'mbox panel hub' }, head, body, h('div', { class: 'row', style: 'justify-content:flex-end' }, h('button', { class: 'btn', onclick: () => { W.closeModal(); hubShown = null; } }, 'Close'))), () => { hubShown = null; });
@@ -417,12 +418,23 @@
   function rewardModal(c) {
     if (!c.pending.length) return;
     const lvl = c.pending[0];
-    const opts = SL.LEVEL_REWARDS[lvl];
     const f = G.F(g, c.owner);
-    W.modal(h('div', { class: 'mbox panel' }, h('h2', null, c.name + ' — Level ' + (c.level - c.pending.length + 1) + '!'), h('div', { class: 'dim', style: 'text-align:center' }, 'Choose a reward'),
+    if (lvl === 'S') return specModal(c);
+    const opts = SL.LEVEL_REWARDS[lvl];
+    W.modal(h('div', { class: 'mbox panel' }, h('h2', null, c.name + ' — Level ' + (c.level - c.pending.filter(k => k !== 'S').length + 1) + '!'), h('div', { class: 'dim', style: 'text-align:center' }, 'Choose a reward'),
       h('div', { class: 'choices' }, opts.map(k => h('button', { class: 'choice', onclick: () => { G.chooseReward(g, c.id, k); SL.sfx('coin'); W.closeModal(); if (k === 'super') W.toast(f.superUnit.name + ' has arrived!'); afterAction(); if (c.pending.length) rewardModal(c); else reselect(); } },
         k === 'super' ? W.unitPreview(f.superUnit.id, f.id, cur().skin, 120, 90) : null,
         h('b', null, k === 'super' ? f.superUnit.name : SL.REWARDS[k].name), h('span', { class: 'dim' }, SL.REWARDS[k].desc))))), false);
+  }
+  // a level-3 city chooses what it will be known for; each choice shows the town as it would look
+  function specModal(c) {
+    const p = g.players[c.owner], sk = SL.getSkin(p.faction, p.skin || 0), f = SL.FACTIONS[p.faction], bl = view.biomeLook(g.map.tiles[c.y * g.map.w + c.x].biome);
+    const look = k => W.canvas(150, 104, (ctx, w2, h2) => SL.Art.drawCity(ctx, w2 / 2, h2 * 0.62, 1.45, { style: sk.city || f.city, seed: c.id + ':' + c.name, level: c.level, primary: sk.primary, secondary: sk.secondary, capital: c.capital && c.owner === c.founder, walls: c.walls || k === 'fortress', ground: bl.ground, tree: bl.tree, treeColor: bl.treeColor, spec: k, t: 0 }));
+    W.modal(h('div', { class: 'mbox panel wide' }, h('h2', null, c.name + ' — Specialisation'),
+      h('div', { class: 'dim', style: 'text-align:center' }, 'A level 3 city can specialise. The choice is permanent and changes how the city looks.'),
+      h('div', { class: 'choices specs' }, SL.SPECS.map(k => { const ok = G.specOk(g, c, k), R = SL.REWARDS[k];
+        return h('button', { class: 'choice' + (ok ? '' : ' off'), disabled: !ok, title: ok ? '' : 'Needs the sea next to the city', onclick: () => { if (!G.chooseReward(g, c.id, k)) return; SL.sfx('coin'); W.closeModal(); W.toast(R.icon + ' ' + c.name + ' is now a ' + R.name + '.'); afterAction(); if (c.pending.length) setTimeout(() => rewardModal(c), 250); } },
+          look(k), h('b', null, R.icon + ' ' + R.name), h('span', { class: 'dim' }, R.desc)); }))), false);
   }
   function promoModal(u) {
     W.modal(h('div', { class: 'mbox panel' }, h('h2', null, 'Promotion — rank ' + (u.promos.length + 1)),

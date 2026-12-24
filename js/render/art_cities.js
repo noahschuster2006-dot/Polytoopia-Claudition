@@ -440,6 +440,54 @@
   // ---- the whole town ----
   const tierOf = (lvl, capital) => Math.min(4, (lvl <= 1 ? 0 : lvl <= 2 ? 1 : lvl <= 4 ? 2 : lvl <= 6 ? 3 : 4) + (capital && lvl >= 2 ? 1 : 0));
   A.cityTier = tierOf;
+  // a specialised city's own building, standing at the front of the town
+  function specBuilding(ctx, kind, pal, t) {
+    const st = pal.stone, wl = pal.wall;
+    A.isoAt(ctx, 0, 0, 1, (B, Pyr) => {
+      switch (kind) {
+        case 'market': { // a covered market hall under striped awnings, sacks of goods and a gilded coin sign
+          B(0, 0, 0, 9, 6, 3, D(wl, -0.05));
+          B(1.2, 0, 3, 6.4, 6.6, 0.5, '#6a4a2a');
+          for (let i = -1; i <= 1; i++) Pyr(0, i * 2.1, 3.5, 9.4, 2.3, 1.7, i === 0 ? '#f4efe2' : pal.p);
+          for (const [f, l] of [[4.1, -2.6], [4.1, 2.6]]) B(f, l, 0, 0.6, 0.6, 3.5, '#6a4a2a');
+          B(5.6, -1.4, 0, 1.4, 1.4, 1.1, '#c8a060'); B(5.8, 1.1, 0, 1.2, 1.2, 0.9, '#b08850'); B(5.2, 0, 0, 1, 1, 1.5, '#8a6a3a');
+          cyl(ctx, -3.8, 4, 0, 0.3, 8, '#6a4a2a');
+          glowDot(ctx, PX(-3.8, 4), PY(-3.8, 4, 8.6), 1.8 + Math.sin(t * 3) * 0.25, GOLD);
+          break;
+        }
+        case 'fortress': { // a squat keep with battlements, arrow slits and a war banner
+          B(0, 0, 0, 7.2, 7.2, 10, D(st, -0.08));
+          for (const [f, l] of [[-3, -3], [-3, 0], [-3, 3], [0, -3], [3, -3], [3, 0], [3, 3], [0, 3]]) B(f, l, 10, 1.3, 1.3, 1.5, D(st, 0.02));
+          for (const z of [4, 7.2]) for (const l of [-1.6, 1.6]) B(3.62, l, z, 0.1, 0.5, 1.6, '#2a2430');
+          B(3.62, 0, 0, 0.1, 2, 3.2, DOOR);
+          banner(ctx, 0, 0, 11.5, 8, pal.p, pal.sc, t, 3);
+          break;
+        }
+        case 'temple': { // a stepped platform, white columns and a golden roof crowned with a glowing spire
+          B(0, 0, 0, 10.5, 10.5, 1.2, D(st, 0.06)); B(0, 0, 1.2, 8.6, 8.6, 1.2, D(st, 0.12));
+          for (const [f, l] of [[3.3, -3.3], [3.3, -1.1], [3.3, 1.1], [3.3, 3.3], [1.1, 3.3], [-1.1, 3.3], [-3.3, 3.3], [1.1, -3.3], [-1.1, -3.3], [-3.3, -3.3]]) cyl(ctx, f, l, 2.4, 0.55, 5.2, '#f2ecd8');
+          B(0, 0, 7.6, 8, 8, 0.9, '#efe6cc');
+          Pyr(0, 0, 8.5, 8.2, 8.2, 3.6, GOLD);
+          cyl(ctx, 0, 0, 12, 0.3, 4, GOLD);
+          const k = 0.5 + 0.5 * Math.sin(t * 2.2);
+          ctx.save(); ctx.globalAlpha = 0.25 + k * 0.25; glowDot(ctx, PX(0, 0), PY(0, 0, 16.6), 4 + k, '#fff2b0'); ctx.restore();
+          glowDot(ctx, PX(0, 0), PY(0, 0, 16.6), 1.6, '#fffbe0');
+          break;
+        }
+        case 'harbour': { // a striped lighthouse whose lamp sweeps the sea, beside a crane and stacked cargo
+          B(0, 0, 0, 5, 5, 1.4, D(st, -0.05));
+          for (let i = 0; i < 4; i++) cyl(ctx, 0, 0, 1.4 + i * 3, 1.7 - i * 0.16, 3, i % 2 ? '#f4f0e6' : '#d23a2a');
+          cyl(ctx, 0, 0, 13.4, 1.25, 1.7, '#3a3a4a'); cone(ctx, 0, 0, 15.1, 1.5, 1.9, '#d23a2a');
+          const lx = PX(0, 0), ly = PY(0, 0, 14.2), a = t * 1.3;
+          ctx.save(); ctx.globalAlpha = 0.3; poly(ctx, [lx, ly, lx + Math.cos(a - 0.18) * 18, ly + Math.sin(a - 0.18) * 7, lx + Math.cos(a + 0.18) * 18, ly + Math.sin(a + 0.18) * 7], '#fff0a8'); ctx.restore();
+          glowDot(ctx, lx, ly, 1.5, '#fff6c0');
+          B(4.4, 3.6, 0, 1.5, 1.5, 1.5, '#a07a4a'); B(4.4, 3.6, 1.5, 1.2, 1.2, 1.2, '#7a8aa0');
+          cyl(ctx, -3.6, 4.4, 0, 0.3, 7, '#6a4a2a'); B(-3.6, 2.8, 6.6, 0.4, 3.6, 0.4, '#6a4a2a');
+          break;
+        }
+      }
+    });
+  }
   A.drawCity = function (ctx, cx, cy, s, o) {
     // o: {style, level, primary, secondary, capital, walls, legendary, aura, deco, t, ground, seed, tree, treeColor}
     const [fam, opt0] = FAMILY[o.style] || FAMILY.hut, opt = opt0, t = o.t || 0, lvl = Math.max(1, o.level || 1);
@@ -462,6 +510,11 @@
     const nH = Math.min(11, 2 + Math.round(lvl * 1.4)), hs = s * (lvl >= 6 ? 0.72 : lvl >= 4 ? 0.8 : 0.9);
     const taken = [[lmX, lmY, 11]];
     const fits = (x, y, rad) => Math.abs(x) / 25 + Math.abs(y - 3) / 12.5 <= 1 && taken.every(([a, b, q]) => Math.hypot((x - a) * 0.6, y - b) > (q + rad) * 0.55);
+    if (o.spec) { // the specialisation's building takes a front spot
+      const spots = [[13, 7], [-13, 7], [10, 10], [-10, 10], [16, 4], [-16, 4], [0, 11]];
+      const sp = spots.find(([x, y]) => fits(x, y, 8)) || spots[0];
+      taken.push([sp[0], sp[1], 8]); items.push({ x: sp[0], y: sp[1], k: 'spec' });
+    }
     for (let i = 0, tries = 0; i < nH && tries < 80; tries++) {
       const x = (r() - 0.5) * 46, y = 3 + (r() - 0.5) * 24;
       if (!fits(x, y, 8)) continue;
@@ -475,6 +528,10 @@
     if (tier >= 1) props.push('stall', 'lamp', 'tree');
     if (tier >= 2) props.push(r() < 0.5 ? 'fountain' : 'statue', 'stall', 'lamp');
     if (tier >= 3) props.push(r() < 0.5 ? 'obelisk' : 'statue', 'fountain');
+    if (o.spec === 'market') props.push('stall', 'stall', 'crates', 'stall');
+    else if (o.spec === 'temple') props.push('obelisk', 'statue', 'lamp');
+    else if (o.spec === 'harbour') props.push('crates', 'crates', 'lamp');
+    else if (o.spec === 'fortress') props.push('crates', 'lamp');
     const nP = Math.min(props.length, 3 + tier * 2);
     for (let i = 0, tries = 0; i < nP && tries < 60; tries++) {
       const x = (r() - 0.5) * 48, y = 3 + (r() - 0.5) * 25;
@@ -488,6 +545,7 @@
       if (it.k === 'lm') { ctx.scale(lmS, lmS); landmark(ctx, fam, opt, pal, tier, r, t); }
       else if (it.k === 'feat') { ctx.scale(hs, hs); feature(ctx, it.f, fam, pal, U.makeRng(it.sd), t); }
       else if (it.k === 'house') { ctx.scale(hs, hs); house(ctx, fam, opt, pal, U.makeRng(it.sd), lvl, t); }
+      else if (it.k === 'spec') { ctx.scale(s * 1.15, s * 1.15); specBuilding(ctx, o.spec, pal, t); }
       else { ctx.scale(s, s); prop(ctx, it.k, pal, U.makeRng(it.sd), t, o.tree, o.treeColor); }
       ctx.restore();
     }
