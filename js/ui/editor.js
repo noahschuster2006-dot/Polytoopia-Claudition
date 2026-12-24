@@ -142,8 +142,8 @@
     return false;
   }
   let painting = false;
-  E.pointerDown = (sx, sy, btn) => { if (tool === 'pan' || btn !== 0) return false; painting = true; const [x, y] = SL.main.view.toTile(sx, sy); paintAt(x, y); return true; };
-  E.pointerMove = (sx, sy) => { if (!painting) return false; if (['start', 'city', 'unit', 'ruin', 'road', 'camp'].includes(tool)) return true; const [x, y] = SL.main.view.toTile(sx, sy); paintAt(x, y); return true; };
+  E.pointerDown = (sx, sy, btn) => { if (tool === 'pan' || btn !== 0) return false; painting = true; const [x, y] = SL.main.view.pickTile(sx, sy); paintAt(x, y); return true; };
+  E.pointerMove = (sx, sy) => { if (!painting) return false; if (['start', 'city', 'unit', 'ruin', 'road', 'camp'].includes(tool)) return true; const [x, y] = SL.main.view.pickTile(sx, sy); paintAt(x, y); return true; };
   E.pointerUp = () => { painting = false; };
 
   function newDialog() {

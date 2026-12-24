@@ -74,6 +74,47 @@
       const a = ix / (A.TW / 2), b = iy / (A.TH / 2);
       return [Math.round((a + b) / 2), Math.round((b - a) / 2)];
     }
+    // what the player sees under a point. toTile reads the flat ground grid, but the map is drawn in
+    // depth: water sits lower than land, a block shows its sides where nothing stands in front, and
+    // figures and towns rise up out of their tiles over the ones behind
+    toWorld(sx, sy) { return [(sx - this.W / 2) / this.cam.z + this.cam.x, (sy - this.H / 2) / this.cam.z + this.cam.y]; }
+    pickTile(sx, sy) {
+      const g = this.g, flat = this.toTile(sx, sy);
+      if (!g) return flat;
+      const [ix, iy] = this.toWorld(sx, sy), hw = A.TW / 2, hh = A.TH / 2, d = A.DEPTH, wo = A.DEPTH * 0.75;
+      let best = null, bd = -1e9;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const x = flat[0] + dx, y = flat[1] + dy, t = G.T(g, x, y);
+        if (!t) continue;
+        const known = this.viewer == null || this.viewer < 0 || G.explored(g, this.viewer, x, y);
+        const water = known && G.isWater(t), [cx, c0] = this.iso(x, y), cy = c0 + (water ? wo : 0);
+        const kx = Math.abs(ix - cx) / hw;
+        if (kx > 1) continue;
+        const top = kx + Math.abs(iy - cy) / hh <= 1, side = !water && iy > cy && iy <= cy + d + hh * (1 - kx);
+        if ((top || side) && x + y > bd) { bd = x + y; best = [x, y]; } // the one drawn last is in front
+      }
+      return best || flat;
+    }
+    // the figure or town drawn under a point, front-most first (null if none)
+    pickPiece(sx, sy) {
+      const g = this.g;
+      if (!g) return null;
+      const [ix, iy] = this.toWorld(sx, sy), wo = A.DEPTH * 0.75;
+      let best = null, bd = -1e9;
+      for (const c of g.cities) {
+        if (this.viewer != null && this.viewer >= 0 && !G.explored(g, this.viewer, c.x, c.y)) continue;
+        const [cx, cy] = this.iso(c.x, c.y);
+        if (Math.abs(ix - cx) <= 27 && iy >= cy - 34 && iy <= cy + 10 && c.x + c.y - 0.5 > bd) { bd = c.x + c.y - 0.5; best = [c.x, c.y]; }
+      }
+      for (const u of g.units) {
+        if (G.hidden(g, this.viewer, u) || !this.canSee(u.x, u.y) || this.offsets[u.id]) continue;
+        const def = SL.UNITS[u.type], L = def.look || {}, big = def.super || L.big || L.body === 'giant' || L.body === 'dragon';
+        const [cx, c0] = this.iso(u.x, u.y), cy = c0 + (G.isWater(G.T(g, u.x, u.y)) ? wo : 0);
+        const w = big || (this.realArmy && !u.boat) ? 20 : 15, top = big ? 52 : 36; // measured from the drawn figures
+        if (Math.abs(ix - cx) <= w && iy >= cy - top && iy <= cy + 6 && u.x + u.y >= bd) { bd = u.x + u.y; best = [u.x, u.y]; }
+      }
+      return best;
+    }
     centerOn(x, y, instant) {
       const [ix, iy] = this.iso(x, y);
       if (instant) { this.cam.x = ix; this.cam.y = iy; this.camTarget = null; }

@@ -114,9 +114,19 @@
   // ---------------- selection ----------------
   GUI.onTap = function (sx, sy) {
     if (!g || g.over || busy) return;
-    const [x, y] = view.toTile(sx, sy);
-    if (!G.T(g, x, y)) { deselect(); return; }
+    // the tile drawn under the pointer, or the figure or town standing up over it
+    const terr = view.pickTile(sx, sy), piece = view.pickPiece(sx, sy);
+    let [x, y] = piece || terr;
     const me = cur();
+    if (me.human && sel && sel.kind === 'unit') {
+      const u = G.unit(g, sel.uid);
+      if (u && u.owner === g.current) { // with a unit in hand: an enemy figure to strike, else a tile it can reach
+        const atk = G.attackTargets(g, u), mvs = G.moveTargets(g, u), hit = p => p && atk.some(o => o.x === p[0] && o.y === p[1]);
+        if (hit(piece)) [x, y] = piece;
+        else if (hit(terr) || mvs.get(terr[1] * g.map.w + terr[0])) [x, y] = terr;
+      }
+    }
+    if (!G.T(g, x, y)) { deselect(); return; }
     if (me.human && sel && sel.kind === 'unit') {
       const u = G.unit(g, sel.uid);
       if (u && u.owner === g.current) {
