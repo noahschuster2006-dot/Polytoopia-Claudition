@@ -440,49 +440,151 @@
   // ---- the whole town ----
   const tierOf = (lvl, capital) => Math.min(4, (lvl <= 1 ? 0 : lvl <= 2 ? 1 : lvl <= 4 ? 2 : lvl <= 6 ? 3 : 4) + (capital && lvl >= 2 ? 1 : 0));
   A.cityTier = tierOf;
-  // a specialised city's own building, standing at the front of the town
-  function specBuilding(ctx, kind, pal, t) {
-    const st = pal.stone, wl = pal.wall;
-    A.isoAt(ctx, 0, 0, 1, (B, Pyr) => {
+  // a specialised city's own building, built in the town's own architecture and painted in its colours
+  function specBuilding(ctx, kind, fam, opt, pal, t, o) {
+    const wl = pal.wall, st = pal.stone, rf = opt.red ? '#c0302a' : pal.roof, tr = pal.trim, ac = pal.p, ac2 = pal.sc;
+    const wood = !!(opt.wood || opt.thatch || opt.cloth || fam === 'cone' || fam === 'stilt');
+    const post = wood ? '#7a5a30' : opt.brass ? '#a8783a' : D(st, -0.1);
+    const mat = fam === 'crystal' ? st : opt.ice ? '#dff3ff' : opt.candy ? '#ffd6e6' : opt.bone ? '#e8e0c8' : wood ? '#9a7040' : st;
+    const glow = o.aura || (opt.lava ? '#ff7a2a' : opt.ghost ? '#bfe8ff' : opt.void ? '#b48aff' : opt.neon ? ac : opt.ice ? '#bfefff' : '#fff0a8');
+    const halo = (x, y, r0) => { const k = 0.5 + 0.5 * Math.sin(t * 2.2); ctx.save(); ctx.globalAlpha = 0.22 + k * 0.25; glowDot(ctx, x, y, r0 + k, glow); ctx.restore(); glowDot(ctx, x, y, r0 * 0.4, '#fffbe8'); };
+    A.isoAt(ctx, 0, 0, 1, (B, Pyr, Gab) => {
+      // a roof in the family's manner over a w x d block whose top is at z
+      const cap = (z, w, d, col) => {
+        const m = Math.max(w, d);
+        switch (fam) {
+          case 'gable': case 'stilt': Gab(0, 0, z, w, d, Math.min(w, d) * 0.5, col, wl); break;
+          case 'cone': cone(ctx, 0, 0, z, m * 0.62, m * 0.6, opt.thatch ? '#c8a050' : opt.cloth ? ac2 : col); break;
+          case 'dome': B(0, 0, z, w + 0.4, d + 0.4, 0.5, D(wl, -0.1)); dome(ctx, 0, 0, z + 0.5, Math.min(w, d) * 0.42, opt.gold ? GOLD : MIX(col, '#ffffff', 0.3), 1); break;
+          case 'pagoda': B(0, 0, z, w + 2, d + 2, 0.5, col); Pyr(0, 0, z + 0.5, w + 1.2, d + 1.2, 2.4, col); break;
+          case 'pyramid': B(0, 0, z, w * 0.8, d * 0.8, 1.1, D(wl, 0.05)); B(0, 0, z + 1.1, w * 0.55, d * 0.55, 1.1, D(wl, 0.1)); break;
+          case 'tower': B(0, 0, z, w + 0.6, d + 0.6, 0.6, D(mat, -0.08)); for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) B(a * w / 2, b * d / 2, z + 0.6, 1.1, 1.1, 1.2, D(mat, 0.04)); if (opt.spike) Pyr(0, 0, z + 0.6, w * 0.6, d * 0.6, 4, col); break;
+          case 'crystal': Pyr(0, 0, z, w * 0.8, d * 0.8, m * 0.9, D(st, 0.1)); break;
+          case 'organic': dome(ctx, 0, 0, z, Math.min(w, d) * 0.55, opt.flower ? '#d870a0' : opt.shroom ? '#d84a3a' : opt.coral ? '#e88a7a' : opt.hive ? '#e8b040' : '#6aa04a', 0.85); break;
+          case 'menhir': B(0, 0, z, w + 1, d + 1, 0.7, D(st, -0.05)); break;
+          default: B(0, 0, z, w + 0.6, d + 0.6, 0.6, D(wl, -0.15)); B(w / 2, 0, z + 0.6, 0.4, d + 0.6, 0.7, D(wl, -0.05)); B(0, d / 2, z + 0.6, w + 0.6, 0.4, 0.7, D(wl, -0.05)); // flat roof, parapet
+        }
+      };
       switch (kind) {
-        case 'market': { // a covered market hall under striped awnings, sacks of goods and a gilded coin sign
-          B(0, 0, 0, 9, 6, 3, D(wl, -0.05));
-          B(1.2, 0, 3, 6.4, 6.6, 0.5, '#6a4a2a');
-          for (let i = -1; i <= 1; i++) Pyr(0, i * 2.1, 3.5, 9.4, 2.3, 1.7, i === 0 ? '#f4efe2' : pal.p);
-          for (const [f, l] of [[4.1, -2.6], [4.1, 2.6]]) B(f, l, 0, 0.6, 0.6, 3.5, '#6a4a2a');
-          B(5.6, -1.4, 0, 1.4, 1.4, 1.1, '#c8a060'); B(5.8, 1.1, 0, 1.2, 1.2, 0.9, '#b08850'); B(5.2, 0, 0, 1, 1, 1.5, '#8a6a3a');
-          cyl(ctx, -3.8, 4, 0, 0.3, 8, '#6a4a2a');
-          glowDot(ctx, PX(-3.8, 4), PY(-3.8, 4, 8.6), 1.8 + Math.sin(t * 3) * 0.25, GOLD);
+        case 'market': { // an open market hall on posts under the town's own roof, awnings in its colours, goods and a coin sign
+          B(0, 0, 0, 9.4, 6.8, 0.5, D(st, 0.06));
+          B(-4.3, 0, 0.5, 0.6, 6.6, 3.4, wl);
+          for (const [f, l] of [[4.1, -3], [4.1, 0], [4.1, 3], [0, 3], [-3.6, 3], [0, -3], [-3.6, -3]]) B(f, l, 0.5, 0.55, 0.55, 3.4, post);
+          cap(3.9, 9.2, 6.6, rf);
+          for (let i = 0; i < 3; i++) B(5, -2.2 + i * 2.2, 2.5, 1.6, 2, 0.32, i === 1 ? ac2 : ac);
+          for (const [f, l, k] of [[2.4, -1.6, 0], [2.6, 0.6, 1], [1.2, 1.8, 2], [-1.5, -1.2, 1]]) B(f, l, 0.5, 1.1, 1.1, 0.8 + k * 0.2, MIX(k === 1 ? ac2 : '#c8a060', '#8a6a3a', 0.3));
+          cyl(ctx, -3.9, 4.4, 0, 0.28, 8, post);
+          glowDot(ctx, PX(-3.9, 4.4), PY(-3.9, 4.4, 8.6), 1.8 + Math.sin(t * 3) * 0.25, opt.neon ? ac : GOLD);
           break;
         }
-        case 'fortress': { // a squat keep with battlements, arrow slits and a war banner
-          B(0, 0, 0, 7.2, 7.2, 10, D(st, -0.08));
-          for (const [f, l] of [[-3, -3], [-3, 0], [-3, 3], [0, -3], [3, -3], [3, 0], [3, 3], [0, 3]]) B(f, l, 10, 1.3, 1.3, 1.5, D(st, 0.02));
-          for (const z of [4, 7.2]) for (const l of [-1.6, 1.6]) B(3.62, l, z, 0.1, 0.5, 1.6, '#2a2430');
-          B(3.62, 0, 0, 0.1, 2, 3.2, DOOR);
-          banner(ctx, 0, 0, 11.5, 8, pal.p, pal.sc, t, 3);
+        case 'fortress': {
+          let top;
+          if (fam === 'cone' || fam === 'stilt' || opt.wood) { // a stockade keep of sharpened logs
+            B(0, 0, 0, 7, 7, 8, '#8a6a3a');
+            for (let i = -3; i <= 3; i += 1.5) { B(3.5, i, 8, 0.6, 0.6, 1.2, '#6a4a22'); B(i, 3.5, 8, 0.6, 0.6, 1.2, '#6a4a22'); Pyr(3.5, i, 9.2, 0.6, 0.6, 0.8, '#5a3a1a'); Pyr(i, 3.5, 9.2, 0.6, 0.6, 0.8, '#5a3a1a'); }
+            B(0, 0, 8, 4, 4, 3, D(wl, -0.05)); cap(11, 4, 4, rf); top = 14;
+          } else if (fam === 'dome' || fam === 'organic') { // a round drum tower under a dome
+            cyl(ctx, 0, 0, 0, 3.8, 9, mat); cyl(ctx, 0, 0, 9, 4.1, 0.8, D(mat, -0.08));
+            dome(ctx, 0, 0, 9.8, 3, fam === 'organic' ? '#6aa04a' : opt.gold ? GOLD : MIX(rf, '#ffffff', 0.25), 1); top = 13;
+          } else if (fam === 'pagoda') { // a castle keep of stacked tiers and sweeping roofs
+            B(0, 0, 0, 8, 8, 3, D(st, -0.06)); B(0, 0, 3, 6, 6, 3, wl); B(0, 0, 6, 7.6, 7.6, 0.5, rf); Pyr(0, 0, 6.5, 6.6, 6.6, 1.8, rf);
+            B(0, 0, 8.3, 4, 4, 2.4, wl); B(0, 0, 10.7, 5.6, 5.6, 0.5, rf); Pyr(0, 0, 11.2, 4.8, 4.8, 2.2, rf); top = 13.4;
+          } else if (fam === 'pyramid') { // a stepped bastion
+            B(0, 0, 0, 8.4, 8.4, 3.4, D(mat, -0.06)); B(0, 0, 3.4, 6.4, 6.4, 3, mat); B(0, 0, 6.4, 4.4, 4.4, 2.6, D(mat, 0.06)); top = 9;
+          } else if (fam === 'crystal') { // a ring of crystal shards around a dark core
+            B(0, 0, 0, 5, 5, 8, D(st, -0.35)); for (const [a, b, hh] of [[-3, -3, 9], [3, -3, 7], [-3, 3, 8], [3, 3, 10], [0, 4, 6], [4, 0, 7]]) Pyr(a, b, 0, 2, 2, hh, D(st, 0.1)); top = 10;
+          } else { // a square keep with battlements; tower towns add corner turrets under their own roofs
+            B(0, 0, 0, 7.2, 7.2, 10, D(mat, -0.06));
+            for (const [f, l] of [[-3, -3], [-3, 0], [-3, 3], [0, -3], [3, -3], [3, 0], [3, 3], [0, 3]]) B(f, l, 10, 1.3, 1.3, 1.5, D(mat, 0.03));
+            if (fam === 'tower') for (const [a, b] of [[3.4, 3.4], [-3.4, 3.4], [3.4, -3.4]]) { cyl(ctx, a, b, 0, 1.3, 12, D(mat, 0.05)); cone(ctx, a, b, 12, 1.6, opt.spike ? 4.5 : 3, rf); }
+            top = 11.5;
+          }
+          for (const z of [3.5, 6.5]) for (const l of [-1.6, 1.6]) if (z < top - 3) B(fam === 'dome' || fam === 'organic' ? 3.7 : 3.62, l, z, 0.1, 0.5, 1.5, '#2a2430');
+          if (opt.lava) glowDot(ctx, PX(3.7, 0), PY(3.7, 0, 1.4), 1.2, '#ff6a2a');
+          banner(ctx, 0, 0, top, 8, ac, ac2, t, 3);
           break;
         }
-        case 'temple': { // a stepped platform, white columns and a golden roof crowned with a glowing spire
-          B(0, 0, 0, 10.5, 10.5, 1.2, D(st, 0.06)); B(0, 0, 1.2, 8.6, 8.6, 1.2, D(st, 0.12));
-          for (const [f, l] of [[3.3, -3.3], [3.3, -1.1], [3.3, 1.1], [3.3, 3.3], [1.1, 3.3], [-1.1, 3.3], [-3.3, 3.3], [1.1, -3.3], [-1.1, -3.3], [-3.3, -3.3]]) cyl(ctx, f, l, 2.4, 0.55, 5.2, '#f2ecd8');
-          B(0, 0, 7.6, 8, 8, 0.9, '#efe6cc');
-          Pyr(0, 0, 8.5, 8.2, 8.2, 3.6, GOLD);
-          cyl(ctx, 0, 0, 12, 0.3, 4, GOLD);
-          const k = 0.5 + 0.5 * Math.sin(t * 2.2);
-          ctx.save(); ctx.globalAlpha = 0.25 + k * 0.25; glowDot(ctx, PX(0, 0), PY(0, 0, 16.6), 4 + k, '#fff2b0'); ctx.restore();
-          glowDot(ctx, PX(0, 0), PY(0, 0, 16.6), 1.6, '#fffbe0');
+        case 'temple': {
+          switch (fam) {
+            case 'pagoda': { // a tall pagoda, tier on tier
+              let z = 0; B(0, 0, 0, 8, 8, 1, D(st, 0.05)); z = 1;
+              for (let i = 0; i < 4; i++) { const k = 5.6 - i * 1.1; B(0, 0, z, k, k, 2.2, wl); B(0, 0, z + 2.2, k + 2, k + 2, 0.45, rf); Pyr(0, 0, z + 2.65, k + 1.2, k + 1.2, 1.2, rf); z += 3.4; }
+              cyl(ctx, 0, 0, z - 0.6, 0.25, 3.4, GOLD); halo(PX(0, 0), PY(0, 0, z + 3), 3.4);
+              break;
+            }
+            case 'pyramid': { // a ziggurat with a shrine on its summit
+              const c = opt.sand ? '#e0c890' : opt.green ? '#a8b878' : wl;
+              for (let i = 0; i < 4; i++) B(0, 0, i * 2.2, 10 - i * 2.2, 10 - i * 2.2, 2.2, D(c, i * 0.04));
+              B(4.9, 0, 0, 1.6, 2, 6.6, D(c, -0.06)); B(0, 0, 8.8, 2.4, 2.4, 2.4, ac); Pyr(0, 0, 11.2, 3, 3, 1.6, opt.gold || opt.dark ? GOLD : rf);
+              halo(PX(0, 0), PY(0, 0, 13.6), 3.4);
+              break;
+            }
+            case 'cone': { // a ring of painted totems around a sacred fire
+              for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, f = Math.cos(a) * 4, l = Math.sin(a) * 4; cyl(ctx, f, l, 0, 0.6, 6 + (i % 2) * 2, '#8a6a3a'); cyl(ctx, f, l, 3, 0.65, 0.8, i % 2 ? ac : ac2); cone(ctx, f, l, 6 + (i % 2) * 2, 0.9, 1.2, ac); }
+              cyl(ctx, 0, 0, 0, 1.4, 0.6, D(st, -0.1)); halo(PX(0, 0), PY(0, 0, 1.8), 2.6);
+              break;
+            }
+            case 'menhir': { // standing stones around a glowing altar
+              for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; B(Math.cos(a) * 4.4, Math.sin(a) * 4.4, 0, 1.2, 1, 6 + (i % 3), D(st, (i % 2) * 0.06)); }
+              B(0, 0, 0, 2.6, 1.6, 1.4, D(st, 0.08)); halo(PX(0, 0), PY(0, 0, 2.4), 2.6);
+              break;
+            }
+            case 'crystal': { // a great crystal spire, lit from within
+              B(0, 0, 0, 6, 6, 1, D(st, -0.3)); Pyr(0, 0, 1, 3.4, 3.4, 15, D(st, 0.12)); Pyr(2, 1.4, 1, 1.4, 1.4, 6, st); Pyr(-1.6, 2, 1, 1.2, 1.2, 5, st);
+              halo(PX(0, 0), PY(0, 0, 11), 3.6);
+              break;
+            }
+            case 'organic': { // a sacred tree (or great mushroom) with lights among its branches
+              cyl(ctx, 0, 0, 0, 1.3, 9, opt.shroom ? '#efe6d0' : '#6a4a2a');
+              dome(ctx, 0, 0, 8.4, 5, opt.shroom ? '#d84a3a' : opt.flower ? '#d870a0' : opt.coral ? '#e88a7a' : '#4a9a4a', 0.8);
+              for (let i = 0; i < 5; i++) glowDot(ctx, PX(Math.cos(i * 1.3) * 3, Math.sin(i * 1.3) * 3), PY(Math.cos(i * 1.3) * 3, Math.sin(i * 1.3) * 3, 9 + Math.sin(t * 2 + i) * 0.6), 0.8, glow);
+              break;
+            }
+            case 'tower': { // a chapel under a soaring spire
+              B(0, 0, 0, 8, 5.4, 6, wl); Gab(0, 0, 6, 8, 5.4, 3, rf, wl);
+              B(3, 0, 0, 3, 3, 10, D(wl, 0.05)); Pyr(3, 0, 10, 3.2, 3.2, 7, rf); B(4.52, 0, 3, 0.1, 1.2, 2.4, opt.dark ? '#c83a5a' : '#5a8ad8');
+              halo(PX(3, 0), PY(3, 0, 17.6), 2.8);
+              break;
+            }
+            case 'dome': { // a domed shrine ringed with columns
+              B(0, 0, 0, 9, 9, 1.2, D(st, 0.06));
+              for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; cyl(ctx, Math.cos(a) * 3.6, Math.sin(a) * 3.6, 1.2, 0.45, 5, MIX(wl, '#ffffff', 0.4)); }
+              cyl(ctx, 0, 0, 6.2, 4.1, 0.8, wl); dome(ctx, 0, 0, 7, 3.6, opt.gold || opt.white ? GOLD : MIX(rf, '#ffffff', 0.2), 1.1);
+              halo(PX(0, 0), PY(0, 0, 11.6), 3);
+              break;
+            }
+            default: { // a columned temple with a pediment in the town's own roof colour
+              B(0, 0, 0, 10.5, 10.5, 1.2, D(st, 0.06)); B(0, 0, 1.2, 8.6, 8.6, 1.2, D(st, 0.12));
+              for (const [f, l] of [[3.3, -3.3], [3.3, -1.1], [3.3, 1.1], [3.3, 3.3], [1.1, 3.3], [-1.1, 3.3], [-3.3, 3.3], [1.1, -3.3], [-1.1, -3.3], [-3.3, -3.3]]) cyl(ctx, f, l, 2.4, 0.55, 5.2, MIX(wl, '#ffffff', 0.45));
+              B(0, 0, 7.6, 8, 8, 0.9, tr === GOLD ? GOLD : MIX(wl, '#ffffff', 0.3));
+              if (fam === 'block') B(0, 0, 8.5, 6, 6, 2.2, D(wl, 0.05)); else Gab(0, 0, 8.5, 8, 8, 3.2, rf, MIX(wl, '#ffffff', 0.3));
+              cyl(ctx, 0, 0, 11.4, 0.3, 3, GOLD); halo(PX(0, 0), PY(0, 0, 15), 3.2);
+            }
+          }
           break;
         }
-        case 'harbour': { // a striped lighthouse whose lamp sweeps the sea, beside a crane and stacked cargo
-          B(0, 0, 0, 5, 5, 1.4, D(st, -0.05));
-          for (let i = 0; i < 4; i++) cyl(ctx, 0, 0, 1.4 + i * 3, 1.7 - i * 0.16, 3, i % 2 ? '#f4f0e6' : '#d23a2a');
-          cyl(ctx, 0, 0, 13.4, 1.25, 1.7, '#3a3a4a'); cone(ctx, 0, 0, 15.1, 1.5, 1.9, '#d23a2a');
-          const lx = PX(0, 0), ly = PY(0, 0, 14.2), a = t * 1.3;
-          ctx.save(); ctx.globalAlpha = 0.3; poly(ctx, [lx, ly, lx + Math.cos(a - 0.18) * 18, ly + Math.sin(a - 0.18) * 7, lx + Math.cos(a + 0.18) * 18, ly + Math.sin(a + 0.18) * 7], '#fff0a8'); ctx.restore();
-          glowDot(ctx, lx, ly, 1.5, '#fff6c0');
-          B(4.4, 3.6, 0, 1.5, 1.5, 1.5, '#a07a4a'); B(4.4, 3.6, 1.5, 1.2, 1.2, 1.2, '#7a8aa0');
-          cyl(ctx, -3.6, 4.4, 0, 0.3, 7, '#6a4a2a'); B(-3.6, 2.8, 6.6, 0.4, 3.6, 0.4, '#6a4a2a');
+        case 'harbour': { // a lighthouse in the town's own style and colours, its lamp sweeping the sea, beside a jetty and a crane
+          B(5.6, 0, 0, 3.4, 7, 0.5, '#8a6a3a');
+          const base = fam === 'crystal' ? D(st, -0.2) : st;
+          B(0, 0, 0, 5, 5, 1.4, D(base, -0.05));
+          if (wood) { // a timber light: a braced frame with a brazier on top
+            for (const [a, b] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) B(a, b, 1.4, 0.6, 0.6, 11, '#6a4a2a');
+            for (const z of [4, 8]) B(0, 0, 1.4 + z, 3.4, 3.4, 0.4, '#8a6a3a');
+            B(0, 0, 12.4, 3.6, 3.6, 0.8, '#5a3a1a'); cap(13.2, 2.8, 2.8, rf);
+          } else {
+            for (let i = 0; i < 4; i++) cyl(ctx, 0, 0, 1.4 + i * 3, 1.7 - i * 0.16, 3, fam === 'crystal' ? D(st, i * 0.05) : i % 2 ? ac2 : ac);
+            cyl(ctx, 0, 0, 13.4, 1.25, 1.7, D(base, -0.35));
+            if (fam === 'pagoda') { B(0, 0, 15.1, 3.4, 3.4, 0.4, rf); Pyr(0, 0, 15.5, 2.8, 2.8, 1.6, rf); }
+            else if (fam === 'dome' || fam === 'organic') dome(ctx, 0, 0, 15.1, 1.4, opt.gold ? GOLD : MIX(rf, '#ffffff', 0.25), 1);
+            else if (fam === 'pyramid' || fam === 'block' || fam === 'menhir') B(0, 0, 15.1, 2.8, 2.8, 0.6, D(base, -0.1));
+            else if (fam === 'crystal') Pyr(0, 0, 15.1, 2, 2, 3.4, D(st, 0.15));
+            else cone(ctx, 0, 0, 15.1, 1.5, opt.spike ? 3.4 : 1.9, rf);
+          }
+          const lx = PX(0, 0), ly = PY(0, 0, wood ? 13 : 14.2), a = t * 1.3;
+          ctx.save(); ctx.globalAlpha = 0.3; poly(ctx, [lx, ly, lx + Math.cos(a - 0.18) * 18, ly + Math.sin(a - 0.18) * 7, lx + Math.cos(a + 0.18) * 18, ly + Math.sin(a + 0.18) * 7], glow); ctx.restore();
+          glowDot(ctx, lx, ly, 1.5, wood ? '#ffb040' : '#fff6c0');
+          B(4.6, 3.6, 0, 1.5, 1.5, 1.5, MIX('#a07a4a', ac2, 0.25)); B(4.6, 3.6, 1.5, 1.2, 1.2, 1.2, MIX('#7a8aa0', ac, 0.35));
+          cyl(ctx, -3.6, 4.4, 0, 0.3, 7, post); B(-3.6, 2.8, 6.6, 0.4, 3.6, 0.4, post);
           break;
         }
       }
@@ -545,7 +647,7 @@
       if (it.k === 'lm') { ctx.scale(lmS, lmS); landmark(ctx, fam, opt, pal, tier, r, t); }
       else if (it.k === 'feat') { ctx.scale(hs, hs); feature(ctx, it.f, fam, pal, U.makeRng(it.sd), t); }
       else if (it.k === 'house') { ctx.scale(hs, hs); house(ctx, fam, opt, pal, U.makeRng(it.sd), lvl, t); }
-      else if (it.k === 'spec') { ctx.scale(s * 1.15, s * 1.15); specBuilding(ctx, o.spec, pal, t); }
+      else if (it.k === 'spec') { ctx.scale(s * 1.15, s * 1.15); specBuilding(ctx, o.spec, fam, opt, pal, t, o); }
       else { ctx.scale(s, s); prop(ctx, it.k, pal, U.makeRng(it.sd), t, o.tree, o.treeColor); }
       ctx.restore();
     }
