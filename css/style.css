@@ -626,3 +626,17 @@ body.scaled #wiki { zoom: var(--ts); }
 /* while a leader is speaking, toasts move to the bottom so they never cover the leader's name */
 body:has(#modal:not(.hidden) .mbox.leader) #toasts { top: auto; bottom: 22px; flex-direction: column-reverse; }
 .lead-sub { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; opacity: .7; margin: 2px 2px 0; }
+/* relations map */
+.relmap { display: flex; justify-content: center; }
+.relwrap { position: relative; margin: 4px auto; background: radial-gradient(circle at 50% 48%, rgba(122,200,255,.08), rgba(0,0,0,0) 70%); border-radius: 18px; }
+.relwrap > canvas { position: absolute; left: 0; top: 0; }
+.relnode { position: absolute; transform: translate(-50%, -38%); display: flex; flex-direction: column; align-items: center; cursor: pointer; text-align: center; width: 110px; }
+.relnode .relhead { width: 58px; height: 58px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c) 55%, #10243a) 0%, #10243a 75%); border: 3px solid var(--c); display: flex; align-items: center; justify-content: center; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,.45); transition: transform .15s; }
+.relnode:hover .relhead { transform: scale(1.12); }
+.relnode.me .relhead { box-shadow: 0 0 0 3px #ffe04a, 0 4px 14px rgba(0,0,0,.45); }
+.relnode .relname { font-weight: 800; font-size: 13px; margin-top: 3px; text-shadow: 0 1px 3px #000; }
+.relnode .relper { font-size: 11px; opacity: .75; }
+.relkeys { gap: 14px; flex-wrap: wrap; justify-content: center; font-size: 12px; }
+.relkey { display: inline-flex; align-items: center; gap: 6px; }
+.relkey i { display: inline-block; width: 26px; }
+.diptabs { margin: 4px 0 2px; }

@@ -659,13 +659,71 @@
           acts)));
     }
     const offers = (g.offers || []).filter(o => o.to === humanView);
-    W.modal(h('div', { class: 'mbox panel wide' }, h('h2', null, '🤝 Diplomacy'),
+    // two views: the leaders you can meet, and a map of who stands where with whom
+    const relBox = h('div', { class: 'relmap hidden' });
+    const tabs = h('div', { class: 'row diptabs', style: 'justify-content:center;gap:6px' });
+    const show = k => { list.classList.toggle('hidden', k !== 'list'); relBox.classList.toggle('hidden', k !== 'map'); tabs.querySelectorAll('button').forEach(b => b.classList.toggle('primary', b.dataset.k === k)); if (k === 'map' && !relBox.firstChild) relBox.append(relationsMap(() => W.closeModal())); };
+    tabs.append(h('button', { class: 'btn primary', 'data-k': 'list', onclick: () => show('list') }, '🗣 Leaders'), h('button', { class: 'btn', 'data-k': 'map', onclick: () => show('map') }, '🕸 Relations map'));
+    W.modal(h('div', { class: 'mbox panel wide' }, h('h2', null, '🤝 Diplomacy'), tabs,
       h('div', { class: 'dim', style: 'text-align:center;font-size:12px' }, 'Pick a faction to meet its leader. First contact brings a ' + SL.DIPLO.CEASE + '-turn truce that settles into peace unless someone breaks it. Peace stops all fighting; after ' + SL.DIPLO.ALLY_AFTER + ' turns of peace you may ally, sharing vision and winning together. Breaking a treaty makes you treacherous for ' + SL.DIPLO.TREACHERY + ' turns.'),
       G.treacherous(g, humanView) ? h('div', { class: 'bad', style: 'text-align:center' }, 'You are treacherous: nobody will sign with you until turn ' + me.treachery + '.') : null,
       offers.length ? h('button', { class: 'btn gold', onclick: showOffers }, '📜 ' + offers.length + ' offer(s) waiting') : null,
-      list, h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn', onclick: W.closeModal }, 'Close'))));
+      list, relBox, h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn', onclick: W.closeModal }, 'Close'))));
   }
   GUI.openDiplomacy = openDiplomacy;
+  // every faction you have met in a ring, joined by how they stand with each other
+  const REL_STYLE = { war: ['#ff4a3a', 3.2, []], cease: ['#ffd84a', 2, [6, 5]], peace: ['#7ac8ff', 1.6, []], ally: ['#ffd24a', 4.5, []], team: ['#ffd24a', 4.5, []] };
+  function relationsMap() {
+    const me = g.players[humanView];
+    const known = g.players.filter(q => q.alive && (q.id === humanView || G.met(g, humanView, q.id)));
+    const W0 = 600, H0 = 440, cx = W0 / 2, cy = H0 / 2 - 6, R = Math.min(W0, H0) / 2 - 62;
+    const pos = new Map(known.map((q, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / known.length; return [q.id, [cx + Math.cos(a) * R, cy + Math.sin(a) * R]]; }));
+    const wrap = h('div', { class: 'relwrap', style: 'width:' + W0 + 'px;height:' + H0 + 'px' });
+    const cv = h('canvas', { width: W0 * 2, height: H0 * 2, style: 'width:' + W0 + 'px;height:' + H0 + 'px' });
+    const ctx = cv.getContext('2d'); ctx.scale(2, 2);
+    let focus = null;
+    const pairs = [];
+    for (let i = 0; i < known.length; i++) for (let j = i + 1; j < known.length; j++) {
+      const a = known[i], b = known[j];
+      if (a.team === b.team) { pairs.push([a.id, b.id, 'team', false]); continue; }
+      // relations between two others are known once you have met both and they have met each other
+      if (!G.met(g, a.id, b.id)) continue;
+      pairs.push([a.id, b.id, G.relState(g, a.id, b.id), G.bordersOpen(g, a.id, b.id)]);
+    }
+    const draw = () => {
+      ctx.clearRect(0, 0, W0, H0);
+      for (const [a, b, st, open] of pairs) {
+        const [x1, y1] = pos.get(a), [x2, y2] = pos.get(b), sty = REL_STYLE[st] || REL_STYLE.peace;
+        const lit = focus == null || focus === a || focus === b;
+        ctx.save(); ctx.globalAlpha = lit ? 0.95 : 0.12; ctx.strokeStyle = sty[0]; ctx.lineWidth = sty[1]; ctx.setLineDash(sty[2]); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        if (st === 'war' && lit) { // crossed swords at the middle of a war
+          ctx.setLineDash([]); ctx.fillStyle = '#1a0e10'; ctx.beginPath(); ctx.arc((x1 + x2) / 2, (y1 + y2) / 2, 9, 0, Math.PI * 2); ctx.fill(); ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ff7a6a'; ctx.fillText('⚔', (x1 + x2) / 2, (y1 + y2) / 2 + 0.5);
+        }
+        if (open && lit) { ctx.setLineDash([]); ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🚪', (x1 * 0.62 + x2 * 0.38), (y1 * 0.62 + y2 * 0.38)); }
+        ctx.restore();
+      }
+    };
+    wrap.append(cv);
+    for (const q of known) {
+      const [x, y] = pos.get(q.id), f = SL.FACTIONS[q.faction], sk = SL.getSkin(q.faction, q.skin || 0), persona = q.persona ? SL.PERSONAS[q.persona] : null;
+      const st = q.id === humanView ? null : G.relState(g, humanView, q.id);
+      const node = h('div', { class: 'relnode' + (q.id === humanView ? ' me' : ''), style: 'left:' + x + 'px;top:' + y + 'px;--c:' + sk.primary,
+        title: q.name + (persona ? ' · ' + persona.name : '') + (q.id === humanView ? ' (you)' : ''),
+        onmouseenter: () => { focus = q.id; draw(); }, onmouseleave: () => { focus = null; draw(); },
+        onclick: () => { if (q.id !== humanView && q.alive) talkTo(q.id, 'talk'); } },
+        h('div', { class: 'relhead' }, W.unitPreview((f.champion || f.uniqueA).id, q.faction, q.skin, 54, 54, { bg: false })),
+        h('div', { class: 'relname' }, (q.id === humanView ? '★ ' : '') + q.name),
+        persona && q.id !== humanView ? h('div', { class: 'relper' }, persona.icon + ' ' + persona.name) : null);
+      wrap.append(node);
+    }
+    draw();
+    const key = (c, w, dash, t) => h('span', { class: 'relkey' }, h('i', { style: 'border-top:' + w + 'px ' + (dash ? 'dashed' : 'solid') + ' ' + c }), t);
+    const unknown = g.players.filter(q => q.alive && q.id !== humanView && !G.met(g, humanView, q.id)).length;
+    return h('div', { class: 'col', style: 'align-items:center;gap:6px' }, wrap,
+      h('div', { class: 'row relkeys' }, key('#ff4a3a', 3, false, 'War'), key('#ffd84a', 2, true, 'Truce'), key('#7ac8ff', 2, false, 'Peace'), key('#ffd24a', 4, false, 'Alliance'), h('span', { class: 'relkey' }, '🚪 Open borders')),
+      h('div', { class: 'dim', style: 'font-size:12px;text-align:center' }, 'Hover a faction to see its ties; click one to meet its leader. A line appears once you have met both sides and they have met each other.' + (unknown ? ' ' + unknown + ' faction(s) not yet met.' : '')));
+  }
   // ---- talking to leaders ----
   let talkQ = [];
   const modalOpen = () => !!document.querySelector('#modal:not(.hidden)');
