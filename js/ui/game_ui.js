@@ -429,7 +429,7 @@
   // a level-3 city chooses what it will be known for; each choice shows the town as it would look
   function specModal(c) {
     const p = g.players[c.owner], sk = SL.getSkin(p.faction, p.skin || 0), f = SL.FACTIONS[p.faction], bl = view.biomeLook(g.map.tiles[c.y * g.map.w + c.x].biome);
-    const look = k => W.canvas(150, 104, (ctx, w2, h2) => SL.Art.drawCity(ctx, w2 / 2, h2 * 0.62, 1.45, { style: sk.city || f.city, seed: c.id + ':' + c.name, level: c.level, primary: sk.primary, secondary: sk.secondary, capital: c.capital && c.owner === c.founder, walls: c.walls || k === 'fortress', ground: bl.ground, tree: bl.tree, treeColor: bl.treeColor, spec: k, t: 0 }));
+    const look = k => W.canvas(196, 132, (ctx, w2, h2) => SL.Art.drawSpec(ctx, w2 / 2, h2 * 0.64, 2.3, { style: sk.city || f.city, primary: sk.primary, secondary: sk.secondary, legendary: sk.legendary, aura: sk.aura, ground: bl.ground, spec: k, t: 0 }));
     W.modal(h('div', { class: 'mbox panel wide' }, h('h2', null, c.name + ' — Specialisation'),
       h('div', { class: 'dim', style: 'text-align:center' }, 'A level 3 city can specialise. The choice is permanent and changes how the city looks.'),
       h('div', { class: 'choices specs' }, SL.SPECS.map(k => { const ok = G.specOk(g, c, k), R = SL.REWARDS[k];

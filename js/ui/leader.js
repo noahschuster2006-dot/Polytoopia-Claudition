@@ -116,7 +116,7 @@
       ctx.fillStyle = gl; ctx.fillRect(0, 0, cw, ch);
       // their capital behind
       A.drawLandBlock(ctx, cw * 0.68, ch * 0.5, 2.4, sk.ground, 2);
-      A.drawCity(ctx, cw * 0.68, ch * 0.5, 2.3, { style: sk.city || f.city, level: Math.max(3, lvl), primary: sk.primary, secondary: sk.secondary, capital: true, walls: lvl >= 4, legendary: sk.legendary, aura: sk.aura, deco: sk.deco, t, ground: sk.ground, seed: cap ? cap.id + ':' + cap.name : q.faction, tree: sk.tree, treeColor: sk.treeColor });
+      A.drawCity(ctx, cw * 0.68, ch * 0.5, 2.3, { style: sk.city || f.city, level: Math.max(3, lvl), primary: sk.primary, secondary: sk.secondary, capital: true, walls: lvl >= 4 || (cap && cap.walls), spec: cap ? cap.spec || null : null, legendary: sk.legendary, aura: sk.aura, deco: sk.deco, t, ground: sk.ground, seed: cap ? cap.id + ':' + cap.name : q.faction, tree: sk.tree, treeColor: sk.treeColor });
       // the leader
       A.unitLoop(ctx, cw * 0.36, ch * 0.9, 5.2, { type: champ, faction: q.faction, skin: sk }, t, { period: 2.6, frames: 14, dpr: window.devicePixelRatio || 1 });
       const vg = ctx.createRadialGradient(cw / 2, ch / 2, ch * 0.3, cw / 2, ch / 2, cw * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.45)');
