@@ -7,21 +7,41 @@
   const U = SL.U, G = SL.G;
 
   // ================= AI personalities =================
+  // Every faction has one fixed personality that its AI follows closely, game after game.
   SL.PERSONAS = {
-    rusher:   { name: 'Rusher', icon: '⚔', desc: 'Builds an army early and strikes first.' },
-    turtle:   { name: 'Turtle', icon: '🛡', desc: 'Fortifies its cities and punishes attackers.' },
-    builder:  { name: 'Builder', icon: '🏛', desc: 'Grows a rich empire and seeks treaties.' },
-    balanced: { name: 'Balanced', icon: '⚖', desc: 'Adapts to the situation.' },
+    conqueror: { name: 'Conqueror', icon: '⚔', desc: 'Builds big armies, strikes first and often, and leans on weaker neighbours for tribute. Treaties last only while they are useful.' },
+    raider:    { name: 'Raider', icon: '🏴', desc: 'Hits fast, plunders camps and borderlands, then pulls back. Quick to make war and quick to make peace again.' },
+    guardian:  { name: 'Guardian', icon: '🛡', desc: 'Walls its borders, keeps a strong garrison and never strikes first, but punishes anyone who crosses it.' },
+    builder:   { name: 'Builder', icon: '🏛', desc: 'Grows rich cities and raises its wonder. Prefers peace and treaties to war.' },
+    merchant:  { name: 'Merchant', icon: '💰', desc: 'Lives for the deal: trades knowledge and maps, opens its borders, and will sell almost anything for the right price.' },
+    scholar:   { name: 'Scholar', icon: '📜', desc: 'Researches before anything else and trades knowledge freely. Avoids wars it cannot win.' },
+    explorer:  { name: 'Pathfinder', icon: '🧭', desc: 'Spreads out fast, scouts every corner of the map, founds towns and swaps maps with anyone.' },
+    zealot:    { name: 'Zealot', icon: '✦', desc: 'Raises shrines, converts the faithless and wages holy war on those it distrusts. Slow to forgive.' },
+    schemer:   { name: 'Schemer', icon: '🐍', desc: 'Sweet words and easy treaties, but breaks them the moment it is strong enough. Will join any war for pay.' },
+    oathkeeper:{ name: 'Oathkeeper', icon: '⚖', desc: 'Keeps every treaty it signs, stands by its allies in war, and never forgives a betrayal.' },
+    seafarer:  { name: 'Sea Power', icon: '⚓', desc: 'Builds ports and fleets, rules the coasts and lands its armies from the sea.' },
+    hermit:    { name: 'Hermit', icon: '🌲', desc: 'Keeps to itself behind closed borders, rarely allies with anyone and takes trespassing very badly.' },
+    // older saved games
+    rusher:   { name: 'Rusher', icon: '⚔', desc: 'Builds an army early and strikes first.', legacy: true },
+    turtle:   { name: 'Turtle', icon: '🛡', desc: 'Fortifies its cities and punishes attackers.', legacy: true },
+    balanced: { name: 'Balanced', icon: '⚖', desc: 'Adapts to the situation.', legacy: true },
   };
-  SL.pickPersona = function (f, h) {
-    const r = ((h >>> 0) % 1000) / 1000, a = f.ai.agg;
-    // aggressive factions lean rusher, peaceful ones lean builder, but any faction can be anything
-    const pr = 0.12 + a * 0.38, pt = 0.18, pb = 0.12 + (1 - a) * 0.3;
-    if (r < pr) return 'rusher';
-    if (r < pr + pt) return 'turtle';
-    if (r < pr + pt + pb) return 'builder';
-    return 'balanced';
+  SL.FACTION_PERSONA = {
+    zambaru: 'conqueror', kaskara: 'conqueror', skaldheim: 'conqueror', necrovar: 'conqueror', infernus: 'conqueror', vorgoth: 'conqueror',
+    valdren: 'raider', seluun: 'raider', tamberu: 'raider', blightspawn: 'raider', abyssal: 'raider', drakmoor: 'raider', rimehold: 'raider',
+    hollenvar: 'guardian', kethari: 'guardian', mossgarde: 'guardian', titanforge: 'guardian', durgrim: 'guardian',
+    quilloa: 'builder', dravik: 'builder', ombasi: 'builder', longwei: 'builder', dreadforge: 'builder', burrowmere: 'builder',
+    marovia: 'merchant', gemmora: 'merchant', arrinmar: 'merchant', velloran: 'merchant',
+    rhunvale: 'scholar', khemetra: 'scholar', cogsprocket: 'scholar', prismari: 'scholar',
+    ashkari: 'explorer', haldune: 'explorer', yunari: 'explorer', garudan: 'explorer', faelight: 'explorer', oruvan: 'explorer',
+    ixtaca: 'zealot', teokan: 'zealot', xochital: 'zealot', gloomreach: 'zealot', voidborn: 'zealot',
+    aetherion: 'schemer', tuathan: 'schemer', kitsuneya: 'schemer', sanguine: 'schemer',
+    tenmori: 'oathkeeper', pandrel: 'oathkeeper', bellacor: 'oathkeeper',
+    koralai: 'seafarer', ilvak: 'seafarer', atlantar: 'seafarer', merrowyn: 'seafarer',
+    lumeri: 'hermit', tsurai: 'hermit', brakka: 'hermit', hexmire: 'hermit', sylvanari: 'hermit', oakenkin: 'hermit',
   };
+  SL.personaOf = fid => SL.FACTION_PERSONA[fid] || 'builder';
+  SL.pickPersona = f => SL.personaOf(f.id);
 
   // ================= wonders =================
   G.wonderBonus = function (g, pid, key) {
@@ -193,6 +213,7 @@
   function setState(g, a, b, s, extra) {
     const r = G.rel(g, a, b);
     r.s = s; r.t = g.turn; r.met = true;
+    if (s === 'war') r.open = false;
     Object.assign(r, extra || {});
     g.dipV = (g.dipV || 0) + 1;
     g.offers = (g.offers || []).filter(o => !((o.from === a && o.to === b) || (o.from === b && o.to === a)));
@@ -215,6 +236,63 @@
   G.treacherous = (g, pid) => (g.players[pid].treachery || 0) > g.turn;
   G.attitude = function (g, of, toward) { const a = g.players[of].att || {}; return a[toward] || 0; };
   const bump = (g, of, toward, v) => { const p = g.players[of]; p.att = p.att || {}; p.att[toward] = Math.max(-30, Math.min(30, (p.att[toward] || 0) + v)); };
+  // ---- memory: what each faction remembers about the others, for its leader to bring up ----
+  // kinds: took (a city), slew (our leader), walled (walls on our border), betrayed, attacked, demanded, refused,
+  //        gift, paid, joined (our war), traded, helped
+  G.remember = function (g, of, toward, kind, arg, att) {
+    if (of == null || toward == null || of < 0 || toward < 0 || of === toward || !g.players[of] || !g.players[toward]) return;
+    const p = g.players[of]; p.mem = p.mem || {};
+    const list = p.mem[toward] = p.mem[toward] || [];
+    let m = list.find(x => x.k === kind);
+    if (m) { m.n++; m.t = g.turn; if (arg != null) m.a = arg; }
+    else { list.push(m = { k: kind, t: g.turn, n: 1, a: arg != null ? arg : null }); if (list.length > 10) list.sort((x, y) => y.t - x.t).length = 10; }
+    if (att) bump(g, of, toward, att);
+  };
+  const MEM_W = { took: 9, slew: 8, betrayed: 8, walled: 3, attacked: 5, demanded: 4, refused: 2, gift: 4, paid: 5, joined: 7, traded: 3, helped: 5 };
+  G.memories = function (g, of, toward) {
+    const p = g.players[of], list = (p && p.mem && p.mem[toward]) || [];
+    return list.map(m => Object.assign({ w: (MEM_W[m.k] || 1) * (1 + Math.min(3, m.n - 1) * 0.3) / (1 + Math.max(0, g.turn - m.t) / 8) }, m)).sort((a, b) => b.w - a.w);
+  };
+  // ---- borders: at peace or in a truce, a faction's land is closed to the other unless borders are open ----
+  G.bordersOpen = (g, a, b) => { const r = g.dip && g.dip[dkey(a, b)]; return !!(r && r.open); };
+  G.closedTo = function (g, a, b) {
+    if (a === b || a < 0 || b < 0 || !g.flags || g.flags.diplomacy === false) return false;
+    if (g.players[a].team === g.players[b].team) return false;
+    const r = g.dip && g.dip[dkey(a, b)];
+    return !!r && (r.s === 'peace' || r.s === 'cease') && !r.open;
+  };
+  // a unit entered land it has no leave to enter: the owner resents it, and may take it as an act of war
+  G.trespass = function (g, who, owner, x, y) {
+    if (!G.closedTo(g, who, owner)) return;
+    const r = G.rel(g, who, owner), key = who < owner ? 'ta' : 'tb';
+    if (r[key] === g.turn) return; // once per turn
+    r[key] = g.turn;
+    bump(g, owner, who, -3);
+    G.remember(g, owner, who, 'trespass');
+    G.msg(g, `${g.players[who].name} troops entered ${g.players[owner].name} land without an open-borders treaty.`, owner);
+    G.event(g, { type: 'trespass', a: who, b: owner, x, y });
+  };
+  // units of `who` standing in `owner`'s land without leave
+  G.trespassers = (g, owner, who) => G.closedTo(g, who, owner) ? g.units.filter(u => u.owner === who && !u.boat && G.isLand(G.T(g, u.x, u.y)) && G.terrOwner(g, G.T(g, u.x, u.y)) === owner) : [];
+  // the techs `from` could teach `to`
+  G.tradeTechs = function (g, from, to) {
+    const pf = g.players[from];
+    return Object.keys(pf.techs).filter(t => pf.techs[t] && SL.TECHS[t] && G.canResearch(g, to, t)).sort((a, b) => SL.TECHS[a].tier - SL.TECHS[b].tier);
+  };
+  // land tiles `of` has explored that `to` has not
+  G.mapGain = function (g, of, to) {
+    const a = g.players[of].explored, b = g.players[to].explored; let n = 0;
+    for (let i = 0; i < a.length; i++) if (a[i] && !b[i]) n++;
+    return n;
+  };
+  // whether a deal's particulars still hold
+  G.offerOk = function (g, o) {
+    const pf = g.players[o.from], pt = g.players[o.to];
+    if (!pf || !pt || !pf.alive || !pt.alive || pf.stars < (o.give || 0)) return false;
+    if (o.kind === 'tech') return !!(o.gt || o.at) && (!o.gt || (pf.techs[o.gt] && G.canResearch(g, o.to, o.gt))) && (!o.at || (pt.techs[o.at] && G.canResearch(g, o.from, o.at)));
+    if (o.kind === 'joinwar') { const tq = g.players[o.target]; return !!tq && tq.alive && G.met(g, o.to, o.target) && G.relState(g, o.from, o.target) === 'war' && !['war', 'ally', 'team', 'self'].includes(G.relState(g, o.to, o.target)); }
+    return true;
+  };
   // what a proposal would need before it can be made
   G.canPropose = function (g, from, to, kind) {
     if (!g.flags || g.flags.diplomacy === false) return { ok: false, why: 'Diplomacy is off' };
@@ -225,6 +303,9 @@
     if ((g.offers || []).some(o => o.from === from && o.to === to)) return { ok: false, why: 'Offer pending' };
     if (kind === 'peace') return (r.s === 'war' || r.s === 'cease') ? { ok: true } : { ok: false, why: 'Already at peace' };
     if (kind === 'demand') return (r.s === 'peace' || r.s === 'cease') ? (g.players[to].stars > 0 ? { ok: true } : { ok: false, why: 'They have no stars' }) : { ok: false, why: 'Only while not at war' };
+    if (kind === 'borders') return r.s === 'peace' ? (r.open ? { ok: false, why: 'Borders already open' } : { ok: true }) : { ok: false, why: r.s === 'ally' ? 'Allies already share their lands' : 'Make peace first' };
+    if (kind === 'tech' || kind === 'map') return r.s === 'war' ? { ok: false, why: 'Not while at war' } : { ok: true };
+    if (kind === 'joinwar') return r.s === 'war' ? { ok: false, why: 'Make peace with them first' } : { ok: true };
     if (kind === 'ally') {
       if (r.s === 'ally') return { ok: false, why: 'Already allied' };
       if (r.s !== 'peace') return { ok: false, why: 'Make peace first' };
@@ -241,15 +322,24 @@
     r.s = was;
     return all;
   };
-  G.propose = function (g, from, to, kind, give, ask) {
+  // ex: { gt: tech `from` gives, at: tech `from` asks for, target: the faction a joint war is against }
+  G.propose = function (g, from, to, kind, give, ask, ex) {
     give = Math.max(0, give | 0); ask = Math.max(0, ask | 0);
     const ok = G.canPropose(g, from, to, kind);
     if (!ok.ok || g.players[from].stars < give) return null;
-    const offer = { id: g.nextId++, from, to, kind, give, ask, turn: g.turn };
+    const offer = Object.assign({ id: g.nextId++, from, to, kind, give, ask, turn: g.turn }, ex ? { gt: ex.gt || null, at: ex.at || null, target: ex.target != null ? ex.target : null } : {});
+    if (!G.offerOk(g, offer)) return null;
     if (!g.players[to].human) {
-      const yes = SL.AI && SL.AI.judgeOffer ? SL.AI.judgeOffer(g, to, offer) : false;
-      if (yes) applyOffer(g, offer); else bump(g, from, to, -1);
-      return { accepted: !!yes, offer };
+      const v = SL.AI && SL.AI.weighOffer ? SL.AI.weighOffer(g, to, offer) : { yes: false };
+      if (v.yes) applyOffer(g, offer);
+      else { bump(g, from, to, -1); G.remember(g, from, to, 'refused'); }
+      // a counter-offer: the price at which they would say yes, good for the rest of this turn
+      let counter = null;
+      if (!v.yes && v.counter && g.players[from].stars >= v.counter.give && g.players[to].stars >= v.counter.ask) {
+        counter = { kind, from, to, give: v.counter.give, ask: v.counter.ask, gt: offer.gt || null, at: offer.at || null, target: offer.target != null ? offer.target : null, turn: g.turn };
+        const am = g.players[to].aimem = g.players[to].aimem || {}; am.counter = counter;
+      }
+      return { accepted: !!v.yes, offer, counter };
     }
     g.offers.push(offer);
     G.event(g, { type: 'offer', offer });
@@ -260,6 +350,7 @@
     amt = Math.max(1, amt | 0);
     if (!G.canPropose(g, from, to, 'demand').ok) return null;
     const offer = { id: g.nextId++, from, to, kind: 'demand', give: 0, ask: amt, turn: g.turn };
+    G.remember(g, to, from, 'demanded');
     if (!g.players[to].human) {
       const yes = SL.AI && SL.AI.judgeOffer ? SL.AI.judgeOffer(g, to, offer) : false;
       if (yes) applyOffer(g, offer); else spurn(g, offer);
@@ -283,6 +374,34 @@
       bump(g, o.from, o.to, 3); bump(g, o.to, o.from, -3);
       G.msg(g, `${pt.name} paid ${pf.name} ${amt} stars in tribute.`, o.from);
       G.event(g, { type: 'tribute', from: o.to, to: o.from, amt });
+      G.remember(g, o.from, o.to, 'paid');
+      return;
+    }
+    if (o.kind === 'tech' || o.kind === 'map' || o.kind === 'borders' || o.kind === 'joinwar') {
+      const give = Math.min(o.give || 0, pf.stars), ask = Math.min(o.ask || 0, pt.stars);
+      pf.stars -= give; pt.stars += give; pt.stars -= ask; pf.stars += ask;
+      let text;
+      if (o.kind === 'tech') {
+        if (o.gt) { pt.techs[o.gt] = true; G.learned(g, o.to, o.gt); }
+        if (o.at) { pf.techs[o.at] = true; G.learned(g, o.from, o.at); }
+        const nm = (pid, t) => SL.techName ? SL.techName(g.players[pid].faction, t) : SL.TECHS[t].name;
+        text = o.gt && o.at ? `${pf.name} and ${pt.name} traded knowledge: ${nm(o.from, o.gt)} for ${nm(o.to, o.at)}.` : o.gt ? `${pf.name} taught ${pt.name} ${nm(o.to, o.gt)}.` : `${pt.name} taught ${pf.name} ${nm(o.from, o.at)}.`;
+      } else if (o.kind === 'map') {
+        const a = pf.explored, b = pt.explored;
+        for (let i = 0; i < a.length; i++) if (a[i] || b[i]) a[i] = b[i] = 1;
+        text = `${pf.name} and ${pt.name} shared their maps.`;
+      } else if (o.kind === 'borders') {
+        G.rel(g, o.from, o.to).open = true; g.dipV = (g.dipV || 0) + 1;
+        text = `${pf.name} and ${pt.name} opened their borders to each other.`;
+      } else {
+        G.declareWar(g, o.to, o.target);
+        G.remember(g, o.from, o.to, 'joined', g.players[o.target].name, 4);
+        text = `${pt.name} joined ${pf.name}'s war against ${g.players[o.target].name}.`;
+      }
+      bump(g, o.to, o.from, 2 + give); bump(g, o.from, o.to, 2);
+      if (o.kind !== 'joinwar') { G.remember(g, o.to, o.from, 'traded'); G.remember(g, o.from, o.to, 'traded'); }
+      G.msg(g, text, o.from);
+      G.event(g, { type: 'deal', offer: o });
       return;
     }
     const give = Math.min(o.give, pf.stars), ask = Math.min(o.ask, pt.stars);
@@ -300,8 +419,8 @@
       if (accept && g.players[o.to].stars >= o.ask) { applyOffer(g, o); return { accepted: true, offer: o }; }
       spurn(g, o); return { accepted: false, offer: o };
     }
-    if (accept && G.canPropose(g, o.from, o.to, o.kind).ok && g.players[o.from].stars >= o.give) { applyOffer(g, o); return { accepted: true, offer: o }; }
-    if (!accept) bump(g, o.from, o.to, -2);
+    if (accept && G.canPropose(g, o.from, o.to, o.kind).ok && G.offerOk(g, o) && g.players[o.from].stars >= o.give && g.players[o.to].stars >= (o.ask || 0)) { applyOffer(g, o); return { accepted: true, offer: o }; }
+    if (!accept) { bump(g, o.from, o.to, -2); G.remember(g, o.from, o.to, 'refused'); }
     return { accepted: false, offer: o };
   };
   G.declareWar = function (g, a, b) {
@@ -309,18 +428,20 @@
     const r = G.rel(g, a, b), was = r.s;
     if (was === 'war') return false;
     const informal = was === 'peace' && r.auto; // a peace nobody signed is easier (but not free) to break
+    const provoked = G.trespassers(g, a, b).length > 0; // their troops stand on our land uninvited: war is justified
     setState(g, a, b, 'war', { auto: false });
     // breaking a truce or treaty marks you as treacherous: nobody will sign with you for a while
-    const brk = was === 'cease' ? 5 : informal ? 3 : SL.DIPLO.TREACHERY;
-    g.players[a].treachery = Math.max(g.players[a].treachery || 0, g.turn + brk);
-    for (const q of g.players) if (q.alive && q.id !== a) bump(g, q.id, a, q.id === b ? (informal ? -12 : -20) : (informal ? -2 : -6));
+    const brk = provoked ? 0 : was === 'cease' ? 5 : informal ? 3 : SL.DIPLO.TREACHERY;
+    if (brk) g.players[a].treachery = Math.max(g.players[a].treachery || 0, g.turn + brk);
+    for (const q of g.players) if (q.alive && q.id !== a) bump(g, q.id, a, provoked ? (q.id === b ? -6 : 0) : q.id === b ? (informal ? -12 : -20) : (informal ? -2 : -6));
+    if (!provoked) G.remember(g, b, a, was === 'peace' && !informal || was === 'ally' ? 'betrayed' : 'attacked');
     // allies honour their pact
     for (const q of g.players) {
       if (!q.alive || q.id === a || q.id === b || q.team === g.players[a].team) continue;
       if (G.relState(g, q.id, b) === 'ally' && G.relState(g, q.id, a) !== 'ally' && G.relState(g, q.id, a) !== 'war') { setState(g, q.id, a, 'war'); G.msg(g, `${q.name} joins the war to defend ${g.players[b].name}.`, q.id); }
     }
-    G.msg(g, `${g.players[a].name} declared war on ${g.players[b].name}${was === 'peace' || was === 'ally' ? ', breaking their treaty' : ''}!`, a);
-    G.event(g, { type: 'war', a, b, was });
+    G.msg(g, `${g.players[a].name} declared war on ${g.players[b].name}${provoked ? ' to drive out their trespassing troops' : was === 'peace' || was === 'ally' ? ', breaking their treaty' : ''}!`, a);
+    G.event(g, { type: 'war', a, b, was, provoked });
     return true;
   };
   G.tribute = function (g, from, to, amt) {
@@ -328,6 +449,7 @@
     if (amt <= 0 || from === to || !g.players[to] || !g.players[to].alive || g.players[from].stars < amt || !G.met(g, from, to)) return false;
     g.players[from].stars -= amt; g.players[to].stars += amt;
     bump(g, to, from, Math.round(amt * 1.5));
+    G.remember(g, to, from, 'gift', amt);
     G.msg(g, `${g.players[from].name} sent ${amt} stars to ${g.players[to].name}.`, from);
     G.event(g, { type: 'tribute', from, to, amt });
     return true;
@@ -552,7 +674,8 @@
     move: (u, x, y) => [u.id, x, y], attack: (a, d) => [a.id, d.id], train: (cid, ty) => [cid, ty], research: (pid, t) => [pid, t],
     doTileAction: (pid, x, y, id) => [pid, x, y, id], buyUpgrade: (cid, k) => [cid, k], chooseReward: (cid, k) => [cid, k], promote: (u, p) => [u.id, p],
     doUnitAction: (u, id, arg) => [u.id, id, arg == null ? null : arg], capture: u => [u.id], endTurn: () => [], buildWonder: cid => [cid],
-    propose: (a, b, k, gv, ak) => [a, b, k, gv || 0, ak || 0], respond: (id, yes) => [id, !!yes], declareWar: (a, b) => [a, b], tribute: (a, b, n) => [a, b, n],
+    propose: (a, b, k, gv, ak, ex) => [a, b, k, gv || 0, ak || 0, ex || null], respond: (id, yes) => [id, !!yes], declareWar: (a, b) => [a, b], tribute: (a, b, n) => [a, b, n],
+    demand: (a, b, n) => [a, b, n],
   };
   for (const name in ENC) {
     const f = G[name];

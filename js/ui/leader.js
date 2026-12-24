@@ -22,11 +22,53 @@
       ally: ['Ally! Together none can stand against us.', 'Our banners fly side by side, {me}. What do you need?', 'Welcome, friend. The {them} stand with you.'],
     },
     persona: {
+      conqueror: ['Our warriors grow restless.', 'Steel settles more than words.', 'The weak serve the strong. Remember which you are.'],
+      raider: ['The wind is good for raiding this season.', 'We take what we need, and we need a great deal.', 'Fast in, fast out. That is our way.'],
+      guardian: ['Our walls are high, and we like them that way.', 'Cross our border with an army, and you will not cross back.', 'We strike no one first. We forget no one either.'],
+      builder: ['Our cities grow. Yours could too, in peace.', 'We would rather lay stones than break them.', 'Come and see what we have built.'],
+      merchant: ['Everything has a price. Shall we find yours?', 'Our markets are open, if your purse is.', 'Trade makes better neighbours than war.'],
+      scholar: ['Knowledge shared is knowledge doubled.', 'Our libraries are open to friends.', 'We study war so that we need not wage it.'],
+      explorer: ['Have you seen what lies beyond the mountains? We have.', 'Our scouts have mapped half the world. Shall we compare?', 'There is always another horizon.'],
+      zealot: ['The faithful prosper. The faithless... less so.', 'Our gods are watching you, {me}.', 'Raise a shrine, and we may yet be friends.'],
+      schemer: ['Friends, surely! We are always friends, until we are not.', 'A pleasure, truly. What can I do for you?', 'Everyone has their uses. Even you.'],
+      oathkeeper: ['Our word is iron. Is yours?', 'We keep every oath we swear.', 'Stand by us, and we will stand by you to the last.'],
+      seafarer: ['The sea is wide, and our ships are many.', 'Our harbours are full and our sails are set.', 'Whoever holds the coasts holds the world.'],
+      hermit: ['We ask only to be left alone.', 'Keep to your lands, and we will keep to ours.', 'Few are welcome here. Be brief.'],
       rusher: ['Our warriors grow restless.', 'Steel settles more than words.'],
       turtle: ['Our walls are high, and we like them that way.', 'We want only to be left in peace.'],
-      builder: ['Our markets are open, if your purse is.', 'Trade makes better neighbours than war.'],
       balanced: ['We weigh every word.', 'Strength and patience, both.'],
     },
+    // what they remember about you
+    mem: {
+      took: ['You took {a} from us. We have not forgotten.', '{a} was ours. One day it will be again.'],
+      slew: ['You struck down {a}. Our people still mourn.', 'The blood of {a} is on your hands.'],
+      walled: ['Your walls along our border do not go unnoticed.', 'Why build walls against us, {me}?'],
+      betrayed: ['You broke your word to us once. Once.', 'We trusted you, and you betrayed us.'],
+      attacked: ['You made war on us. We remember.', 'Our wounds from your war are not yet healed.'],
+      demanded: ['You once demanded tribute of us. Insolent.', 'We have not forgotten your demands.'],
+      refused: ['You turned down our offer before.', 'Last time you would not deal with us.'],
+      gift: ['We remember your generosity.', 'Your gifts were well received.'],
+      paid: ['You paid us tribute once. Wise.', 'You know how to keep a neighbour happy.'],
+      joined: ['You fought beside us against the {a}. We are grateful.', 'You answered our call to arms. That counts for much.'],
+      traded: ['Our trade has served us both well.', 'A good partner in trade, you are.'],
+      helped: ['You came to our aid when we needed it.', 'We have not forgotten your help.'],
+      trespass: ['Your soldiers walk our land without leave. Take them home.', 'Keep your troops off our land, {me}.'],
+    },
+    counter: ['Not for that. Make it ★{amt} and we have a deal.', 'You will have to do better. ★{amt}, and it is done.', 'Hmm. ★{amt}, and you have yourself a bargain.'],
+    counterAsk: ['We would want less in return: ask only ★{amt}.', 'Take ★{amt} off your price, and we agree.'],
+    techYes: ['A fair exchange of learning.', 'Knowledge for knowledge. Done.', 'Our scholars will be pleased.'],
+    techNo: ['Our secrets stay ours.', 'That knowledge is not for sale.', 'No. Find it yourselves.'],
+    mapYes: ['Let our mapmakers compare their work.', 'Done. The world just got smaller.', 'Here are our charts. Guard them well.'],
+    mapNo: ['Our maps are our own.', 'We would rather you did not know where we have been.', 'No.'],
+    bordersYes: ['Very well. Let our peoples pass freely.', 'Our roads are open to you.', 'Agreed. Walk freely among us.'],
+    bordersNo: ['Our borders stay closed.', 'We do not want your soldiers on our roads.', 'Not yet. Perhaps when we trust you more.'],
+    joinYes: ['Then the {a} will face us both!', 'We march against the {a}. Together!', 'Done. The {a} will regret their choices.'],
+    joinNo: ['That is your war, not ours.', 'We have no quarrel with the {a}.', 'We will not shed blood for your feud.'],
+    offerTech: ['Shall we trade what our scholars know?', 'We have learning to share, and learning we want.', 'A trade of knowledge, {me}?'],
+    offerMap: ['Our mapmakers want to see your charts. A trade?', 'Let us swap maps, and both see the world better.'],
+    offerBorders: ['Let our peoples pass freely through each other\'s lands.', 'Open your borders to us, and ours are open to you.'],
+    offerJoin: ['The {a} threaten us both. Join us against them!', 'March with us against the {a}, {me}.', 'Help us crush the {a}, and you will not regret it.'],
+    theyWarProvoked: ['Your soldiers stand on our land uninvited. We will drive them out!', 'You were warned to keep off our land. Now it is war.'],
     peaceYes: ['Very well. Let the fighting end.', 'Peace, then. The {them} will hold to it.', 'Enough blood. We accept.'],
     peaceNo: ['Peace? Not while we are winning.', 'Not today, {me}.', 'You will have to do better than that.'],
     allyYes: ['Together, then! The {them} stand with the {me}.', 'An alliance. Our foes should worry.', 'Gladly. Our banners fly as one.'],
@@ -97,12 +139,15 @@
       mood = LD.mood(g, pid, me);
       const st = G.relState(g, me, pid);
       chips.innerHTML = '';
-      chips.append(...[api.relChip(st, pid), (mood === 'war' && st === 'war') || (mood === 'ally' && st === 'ally') ? null : h('span', { class: 'chip', style: 'color:' + MOOD_COL[mood] }, MOOD_ICON[mood]), persona ? h('span', { class: 'chip', title: persona.desc }, persona.icon + ' ' + persona.name) : null, G.treacherous(g, pid) ? h('span', { class: 'chip bad' }, 'Treacherous') : null].filter(Boolean));
+      chips.append(...[api.relChip(st, pid), (mood === 'war' && st === 'war') || (mood === 'ally' && st === 'ally') ? null : h('span', { class: 'chip', style: 'color:' + MOOD_COL[mood] }, MOOD_ICON[mood]), persona ? h('span', { class: 'chip', title: persona.desc }, persona.icon + ' ' + persona.name) : null, G.bordersOpen && G.bordersOpen(g, me, pid) ? h('span', { class: 'chip', title: 'Your units may pass through each other\'s land.' }, '🚪 Open borders') : null, G.treacherous(g, pid) ? h('span', { class: 'chip bad' }, 'Treacherous') : null].filter(Boolean));
     };
     const btn = (label, fn, cls, dis, title) => h('button', { class: 'lead-opt' + (cls ? ' ' + cls : ''), disabled: !!dis, title: title || '', onclick: fn }, label);
     const farewell = () => btn('“' + fill(pickLine(L.later, seed()), vars) + '”', close, 'bye');
 
-    // the things you can say, Civ style
+    // the things you can say, Civ style: a main menu and a few sub-menus
+    const back = () => btn('‹ Back', talkOptions);
+    const techName = (pid2, t) => SL.techName ? SL.techName(g.players[pid2].faction, t) : SL.TECHS[t].name;
+    const sub = (title, items) => { opts.innerHTML = ''; paintChips(); opts.append(h('div', { class: 'lead-sub' }, title), ...items, back()); };
     const talkOptions = () => {
       opts.innerHTML = ''; paintChips();
       const mine = api.mine(), st = G.relState(g, me, pid), my = g.players[me];
@@ -111,48 +156,93 @@
         const can = k => G.canPropose(g, me, pid, k);
         if (st === 'war' || st === 'cease') {
           const c = can('peace');
-          for (const give of [0, 5, 10]) opts.append(btn(give ? '☮ “Let us make peace. Take ★' + give + ' as a token.”' : '☮ “Let us make peace.”', () => answer(G.propose(g, me, pid, 'peace', give, 0), 'peaceYes', 'peaceNo'), null, !c.ok || my.stars < give, c.why));
+          opts.append(btn('☮ Peace…', () => sub('Offer peace', [0, 5, 10].map(give => btn(give ? '☮ “Let us make peace. Take ★' + give + ' as a token.”' : '☮ “Let us make peace.”', () => propose('peace', give, 0, null, 'peaceYes', 'peaceNo'), null, my.stars < give))), null, !c.ok, c.why));
         }
-        if (st === 'peace') { const c = can('ally'); opts.append(btn('🤝 “Stand with us as allies.”' + (c.ok ? '' : '  (' + c.why + ')'), () => answer(G.propose(g, me, pid, 'ally', 0, 0), 'allyYes', 'allyNo'), null, !c.ok, c.why)); }
-        for (const amt of SL.DIPLO.TRIBUTE) opts.append(btn('💰 “Accept this gift of ★' + amt + '.”', () => { if (G.tribute(g, me, pid, amt)) { SL.sfx('coin'); speak(say('gift')); api.after(); talkOptions(); } }, null, my.stars < amt));
-        { const c = G.canPropose(g, me, pid, 'demand'); if (c.ok) for (const amt of SL.DIPLO.TRIBUTE) opts.append(btn('👑 “Pay us ★' + amt + ', or else.”', () => { const r = G.demand(g, me, pid, amt); if (!r) return; if (r.pending) { speak('…'); W.toast('Demand sent: ' + q.name + ' will answer on their turn.'); } else speak(say(r.accepted ? 'paid' : 'unpaid', { amt })); if (r.accepted) SL.sfx('coin'); api.after(); talkOptions(); })); }
+        if (st === 'peace') { const c = can('ally'); opts.append(btn('🤝 “Stand with us as allies.”' + (c.ok ? '' : '  (' + c.why + ')'), () => propose('ally', 0, 0, null, 'allyYes', 'allyNo'), null, !c.ok, c.why)); }
+        if (st === 'peace' && !G.bordersOpen(g, me, pid)) { const c = can('borders'); opts.append(btn('🚪 “Let our peoples pass freely.” (open borders)', () => propose('borders', 0, 0, null, 'bordersYes', 'bordersNo'), null, !c.ok, c.why)); }
+        if (st !== 'war') {
+          opts.append(btn('📜 Trade knowledge…', techMenu, null, !G.tradeTechs(g, me, pid).length && !G.tradeTechs(g, pid, me).length, 'Neither side has a technology the other can learn'));
+          opts.append(btn('🗺 “Let us share our maps.”', () => propose('map', 0, 0, null, 'mapYes', 'mapNo')));
+        }
+        const foes = g.players.filter(t => t.alive && t.id !== me && t.id !== pid && G.offerOk(g, { kind: 'joinwar', from: me, to: pid, target: t.id, give: 0 }));
+        if (foes.length && st !== 'war') opts.append(btn('⚔ Join us against…', () => sub('Ask them to join your war', foes.flatMap(t => [0, 5, 10].map(give => btn('⚔ “March with us against the ' + t.name + '.”' + (give ? ' (★' + give + ')' : ''), () => propose('joinwar', give, 0, { target: t.id }, 'joinYes', 'joinNo', { a: t.name }), null, my.stars < give))))));
+        opts.append(btn('💰 Gifts and tribute…', () => {
+          const items = SL.DIPLO.TRIBUTE.map(amt => btn('💰 “Accept this gift of ★' + amt + '.”', () => { if (G.tribute(g, me, pid, amt)) { SL.sfx('coin'); speak(say('gift')); api.after(); talkOptions(); } }, null, my.stars < amt));
+          const c = G.canPropose(g, me, pid, 'demand');
+          if (c.ok) for (const amt of SL.DIPLO.TRIBUTE) items.push(btn('👑 “Pay us ★' + amt + ', or else.”', () => { const r = G.demand(g, me, pid, amt); if (!r) return; if (r.pending) { speak('…'); W.toast('Demand sent: ' + q.name + ' will answer on their turn.'); } else speak(say(r.accepted ? 'paid' : 'unpaid', { amt })); if (r.accepted) SL.sfx('coin'); api.after(); talkOptions(); }));
+          sub('Gifts and tribute', items);
+        }));
         if (st !== 'war') opts.append(btn('⚔ “Your days are numbered.” (declare war)', confirmWar, 'danger'));
       } else opts.append(h('div', { class: 'dim', style: 'font-size:12px' }, 'You can only negotiate on your own turn.'));
       opts.append(farewell());
     };
     const confirmWar = () => {
-      const st = G.relState(g, me, pid);
+      const st = G.relState(g, me, pid), tres = G.trespassers ? G.trespassers(g, me, pid).length : 0;
       opts.innerHTML = '';
-      opts.append(h('div', { class: 'bad', style: 'font-size:13px' }, (st === 'peace' || st === 'ally' ? 'Break your treaty with ' : 'End the truce with ') + q.name + '? Other factions will distrust you for a while.'),
+      opts.append(h('div', { class: tres ? 'dim' : 'bad', style: 'font-size:13px' }, tres ? 'Their troops are on your land without leave: declaring war now is justified, and will not mark you as treacherous.' : (st === 'peace' || st === 'ally' ? 'Break your treaty with ' : 'End the truce with ') + q.name + '? Other factions will distrust you for a while.'),
         btn('⚔ Declare war', () => { G.declareWar(g, me, pid); SL.sfx('war'); speak(say('warOnThem')); api.after(); talkOptions(); }, 'danger'),
         btn('Not yet', talkOptions));
     };
-    const answer = (res, yesKey, noKey) => {
-      if (!res) { W.toast('Not possible right now'); return; }
-      if (res.pending) { speak('We will think on it, and answer on our turn.'); }
-      else { speak(say(res.accepted ? yesKey : noKey)); if (res.accepted) SL.sfx('diplo'); }
-      api.after(); talkOptions();
+    // knowledge: pick what you want from them, then what you give for it
+    const techMenu = () => {
+      const theirs = G.tradeTechs(g, pid, me).slice(0, 8), ours = G.tradeTechs(g, me, pid).slice(0, 8), my = g.players[me];
+      const items = theirs.map(t => btn('📜 “Teach us ' + techName(me, t) + '…”', () => {
+        const price = Math.max(2, Math.round(G.techCost(g, me, t) * 0.8));
+        sub('What do you offer for ' + techName(me, t) + '?', [
+          ...ours.slice(0, 5).map(o => btn('🔁 “…and we will teach you ' + techName(pid, o) + '.”', () => propose('tech', 0, 0, { gt: o, at: t }, 'techYes', 'techNo'))),
+          btn('💰 “…for ★' + price + '.”', () => propose('tech', price, 0, { at: t }, 'techYes', 'techNo'), null, my.stars < price),
+          btn('🙏 “…as a favour between friends.”', () => propose('tech', 0, 0, { at: t }, 'techYes', 'techNo')),
+        ]);
+      }));
+      for (const o of ours.slice(0, 5)) { const price = Math.max(2, Math.round(G.techCost(g, pid, o) * 0.7)); items.push(btn('📖 “We will teach you ' + techName(pid, o) + ' for ★' + price + '.”', () => propose('tech', 0, price, { gt: o }, 'techYes', 'techNo')), btn('🎁 “Learn ' + techName(pid, o) + ' from us, as a gift.”', () => propose('tech', 0, 0, { gt: o }, 'techYes', 'techNo'))); }
+      sub('Trade knowledge', items);
     };
-
+    // send a proposal; a counter-offer gets its own little exchange
+    const propose = (kind, give, ask, ex, yesKey, noKey, extra) => {
+      const res = G.propose(g, me, pid, kind, give, ask, ex);
+      if (!res) { W.toast('Not possible right now'); return; }
+      if (res.pending) { speak('We will think on it, and answer on our turn.'); api.after(); talkOptions(); return; }
+      if (res.accepted) { speak(say(yesKey, extra)); SL.sfx('diplo'); api.after(); talkOptions(); return; }
+      const ct = res.counter;
+      if (ct) {
+        const more = ct.give - give, less = ask - ct.ask;
+        speak(more > 0 ? say('counter', { amt: ct.give }) : say('counterAsk', { amt: ct.ask }));
+        opts.innerHTML = ''; paintChips();
+        opts.append(btn('✅ “Agreed.” (' + (more > 0 ? 'you pay ★' + ct.give : 'you ask only ★' + ct.ask) + ')', () => propose(kind, ct.give, ct.ask, ex, yesKey, noKey, extra), 'gold', g.players[me].stars < ct.give),
+          btn('❌ “No deal.”', () => { speak(say('later')); talkOptions(); }));
+        api.after(); return;
+      }
+      speak(say(noKey, extra)); api.after(); talkOptions();
+    };
     // what opens the screen
     if (o.mode === 'meet') bubble.textContent = '“' + fill(pickLine(L.meet[f.cat] || L.meet.tribe, seed()), vars) + '”';
-    else if (o.mode === 'war') { const betray = o.was === 'peace' || o.was === 'ally'; bubble.textContent = '“' + say(betray ? 'theyWarBetray' : 'theyWar') + '”'; }
+    else if (o.mode === 'war') { const betray = o.was === 'peace' || o.was === 'ally'; bubble.textContent = '“' + say(o.provoked ? 'theyWarProvoked' : betray ? 'theyWarBetray' : 'theyWar') + '”'; }
     else if (o.mode === 'offer') {
-      const of = o.offer, key = of.kind === 'ally' ? 'offerAlly' : of.kind === 'demand' ? 'offerDemand' : 'offerPeace';
-      bubble.textContent = '“' + say(key, { amt: of.ask }) + '”';
+      const of = o.offer, key = { ally: 'offerAlly', demand: 'offerDemand', tech: 'offerTech', map: 'offerMap', borders: 'offerBorders', joinwar: 'offerJoin' }[of.kind] || 'offerPeace';
+      bubble.textContent = '“' + say(key, { amt: of.ask, a: of.target != null && g.players[of.target] ? g.players[of.target].name : '' }) + '”';
     } else {
       const p = persona && L.persona[q.persona];
-      const g1 = fill(pickLine(L.greet[mood], seed()), vars), g2 = p && mood !== 'war' ? ' ' + pickLine(p, seed()) : '';
-      bubble.textContent = '“' + g1 + g2 + '”';
+      const g1 = fill(pickLine(L.greet[mood], seed()), vars), g2 = p && mood !== 'war' ? ' ' + fill(pickLine(p, seed()), vars) : '';
+      // the strongest thing they remember about you
+      const m = G.memories ? G.memories(g, pid, me).find(x => x.w >= 1.2 && L.mem[x.k]) : null;
+      const g3 = m ? ' ' + fill(pickLine(L.mem[m.k], seed()), Object.assign({}, vars, { a: m.a || '' })) : '';
+      bubble.textContent = '“' + g1 + g3 + g2 + '”';
     }
     // offers and wars get their own answers first
     if (o.mode === 'offer') {
       const of = o.offer, my = g.players[me];
-      const terms = of.kind === 'demand' ? null : [of.give ? 'They add ★' + of.give + '.' : null, of.ask ? 'They ask for ★' + of.ask + '.' : null].filter(Boolean).join(' ');
+      const tn = (pid2, t) => SL.techName ? SL.techName(g.players[pid2].faction, t) : SL.TECHS[t].name;
+      const terms = of.kind === 'demand' ? null : [
+        of.kind === 'tech' && of.gt ? 'They teach you ' + tn(me, of.gt) + '.' : null,
+        of.kind === 'tech' && of.at ? 'They want to learn ' + tn(pid, of.at) + '.' : null,
+        of.kind === 'map' ? 'You both see everything the other has explored.' : null,
+        of.kind === 'borders' ? 'Your units may enter each other\'s land at peace without giving offence.' : null,
+        of.kind === 'joinwar' && g.players[of.target] ? 'You declare war on the ' + g.players[of.target].name + '.' : null,
+        of.give ? 'They add ★' + of.give + '.' : null, of.ask ? 'They ask for ★' + of.ask + '.' : null].filter(Boolean).join(' ');
       const reply = yes => {
         const r = G.respond(g, of.id, yes);
         if (of.kind === 'demand') speak(say(yes && r && r.accepted ? 'youPaid' : 'youRefused'));
-        else if (yes && r && r.accepted) { speak(say('youAccept')); W.toast(of.kind === 'ally' ? '🤝 Allied with ' + q.name : '☮ Peace with ' + q.name); }
+        else if (yes && r && r.accepted) { speak(say('youAccept')); W.toast({ ally: '🤝 Allied with ' + q.name, tech: '📜 Knowledge traded with ' + q.name, map: '🗺 Maps shared with ' + q.name, borders: '🚪 Borders opened with ' + q.name, joinwar: '⚔ You joined ' + q.name + '\'s war' }[of.kind] || '☮ Peace with ' + q.name); }
         else if (yes) speak('The terms can no longer be met. Another time.');
         else speak(say('youDecline'));
         api.after(); opts.innerHTML = ''; paintChips(); opts.append(farewell());

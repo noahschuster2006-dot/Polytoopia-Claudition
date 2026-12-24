@@ -944,9 +944,10 @@
             if (sk && sk.fx && this.fxOn && Math.random() < 0.04) this.particles.push(Object.assign(A.fxSpawn(sk.fx, cx, gy, 1, sk.aura), { world: true }));
           }
           if (moveSet && moveSet.has(i)) {
-            const b = Math.sin(t * 4 - (x + y) * 0.7);
-            ctx.globalAlpha = 0.2 + b * 0.06; A.poly(ctx, A.diamond(cx, gy, hw - 3, hh - 1.5), '#ffffff');
-            ctx.globalAlpha = 0.9; A.ell(ctx, cx, gy - 1 - b * 1.2, 5.5 + b * 0.6, 2.8 + b * 0.3, '#ffffff'); ctx.globalAlpha = 1;
+            // orange: land of a faction you have no open-borders treaty with (they may take it as an act of war)
+            const b = Math.sin(t * 4 - (x + y) * 0.7), mc = this.moves.get(i).trespass != null ? '#ffa040' : '#ffffff';
+            ctx.globalAlpha = 0.2 + b * 0.06; A.poly(ctx, A.diamond(cx, gy, hw - 3, hh - 1.5), mc);
+            ctx.globalAlpha = 0.9; A.ell(ctx, cx, gy - 1 - b * 1.2, 5.5 + b * 0.6, 2.8 + b * 0.3, mc); ctx.globalAlpha = 1;
           }
           // explored land outside current sight is dimmed: it may hide enemies
           if (live && !live[i]) { ctx.globalAlpha = 0.2; A.poly(ctx, [cx - hw, gy, cx, gy - hh, cx + hw, gy, cx + hw, gy + A.DEPTH, cx, gy + hh + A.DEPTH, cx - hw, gy + A.DEPTH], '#0c1628'); ctx.globalAlpha = 1; }

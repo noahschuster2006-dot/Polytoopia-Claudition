@@ -278,6 +278,9 @@
     for (const o of g.units) if (G.enemy(g, o.owner, u.owner) && !G.hidden(g, u.owner, o)) for (const [a, b] of U.area(o.x, o.y, 1, w, h)) enemyNear[b * w + a] = 1;
     const best = new Float32Array(w * h).fill(-1);
     const start = u.y * w + u.x;
+    // at peace or in a truce, entering another faction's land without an open-borders treaty is trespassing:
+    // allowed, but marked so the player is warned (and the owner may take it as an act of war)
+    const closed = u.owner >= 0 && G.closedTo ? g.players.map(q => q.id !== u.owner && G.closedTo(g, u.owner, q.id)) : null;
     best[start] = s.mv;
     const q = [[u.x, u.y, s.mv, null]];
     const prev = {};
@@ -327,7 +330,10 @@
         }
       }
     }
-    for (const [i, v] of out) { const path = []; let k = i; while (k !== start && k !== undefined) { path.unshift([k % w, Math.floor(k / w)]); k = prev[k]; } v.path = path; }
+    for (const [i, v] of out) {
+      const path = []; let k = i; while (k !== start && k !== undefined) { path.unshift([k % w, Math.floor(k / w)]); k = prev[k]; } v.path = path;
+      if (closed) { const t = g.map.tiles[i]; if (G.isLand(t) && t.terr >= 0) { const to = G.terrOwner(g, t); if (to >= 0 && closed[to]) v.trespass = to; } }
+    }
     return out;
   };
 
@@ -336,6 +342,7 @@
     if (!tg) return null;
     const wasAttacked = u.attacked;
     const path = [[u.x, u.y], ...tg.path];
+    const fromOwner = G.terrOwner(g, G.T(g, u.x, u.y));
     for (const [px, py] of tg.path) {
       u.x = px; u.y = py;
       G.reveal(g, u.owner, px, py, G.stats(g, u).vision);
@@ -352,6 +359,8 @@
     u.hp = Math.min(u.hp, s.maxHp);
     G.reveal(g, u.owner, x, y, s.vision);
     const res = { path, trample: [] };
+    // crossing into land without leave (walking about inside it is no fresh offence)
+    if (tg.trespass != null && G.trespass && fromOwner !== tg.trespass) { G.trespass(g, u.owner, tg.trespass, x, y); res.trespass = tg.trespass; }
     if (s.ab.has('trample')) {
       for (const o of g.units.slice()) if (G.enemy(g, o.owner, u.owner) && U.dist(o.x, o.y, u.x, u.y) === 1) {
         o.hp -= 2; res.trample.push({ id: o.id, dmg: 2, x: o.x, y: o.y });
@@ -508,6 +517,7 @@
     const i = g.units.indexOf(victim);
     if (i < 0) return;
     const vdef = SL.UNITS[victim.type], vs = G.stats(g, victim);
+    if (vdef.champion && killer && killer.owner >= 0 && victim.owner >= 0 && G.remember && !(vs.ab.has('rebirth') && !victim.reborn)) G.remember(g, victim.owner, killer.owner, 'slew', vdef.name, -4);
     // a unit with Rebirth that falls in battle rises again in one of its cities, once
     if (vs.ab.has('rebirth') && !victim.reborn && victim.hp <= 0 && victim.owner >= 0) {
       const home = g.cities.filter(c => c.owner === victim.owner).sort((a, b) => (b.capital - a.capital) || (b.level - a.level))
@@ -808,6 +818,7 @@
     } else {
       c = G.city(g, t.city);
       const prev = c.owner;
+      if (G.remember) G.remember(g, prev, u.owner, 'took', c.name, -5);
       c.owner = u.owner; c.pending = [];
       // the old owner's own halls are torn down; the new owner keeps the common buildings
       for (const k of Object.keys(c.upgrades)) if ((k.startsWith('fb:') || k.startsWith('sig:')) && k.slice(k.indexOf(':') + 1) !== p.faction) delete c.upgrades[k];
@@ -951,7 +962,7 @@
     } else if (id === 'clear') { t.t = 'field'; p.stars += 2; }
     else if (id === 'grow') { t.t = 'forest'; }
     else if (id === 'road') { t.road = true; }
-    else if (id === 'wall') { t.wall = pid; }
+    else if (id === 'wall') { t.wall = pid; if (G.remember) { const near = new Set(); for (const [a, b] of U.neighbors(x, y, g.map.w, g.map.h)) { const o = G.terrOwner(g, G.T(g, a, b)); if (o >= 0 && o !== pid) near.add(o); } for (const o of near) G.remember(g, o, pid, 'walled', null, -1); } }
     else {
       const d = SL.BUILDINGS[id];
       t.imp = id;

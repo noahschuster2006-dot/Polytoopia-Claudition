@@ -113,6 +113,11 @@
         const t = G.attackTargets(g, u).find(o => o.x === x && o.y === y);
         if (t) return doAttack(u, t);
         const mv = G.moveTargets(g, u).get(y * g.map.w + x);
+        if (mv && mv.trespass != null && G.terrOwner(g, G.T(g, u.x, u.y)) !== mv.trespass) {
+          // crossing into land without an open-borders treaty: allowed, but they may take it as an act of war
+          const q = g.players[mv.trespass];
+          return W.confirm('⚠ Enter ' + q.name + ' land? You have no open-borders treaty with the ' + q.name + ': they could take it as an act of war.', () => doMove(u, x, y));
+        }
         if (mv) return doMove(u, x, y);
       }
     }
@@ -175,7 +180,7 @@
       for (const a of G.unitActions(g, u)) {
         acts.append(h('button', { class: 'act', disabled: !a.ok, title: a.tech && !G.has(g, u.owner, a.tech) ? 'Requires ' + SL.techName(g.players[u.owner].faction, a.tech) : '', onclick: () => doUnitAction(u, a) }, a.name, a.cost ? h('span', { class: 'c' }, '★' + a.cost) : null));
       }
-      const hint = !u.moved || !u.attacked ? (view.attacks.length ? 'Tap a red ring to attack. Labels show the damage you deal and (↩) the damage you take back.' : (view.moves && view.moves.size ? 'Tap a white dot to move.' : '')) : 'This unit has finished its turn.';
+      const hint = !u.moved || !u.attacked ? (view.attacks.length ? 'Tap a red ring to attack. Labels show the damage you deal and (↩) the damage you take back.' : (view.moves && view.moves.size ? 'Tap a white dot to move. Orange dots are another faction\'s land: entering without an open-borders treaty may be taken as an act of war.' : '')) : 'This unit has finished its turn.';
       body.append(acts, h('div', { class: 'dim', style: 'font-size:12px' }, hint));
     } else if (u.owner < 0) {
       body.append(h('div', { class: 'dim', style: 'font-size:12px' }, def.water ? 'A sea monster. ' : '', 'Monsters guard their lair and attack anything nearby. Slay it for ★' + (def.bounty || 2) + '.'));
@@ -387,8 +392,11 @@
       else if (e.type === 'eliminated') { W.toast('☠ ' + g.players[e.pid].name + ' has been destroyed!'); }
       else if (e.type === 'capture' && e.prev === humanView && !human) { W.toast('⚠ ' + G.city(g, e.city).name + ' was captured by ' + g.players[e.owner].name + '!'); }
       else if (e.type === 'contact' && (e.a === humanView || e.b === humanView)) { const o = g.players[e.a === humanView ? e.b : e.a]; SL.sfx('diplo'); W.toast('🕊 You met ' + o.name + ': a ' + SL.DIPLO.CEASE + '-turn truce begins, then peace unless someone breaks it.'); if (g.flags.diplomacy && !o.human) queueTalk({ pid: o.id, mode: 'meet' }); }
-      else if (e.type === 'war' && e.b === humanView) { SL.sfx('war'); W.toast('⚔ ' + g.players[e.a].name + ' declared war on you' + (e.was === 'peace' || e.was === 'ally' ? ', breaking your treaty!' : '!')); if (!g.players[e.a].human) queueTalk({ pid: e.a, mode: 'war', was: e.was }); }
+      else if (e.type === 'war' && e.b === humanView) { SL.sfx('war'); W.toast('⚔ ' + g.players[e.a].name + ' declared war on you' + (e.was === 'peace' || e.was === 'ally' ? ', breaking your treaty!' : '!')); if (!g.players[e.a].human) queueTalk({ pid: e.a, mode: 'war', was: e.was, provoked: e.provoked }); }
       else if (e.type === 'war' && e.a !== humanView && G.relState(g, humanView, e.b) === 'ally') W.toast('⚔ ' + g.players[e.a].name + ' attacked your ally ' + g.players[e.b].name + '.');
+      else if (e.type === 'trespass' && e.b === humanView) { SL.sfx('alarm'); W.toast('⚠ ' + g.players[e.a].name + ' troops crossed into your land without an open-borders treaty. You may declare war on them without being called treacherous.'); view.ring && view.ring(e.x, e.y, '#ff8a2a', 3); }
+      else if (e.type === 'trespass' && e.a === humanView) W.toast('⚠ You crossed into ' + g.players[e.b].name + ' land without leave. They may take it as an act of war.');
+      else if (e.type === 'deal' && (e.offer.from === humanView || e.offer.to === humanView) && e.offer.kind === 'map') view.dirty && (view.dirty = true);
       else if (e.type === 'truceEnd' && (e.a === humanView || e.b === humanView)) W.toast('☮ Your truce with ' + g.players[e.a === humanView ? e.b : e.a].name + ' has settled into peace.');
       else if (e.type === 'diplo' && (e.s === 'peace' || e.s === 'ally') && (e.a === humanView || e.b === humanView) && !human) W.toast((e.s === 'ally' ? '🤝 Alliance with ' : '☮ Peace with ') + g.players[e.a === humanView ? e.b : e.a].name + '!');
       else if (e.type === 'tribute' && e.to === humanView) { SL.sfx('coin'); W.toast('💰 ' + g.players[e.from].name + ' sent you ' + e.amt + ' stars.'); }
@@ -674,7 +682,7 @@
     if ((g.offers || []).some(o => o.to === humanView)) return showOffers();
     const t = talkQ.shift(); if (!t) return;
     if (!g.players[t.pid].alive) return flushTalk();
-    talkTo(t.pid, t.mode, { was: t.was });
+    talkTo(t.pid, t.mode, { was: t.was, provoked: t.provoked });
   }
   GUI.talkTo = talkTo;
   function showOffers() {

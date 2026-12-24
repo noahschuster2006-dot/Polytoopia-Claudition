@@ -625,3 +625,4 @@ body.scaled #wiki { zoom: var(--ts); }
 @media (max-width: 760px) { .mbox.leader { flex-direction: column; } .lead-stage canvas { width: 100% !important; height: auto !important; } }
 /* while a leader is speaking, toasts move to the bottom so they never cover the leader's name */
 body:has(#modal:not(.hidden) .mbox.leader) #toasts { top: auto; bottom: 22px; flex-direction: column-reverse; }
+.lead-sub { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; opacity: .7; margin: 2px 2px 0; }

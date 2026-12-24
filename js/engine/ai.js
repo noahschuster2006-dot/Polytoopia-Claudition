@@ -48,16 +48,33 @@
     hard:   { smart: 0.88, focus: 3, retreat: 0.5, danger: 1.1, plan: true, coord: false, finish: 3 },
     crazy:  { smart: 1, focus: 4, retreat: 0.5, danger: 1.3, plan: true, coord: true, finish: 4 },
   };
-  // personalities shape what an AI wants; any faction can roll any of them
+  // Every faction's fixed personality (SL.FACTION_PERSONA) drives what its AI wants, strongly:
+  // army/def/eco/wonder/tech/faith/explore/plunder/walls scale spending and goals; peace/war/honour/trade/greed/
+  // loyal/grudge/ally/border shape diplomacy; naval adds to the faction's love of the sea; merc sells its sword.
+  const P = (o) => Object.assign({ army: 1, agg: 0, eco: 1, def: 1, wonder: 1, peace: 0, war: 0, mil: 0, honour: 0.7, trade: 1, greed: 0.4, tech: 1, explore: 1, naval: 0, faith: 1, border: 1, loyal: 0.6, grudge: 1, ally: 0.2, plunder: 1, walls: 1, merc: 0 }, o);
   AI.PERSONA = {
-    rusher:   { army: 1.5, agg: 0.3, eco: 0.9, def: 0.8, wonder: 0.6, peace: -0.45, war: 0.6, mil: 3 },
-    turtle:   { army: 1.1, agg: -0.25, eco: 1.0, def: 2.5, wonder: 1.0, peace: 0.35, war: -0.5, mil: 0 },
-    builder:  { army: 0.85, agg: -0.15, eco: 1.25, def: 1.2, wonder: 1.8, peace: 0.5, war: -0.3, mil: -1 },
-    balanced: { army: 1, agg: 0, eco: 1, def: 1, wonder: 1, peace: 0, war: 0, mil: 0 },
+    conqueror: P({ army: 1.7, agg: 0.4, eco: 0.85, def: 0.8, wonder: 0.5, peace: -0.65, war: 0.9, mil: 3, honour: 0.35, trade: 0.3, greed: 1, tech: 0.9, faith: 0.6, border: 0.7, loyal: 0.5, ally: -0.2, plunder: 1, walls: 0.6 }),
+    raider:    P({ army: 1.45, agg: 0.3, eco: 0.9, def: 0.7, wonder: 0.5, peace: 0.1, war: 0.6, mil: 2, honour: 0.5, trade: 0.5, greed: 0.7, tech: 0.9, explore: 1.25, naval: 0.2, faith: 0.6, border: 0.5, grudge: 0.8, ally: 0, plunder: 2.2, walls: 0.5 }),
+    guardian:  P({ army: 1.05, agg: -0.4, def: 3, wonder: 1.1, peace: 0.4, war: -0.8, honour: 0.95, trade: 0.6, greed: 0.1, explore: 0.7, border: 1.7, loyal: 0.9, grudge: 1.3, ally: 0.2, plunder: 0.5, walls: 2.4 }),
+    builder:   P({ army: 0.8, agg: -0.25, eco: 1.45, def: 1.2, wonder: 2.3, peace: 0.6, war: -0.45, mil: -1, honour: 0.85, trade: 1.1, greed: 0.2, tech: 1.15, explore: 1.05, border: 0.8, loyal: 0.7, grudge: 0.9, ally: 0.3, plunder: 0.6, walls: 1.2 }),
+    merchant:  P({ army: 0.85, agg: -0.2, eco: 1.35, def: 1.1, wonder: 1.3, peace: 0.65, war: -0.45, mil: -1, honour: 0.75, trade: 2, greed: 0.5, tech: 1.05, explore: 1.15, naval: 0.15, faith: 0.8, border: 0.3, grudge: 0.7, ally: 0.4, plunder: 0.8, walls: 0.9 }),
+    scholar:   P({ army: 0.85, agg: -0.2, eco: 1.15, def: 1.35, wonder: 1.4, peace: 0.5, war: -0.45, mil: -1, honour: 0.85, trade: 1.5, greed: 0.2, tech: 1.9, faith: 1.1, border: 0.9, loyal: 0.7, grudge: 0.9, ally: 0.3, plunder: 0.6, walls: 1.3 }),
+    explorer:  P({ army: 1, eco: 1.1, def: 0.9, wonder: 0.9, peace: 0.3, war: -0.1, trade: 1.3, greed: 0.3, explore: 2, naval: 0.1, faith: 0.8, border: 0.4, grudge: 0.8, plunder: 1.2, walls: 0.7 }),
+    zealot:    P({ army: 1.3, agg: 0.15, def: 1.25, wonder: 1.4, peace: -0.2, war: 0.4, mil: 1, trade: 0.4, greed: 0.5, tech: 0.95, faith: 2.4, border: 1.3, loyal: 0.8, grudge: 1.6, ally: 0, plunder: 0.8, walls: 1.1 }),
+    schemer:   P({ army: 1.15, agg: 0.1, eco: 1.1, peace: 0.45, war: 0.45, mil: 1, honour: 0.1, trade: 1.3, greed: 0.8, faith: 0.8, border: 0.8, loyal: 0.2, grudge: 1.1, ally: 0.3, walls: 0.8, merc: 1 }),
+    oathkeeper:P({ army: 1.15, agg: -0.1, def: 1.6, wonder: 1.1, peace: 0.35, war: -0.15, mil: 0.5, honour: 1, trade: 0.8, greed: 0.1, explore: 0.9, faith: 1.1, loyal: 1, grudge: 1.8, ally: 0.5, plunder: 0.6, walls: 1.3 }),
+    seafarer:  P({ army: 1.1, agg: 0.05, eco: 1.1, peace: 0.2, war: 0.15, trade: 1.2, explore: 1.3, naval: 0.45, faith: 0.8, border: 0.6, grudge: 0.9, plunder: 1.2, walls: 0.7 }),
+    hermit:    P({ army: 1, agg: -0.45, eco: 1.15, def: 2.3, wonder: 1.2, peace: 0.45, war: -0.7, honour: 0.9, trade: 0.3, greed: 0.1, tech: 1.05, explore: 0.6, faith: 1.1, border: 2.2, loyal: 0.5, grudge: 1.4, ally: -0.6, plunder: 0.5, walls: 2 }),
+    // older saved games
+    rusher:   P({ army: 1.5, agg: 0.3, eco: 0.9, def: 0.8, wonder: 0.6, peace: -0.45, war: 0.6, mil: 3 }),
+    turtle:   P({ army: 1.1, agg: -0.25, def: 2.5, peace: 0.35, war: -0.5, walls: 2 }),
+    balanced: P({}),
   };
   const skillOf = (g, pid) => AI.SKILL[g.players[pid].skill || g.difficulty] || AI.SKILL.normal;
   const persOf = (g, pid) => AI.PERSONA[g.players[pid].persona] || AI.PERSONA.balanced;
   const aggOf = (g, pid) => U.clamp(G.F(g, pid).ai.agg + persOf(g, pid).agg, 0, 1);
+  const navOf = (g, pid) => U.clamp(G.F(g, pid).ai.naval + persOf(g, pid).naval, 0, 1.3);
+  const isWarlike = (g, pid) => ['conqueror', 'rusher'].includes(g.players[pid].persona);
 
   function pickReward(g, c, pid) {
     const lvl = c.pending[0], opts = SL.LEVEL_REWARDS[lvl], f = G.F(g, pid);
@@ -65,9 +82,9 @@
     const r = G.rand(g);
     switch (lvl) {
       case 2: return r < 0.75 ? 'workshop' : (r < 0.9 ? 'granary' : 'explorer');
-      case 3: return threat || (g.players[pid].persona === 'turtle' && r < 0.6) ? 'walls' : (r < 0.5 ? 'treasury' : 'watchtower');
+      case 3: return threat || (persOf(g, pid).walls >= 1.5 && r < 0.7) ? 'walls' : (r < 0.5 * persOf(g, pid).eco ? 'treasury' : 'watchtower');
       case 4: return r < 0.45 ? 'borders' : (r < 0.8 ? 'growth' : 'academy');
-      default: return aggOf(g, pid) > 0.55 || threat ? 'super' : (r < 0.5 ? 'park' : 'citadel');
+      default: return aggOf(g, pid) > 0.55 || threat || persOf(g, pid).army >= 1.4 ? 'super' : (r < 0.5 ? 'park' : 'citadel');
     }
   }
   function pickPromo(g, u) {
@@ -106,9 +123,9 @@
     g.map.tiles.forEach((t, i) => {
       const x = i % w, y = (i / w) | 0;
       if (!G.explored(g, pid, x, y)) return;
-      if (t.village) out.push([x, y, 34 + f.ai.exp * 12]);
-      else if (t.ruin) out.push([x, y, 18]);
-      else if (t.camp && s.atk > 0) out.push([x, y, 16 + agg * 6]);
+      if (t.village) out.push([x, y, (34 + f.ai.exp * 12) * (0.7 + 0.3 * pers.explore)]);
+      else if (t.ruin) out.push([x, y, 18 * (0.6 + 0.4 * pers.explore)]);
+      else if (t.camp && s.atk > 0) out.push([x, y, (16 + agg * 6) * (0.6 + 0.4 * pers.plunder)]);
       else if (t.city >= 0) {
         const c = G.city(g, t.city);
         if (c.owner >= 0 && G.enemy(g, c.owner, pid)) {
@@ -129,7 +146,7 @@
     let frontier = 0;
     for (let i = 0; i < g.map.tiles.length && frontier < 40; i += 1 + ((G.rand(g) * 3) | 0)) {
       const x = i % w, y = (i / w) | 0;
-      if (!G.explored(g, pid, x, y) && U.neighbors(x, y, w, g.map.h).some(([a, b]) => G.explored(g, pid, a, b))) { out.push([x, y, 12]); frontier++; }
+      if (!G.explored(g, pid, x, y) && U.neighbors(x, y, w, g.map.h).some(([a, b]) => G.explored(g, pid, a, b))) { out.push([x, y, 12 * pers.explore]); frontier++; }
     }
     // defend threatened cities
     for (const c of myCities) {
@@ -148,7 +165,11 @@
     if (here && here.owner === pid && g.units.some(o => G.enemy(g, o.owner, pid) && U.dist(o.x, o.y, u.x, u.y) <= 2) && s.def >= 1 && !G.attackTargets(g, u).length) {
       if (G.rand(g) < 0.85) return null;
     }
-    if (G.rand(g) > smart) { const arr = [...targets.values()]; return arr[(G.rand(g) * arr.length) | 0]; }
+    if (G.rand(g) > smart) { // a careless move, but not a careless provocation
+      const all = [...targets.values()], arr = all.filter(t => t.trespass == null);
+      if (!arr.length) return null;
+      return arr[(G.rand(g) * arr.length) | 0];
+    }
     const gl = goals(g, u, pid);
     if (!gl.length) return null;
     const fromMe = field(g, u, [[u.x, u.y]]);
@@ -162,9 +183,16 @@
     if (!bestG) return null;
     const toG = field(g, u, [bestG]);
     let best = null, bs = toG[u.y * w + u.x] - 0.01;
+    // stepping onto land with no leave to enter provokes its owner: only those spoiling for a fight do it lightly
+    const pen = {};
+    for (const tg of targets.values()) if (tg.trespass != null && pen[tg.trespass] == null) {
+      const q = tg.trespass, pp = persOf(g, pid), spoiling = (pp.war > 0.3 && ratio(g, pid, q) > 1.25) || (g.players[pid].aimem && g.players[pid].aimem.target === q);
+      pen[q] = spoiling ? 0.5 : 4 + pp.honour * 5;
+    }
     for (const tg of targets.values()) {
       const i = tg.y * w + tg.x;
       let sc = toG[i];
+      if (tg.trespass != null) sc += pen[tg.trespass];
       const t = g.map.tiles[i];
       if (t.village || (t.city >= 0 && G.city(g, t.city).owner !== pid)) sc -= 3;
       if (t.t === 'forest' || t.t === 'mountain') sc -= 0.3;
@@ -180,7 +208,7 @@
   const oathKind = (g, pid) => { const p = g.players[pid]; if (p.oath != null || !SL.oathOf) return null; const o = SL.oathIn(g, p.faction); return o ? o.kind : null; };
   const OATH_TECH = { farms: ['farming', 6], mines: ['mining', 6], shrines: ['rites', 6], ports: ['fishing', 5], walls: ['wallcraft', 12], roads: ['roads', 5] };
   function techValue(g, pid, tech) {
-    const T = SL.TECHS[tech], f = G.F(g, pid), w = g.map.w;
+    const T = SL.TECHS[tech], f = G.F(g, pid), w = g.map.w, pers = persOf(g, pid), nav = navOf(g, pid);
     let v = 0;
     const own = g.map.tiles.filter(t => G.terrOwner(g, t) === pid && t.city < 0);
     const cnt = pred => own.filter(pred).length;
@@ -194,21 +222,21 @@
       case 'leadership': case 'conquest': v += 2 + f.ai.agg * 3; break;
       case 'espionage': case 'mechanics': case 'siegecraft': case 'alchemy': case 'aeronautics': v += 1.5 + f.ai.agg * 2; break;
       case 'steelworking': v += 2 + f.ai.agg * 2 + g.units.filter(u => u.owner === pid).length * 0.3; break;
-      case 'commerce': v += cnt(t => t.imp === 'market') * 2; break;
+      case 'commerce': v += cnt(t => t.imp === 'market') * 2 + (pers.trade - 1) * 2; break;
       case 'herbalism': v += 2 + g.units.filter(u => u.owner === pid).length * 0.2; break;
       case 'granaries': v += myC.length * 2.2; break;
-      case 'theology': v += Math.min(4, cnt(t => t.imp === 'shrine')) * 2; break;
+      case 'theology': v += Math.min(4, cnt(t => t.imp === 'shrine')) * 2 + (pers.faith - 1) * 2; break;
       case 'festivals': v += myC.filter(c => c.level >= 3).length * 2; break;
-      case 'fortification': v += 1 + myC.filter(c => c.walls).length; break;
-      case 'wallcraft': v += 0.5 + Math.min(4, g.units.filter(o => o.owner !== pid && o.owner >= 0 && G.enemy(g, o.owner, pid) && myC.some(c => U.dist(c.x, c.y, o.x, o.y) <= 4)).length) * 1.2 + (persOf(g, pid).def > 2 ? 1.5 : 0); break;
+      case 'fortification': v += (1 + myC.filter(c => c.walls).length) * Math.max(0.6, pers.def * 0.6); break;
+      case 'wallcraft': v += 0.5 + Math.min(4, g.units.filter(o => o.owner !== pid && o.owner >= 0 && G.enemy(g, o.owner, pid) && myC.some(c => U.dist(c.x, c.y, o.x, o.y) <= 4)).length) * 1.2 + (pers.walls - 1) * 2.5; break;
       case 'woodcraft': v += cnt(t => t.t === 'forest') * 0.3 + 1; break;
       case 'wildlore': v += 1 + g.units.filter(u => u.owner === pid && G.stats(g, u).rng >= 2).length; break;
-      case 'shipwright': case 'admiralty': case 'broadsides': v += f.ai.naval * 4; break;
+      case 'shipwright': case 'admiralty': case 'broadsides': v += nav * 4; break;
       case 'pearldiving': v += Math.min(4, cnt(t => t.imp === 'port')) * 2; break;
-      case 'tidemastery': v += f.ai.naval * 2.5; break;
+      case 'tidemastery': v += nav * 2.5; break;
       case 'gathering': v += cnt(t => t.res === 'fruit') * 3; break;
       case 'hunting': v += cnt(t => t.res === 'game') * 3; break;
-      case 'fishing': v += cnt(t => t.res === 'fish') * 3 + cnt(t => t.t === 'water') * 0.3 + f.ai.naval * 3; break;
+      case 'fishing': v += cnt(t => t.res === 'fish') * 3 + cnt(t => t.t === 'water') * 0.3 + nav * 3; break;
       case 'farming': v += cnt(t => t.res === 'crop') * 4; break;
       case 'mining': v += cnt(t => t.res === 'ore') * 4; break;
       case 'climbing': v += cnt(t => t.t === 'mountain') * 0.8 + 1; break;
@@ -219,19 +247,19 @@
       case 'smithing': v += 5 + f.ai.agg * 3 + cnt(t => t.imp === 'mine') * 3; break;
       case 'chivalry': v += 4 + f.ai.agg * 4; break;
       case 'engineering': v += 2 + f.ai.agg * 2; break;
-      case 'sailing': v += f.ai.naval * 6; break;
-      case 'navigation': v += f.ai.naval * 5; break;
-      case 'aquaculture': v += f.ai.naval * 2 + cnt(t => G.isWater(t)) * 0.2; break;
-      case 'rites': v += 2 + (f.trait === 'sanctified' ? 5 : 0); break;
-      case 'mysticism': v += 2 + (f.trait === 'zealots' ? 5 : 0); break;
+      case 'sailing': v += nav * 6; break;
+      case 'navigation': v += nav * 5; break;
+      case 'aquaculture': v += nav * 2 + cnt(t => G.isWater(t)) * 0.2; break;
+      case 'rites': v += 2 * pers.faith + (f.trait === 'sanctified' ? 5 : 0); break;
+      case 'mysticism': v += 2 * pers.faith + (f.trait === 'zealots' ? 5 : 0); break;
       case 'milling': v += cnt(t => t.imp === 'farm') * 2; break;
       case 'carpentry': v += cnt(t => t.imp === 'hut') * 1.5; break;
       case 'barter': v += own.filter(t => t.imp).length * 0.6; break;
       case 'harbors': v += cnt(t => t.imp === 'port') * 1.5; break;
       default: v += 1.5;
     }
-    const mil = persOf(g, pid).mil;
-    if (mil && ['riding', 'archery', 'smithing', 'chivalry', 'masonry'].includes(tech)) v += mil;
+    const mil = pers.mil;
+    if (mil && ['riding', 'archery', 'smithing', 'chivalry', 'masonry', 'husbandry', 'warcraft', 'bronzework', 'siegecraft', 'steelworking'].includes(T.replaces || tech)) v += mil;
     if (T.faction) v += 3; // the faction's own exclusive tech
     if (T.building) v += 3; // it unlocks the faction's own building
     if (f.uniqueB.tech === tech || (T.replaces && f.uniqueB.tech === T.replaces)) v += 5;
@@ -264,17 +292,19 @@
           if (a.id === 'harvest') v = t.res === 'leviathan' ? 6 : 3.2;
           else if (a.id === 'farm' || a.id === 'mine') v = 5.5;
           else if (a.id === 'hut') v = 2.4;
-          else if (a.id === 'port') v = 2 + f.ai.naval * 3;
+          else if (a.id === 'port') v = 2 + navOf(g, pid) * 4;
           else if (['mill', 'sawmill', 'forge'].includes(a.id)) { const d = SL.BUILDINGS[a.id]; v = U.neighbors(x, y, w, g.map.h).filter(([q, r]) => G.T(g, q, r).imp === d.near).length * d.per * 2.6; }
-          else if (a.id === 'market' || a.id === 'customs') v = U.neighbors(x, y, w, g.map.h).filter(([q, r]) => G.T(g, q, r).imp).length * 1.8;
-          else if (a.id === 'shrine') v = f.trait === 'sanctified' ? 4 : 1.2;
+          else if (a.id === 'market' || a.id === 'customs') v = U.neighbors(x, y, w, g.map.h).filter(([q, r]) => G.T(g, q, r).imp).length * 1.8 * (0.7 + 0.3 * pers.trade);
+          else if (a.id === 'shrine') v = (f.trait === 'sanctified' ? 4 : 1.2) * pers.faith;
           else if (a.id === 'clear') { if (ok === 'forests') continue; v = 0.5; }
           else if (a.id === 'grow' && ok === 'forests') v = 3.5;
           else if (a.id === 'wall') { // wall off the border where the enemy is pressing
-            if (walls >= 2) continue;
+            if (walls >= (pers.walls >= 2 ? 4 : 2)) continue;
             const near = foes.filter(o => U.dist(o.x, o.y, x, y) <= 3).length;
-            if (!near && ok !== 'walls') continue;
-            v = 1.6 + near * 1.4 * (pers.def > 2 ? 1.4 : 1) + (ok === 'walls' ? 3 : 0); walls++;
+            // wall-lovers also close the border where another faction's land begins, enemy or not
+            const facing = pers.walls >= 2 && U.neighbors(x, y, w, g.map.h).some(([q, r]) => { const o = G.terrOwner(g, G.T(g, q, r)); return o >= 0 && o !== pid; });
+            if (!near && ok !== 'walls' && !facing) continue;
+            v = (1.6 + near * 1.4 + (facing ? 1 : 0) + (ok === 'walls' ? 3 : 0)) * pers.walls; walls++;
           }
           else continue;
           if (c && c.pop + 1 >= G.cityNeed(g, c)) v += 1.5;
@@ -286,7 +316,7 @@
     });
     // research
     for (const tech in SL.TECHS) if (G.canResearch(g, pid, tech)) {
-      const v = techValue(g, pid, tech);
+      const v = techValue(g, pid, tech) * pers.tech;
       cands.push({ kind: 'tech', id: tech, cost: G.techCost(g, pid, tech), v });
     }
     // training
@@ -328,11 +358,11 @@
         if (up.id.startsWith('fb:')) v *= 1.4;
         if (owned[up.id]) v *= 0.35 / owned[up.id];
         if (c.level < 2 && owned[up.id]) v *= 0.5;
-      } else v = up.id === 'bastion' ? (enemyNear ? 6 : 0.5) * pers.def : up.id === 'barracks' ? 1.5 * pers.army : up.id === 'sanctum' ? 1 : (f.ai.naval > 0.6 ? 2 : 0.3);
+      } else v = up.id === 'bastion' ? (enemyNear ? 6 : 0.5 + (pers.def - 1) * 0.8) * pers.def : up.id === 'barracks' ? 1.5 * pers.army : up.id === 'sanctum' ? pers.faith : (navOf(g, pid) > 0.6 ? 2 + navOf(g, pid) : 0.3);
       cands.push({ kind: 'upgrade', city: c.id, id: up.id, cost: up.cost, v });
     }
     // boat upgrades
-    for (const u of myUnits) if (u.boat) for (const a of G.unitActions(g, u)) if (a.id.startsWith('boat:') && a.ok) cands.push({ kind: 'unit', uid: u.id, id: a.id, cost: a.cost, v: 3 + f.ai.naval * 4 });
+    for (const u of myUnits) if (u.boat) for (const a of G.unitActions(g, u)) if (a.id.startsWith('boat:') && a.ok) cands.push({ kind: 'unit', uid: u.id, id: a.id, cost: a.cost, v: 3 + navOf(g, pid) * 5 });
     // the faction wonder
     let saveFor = null;
     if (!p.wonderBuilt) for (const c of myCities) {
@@ -435,76 +465,204 @@
   const nearest = (g, a, b) => { let d = 99; for (const c of g.cities) if (c.owner === a) for (const o of g.cities) if (o.owner === b) d = Math.min(d, U.dist(c.x, c.y, o.x, o.y)); return d; };
   const ratio = (g, a, b) => (G.power(g, a) + 4) / (G.power(g, b) + 4);
   const sharedEnemy = (g, a, b) => g.players.some(q => q.alive && q.id !== a && q.id !== b && G.relState(g, a, q.id) === 'war' && G.relState(g, b, q.id) === 'war' && G.met(g, a, q.id) && G.met(g, b, q.id));
-  // would this AI sign the offer it was sent?
-  AI.judgeOffer = function (g, pid, o) {
-    if (G.treacherous(g, o.from)) return false;
-    const pers = persOf(g, pid), rt = ratio(g, pid, o.from), att = G.attitude(g, pid, o.from), near = nearest(g, pid, o.from) <= 5;
-    let want = att * 0.06 + pers.peace * 0.6 + o.give * 0.07 - o.ask * 0.09 + (G.rand(g) - 0.5) * 0.3;
-    if (o.kind === 'peace') {
-      want += (rt < 0.8 ? 0.55 : 0) - (rt > 1.6 ? 0.6 : 0) + (near ? -0.1 : 0.25) + (G.relState(g, pid, o.from) === 'cease' ? 0.15 : 0);
-      if (g.players[pid].persona === 'rusher' && rt > 1.1 && near) return false;
-      return want > 0.2;
+  // what this faction's memories of another add up to (positive: favours, negative: wrongs), weighed by its grudge
+  const GOOD = { gift: 1, paid: 1, joined: 1, traded: 1, helped: 1 };
+  const memScore = (g, pid, q) => G.memories ? G.memories(g, pid, q).reduce((a, m) => a + (GOOD[m.k] ? m.w * 0.5 : -m.w * persOf(g, pid).grudge), 0) : 0;
+  const feel = (g, pid, q) => G.attitude(g, pid, q) + memScore(g, pid, q) * 0.35; // attitude, coloured by memory
+  const round5 = n => Math.ceil(n / 5) * 5;
+
+  // would this AI sign the offer it was sent? { yes, counter: { give, ask } at which it would }
+  AI.weighOffer = function (g, pid, o) {
+    if (G.treacherous(g, o.from)) return { yes: false };
+    const pers = persOf(g, pid), rt = ratio(g, pid, o.from), att = feel(g, pid, o.from), near = nearest(g, pid, o.from) <= 5;
+    const me = g.players[pid], from = g.players[o.from];
+    // a counter-offer it made this turn stands
+    const ct = me.aimem && me.aimem.counter;
+    if (ct && ct.turn === g.turn && ct.from === o.from && ct.kind === o.kind && (ct.gt || null) === (o.gt || null) && (ct.at || null) === (o.at || null) && (ct.target == null ? null : ct.target) === (o.target == null ? null : o.target) && o.give >= ct.give && (o.ask || 0) <= ct.ask) return { yes: true };
+    const noise = (G.rand(g) - 0.5) * 0.3;
+    // turn a shortfall in "want" into the stars that would close it
+    const counterFor = (short, per, cap) => {
+      if (short <= 0) return null;
+      const extra = round5(short / per);
+      if (extra > cap) return null;
+      return o.ask >= extra ? { give: o.give, ask: o.ask - extra } : { give: o.give + Math.max(0, extra - (o.ask || 0)), ask: 0 };
+    };
+    const decide = (want, need, per, cap) => want > need ? { yes: true } : { yes: false, counter: counterFor(need - want + 0.01, per, cap) };
+    let want = att * 0.06 + o.give * 0.07 - (o.ask || 0) * 0.09 + noise;
+    switch (o.kind) {
+      case 'peace': {
+        want += pers.peace * 0.6 + (rt < 0.8 ? 0.55 : 0) - (rt > 1.6 ? 0.6 : 0) + (near ? -0.1 : 0.25) + (G.relState(g, pid, o.from) === 'cease' ? 0.15 : 0);
+        if (isWarlike(g, pid) && rt > 1.1 && near) return { yes: false };
+        return decide(want, 0.2, 0.07, 20);
+      }
+      case 'ally': {
+        if (G.wouldEndGame(g, pid, o.from)) return { yes: false };
+        want += pers.peace * 0.4 + pers.ally * 0.5 + (sharedEnemy(g, pid, o.from) ? 0.5 : 0) + (rt < 1 ? 0.15 : 0) + (att >= 3 ? 0.2 : -0.3);
+        if (pers.ally < -0.3 && !sharedEnemy(g, pid, o.from)) return { yes: false };
+        return decide(want, 0.45, 0.06, 15);
+      }
+      case 'demand': { // pay off a stronger neighbour, or call the bluff; the proud never pay
+        const theirs = 1 / rt;
+        if (me.stars < o.ask || pers.border >= 1.7 || pers.honour >= 1) return { yes: false };
+        return { yes: theirs > 1.35 && pers.war < 0.4 && G.rand(g) < 0.35 + (theirs - 1.35) * 0.6 + pers.peace * 0.3 };
+      }
+      case 'borders': {
+        want += pers.trade * 0.25 + pers.peace * 0.3 - (pers.border - 1) * 0.5 - (near && rt < 0.8 ? 0.2 : 0) - (isWarlike(g, o.from) ? 0.2 : 0);
+        if (pers.border >= 2 && att < 8) return { yes: false };
+        return decide(want, 0.25, 0.07, 15);
+      }
+      case 'map': {
+        const gain = G.mapGain(g, o.from, pid), lose = G.mapGain(g, pid, o.from);
+        want += (gain - lose) / 30 + pers.trade * 0.2 + (pers.explore - 1) * 0.3 - (pers.border - 1) * 0.25 - (near && rt < 0.9 ? 0.15 : 0);
+        return decide(want, 0.15, 0.07, 15);
+      }
+      case 'tech': { // counted in stars
+        const recv = o.gt ? G.techCost(g, pid, o.gt) : 0, giveUp = o.at ? G.techCost(g, o.from, o.at) : 0;
+        if (att < (pers.trade < 0.6 ? 2 : -8)) return { yes: false };
+        const wary = 1.1 + (near ? 0.3 : 0) + (att < 0 ? 0.4 : 0) + (rt < 0.9 ? 0.3 : 0) - (pers.trade - 1) * 0.3;
+        const value = recv * (0.8 + 0.2 * pers.tech) + o.give - (o.ask || 0) - giveUp * Math.max(0.6, wary) + att * 0.3 + noise * 4;
+        if (value >= 0) return { yes: true };
+        const need = Math.ceil(-value);
+        if (need > 25) return { yes: false };
+        return { yes: false, counter: (o.ask || 0) >= need ? { give: o.give, ask: o.ask - need } : { give: o.give + need - (o.ask || 0), ask: 0 } };
+      }
+      case 'joinwar': {
+        const t = o.target, stT = G.relState(g, pid, t);
+        if (stT === 'ally' || stT === 'team') return { yes: false };
+        const r = G.rel(g, pid, t);
+        want += -feel(g, pid, t) * 0.05 + (ratio(g, pid, t) - 1) * 0.5 + pers.war * 0.4 + pers.merc * 0.35 + (nearest(g, pid, t) <= 7 ? 0.15 : -0.2)
+          + (G.relState(g, pid, o.from) === 'ally' ? 0.35 * pers.loyal : 0) - o.give * 0.01;
+        want -= stT === 'peace' ? (r.auto ? 0.25 : 0.7) * pers.honour : stT === 'cease' ? 0.15 * pers.honour : 0;
+        return decide(want, 0.45, 0.06, 25);
+      }
     }
-    if (o.kind === 'demand') { // pay off a stronger neighbour, or call the bluff
-      const theirs = 1 / rt;
-      if (g.players[pid].stars < o.ask) return false;
-      return theirs > 1.35 && pers.war < 0.4 && G.rand(g) < 0.35 + (theirs - 1.35) * 0.6 + pers.peace * 0.3;
-    }
-    if (o.kind === 'ally') {
-      if (G.wouldEndGame(g, pid, o.from)) return false;
-      want += (sharedEnemy(g, pid, o.from) ? 0.5 : 0) + (rt < 1 ? 0.15 : 0) + (att >= 3 ? 0.2 : -0.3);
-      return want > 0.45;
-    }
-    return false;
+    return { yes: false };
   };
+  AI.judgeOffer = (g, pid, o) => AI.weighOffer(g, pid, o).yes;
+
+  // the deal it would most like to strike with q, if any
+  function pickTechDeal(g, pid, q) {
+    const mine = G.tradeTechs(g, pid, q), theirs = G.tradeTechs(g, q, pid);
+    if (!theirs.length && !mine.length) return null;
+    const want = theirs.map(t => [t, techValue(g, pid, t)]).sort((a, b) => b[1] - a[1])[0];
+    const spare = mine.map(t => [t, G.techCost(g, q, t)]).sort((a, b) => a[1] - b[1]);
+    if (want && spare.length) { // swap: our cheapest spare that roughly matches what we want
+      const match = spare.find(([, c]) => c >= G.techCost(g, pid, want[0]) * 0.6) || spare[spare.length - 1];
+      return { gt: match[0], at: want[0], give: 0, ask: 0 };
+    }
+    if (want && g.players[pid].stars >= G.techCost(g, q, want[0]) + 4) return { gt: null, at: want[0], give: Math.ceil(G.techCost(g, pid, want[0]) * 0.8), ask: 0 };
+    if (spare.length && g.players[q].stars >= 6) return { gt: spare[0][0], at: null, give: 0, ask: Math.min(g.players[q].stars, Math.max(3, Math.round(spare[0][1] * 0.7))) };
+    return null;
+  }
+
   function* diplomacy(g, pid) {
     if (!g.flags || g.flags.diplomacy === false) return;
     const me = g.players[pid], pers = persOf(g, pid);
     me.aimem = me.aimem || {}; const asked = me.aimem;
+    const deal = asked.deal = asked.deal || {};
+    const offer = function* (q, kind, give, ask, ex) {
+      asked[q] = g.turn;
+      const r = G.propose(g, pid, q, kind, give, ask, ex);
+      if (r) yield { type: 'diplo', kind, from: pid, to: q, ok: r.accepted };
+      return r;
+    };
     for (const q of g.players) {
       if (q.id === pid || !q.alive || q.team === me.team || !G.met(g, pid, q.id)) continue;
       const st = G.relState(g, pid, q.id), rt = ratio(g, pid, q.id), near = nearest(g, pid, q.id);
-      const since = g.turn - (asked[q.id] || -99);
+      const since = g.turn - (asked[q.id] || -99), att = feel(g, pid, q.id), mem = memScore(g, pid, q.id);
+      // trespassers on our land: a provocation every personality answers in its own way
+      const tres = st !== 'war' ? G.trespassers(g, pid, q.id).length : 0;
+      if (tres && !G.treacherous(g, pid)) {
+        // one crossing is a warning; repeated crossings wear out its patience
+        const times = (G.memories(g, pid, q.id).find(m => m.k === 'trespass') || { n: 0 }).n;
+        const pw = (pers.border * 0.05 * Math.min(3, tres) * (rt > 0.8 ? 1 : 0.4) + (isWarlike(g, pid) && rt > 1.1 ? 0.1 : 0)) * Math.min(1, (times - 1) / 2);
+        if (G.rand(g) < pw && G.declareWar(g, pid, q.id)) { yield { type: 'diplo', kind: 'war', from: pid, to: q.id }; continue; }
+      }
       if (st === 'war' && since >= 3 && !G.treacherous(g, pid)) {
-        // sue for peace when losing, or when there is nothing to fight over
-        let pr = 0.12 + pers.peace * 0.3 + (rt < 0.7 ? 0.4 : 0) - (rt > 1.5 ? 0.25 : 0) + (near > 6 ? 0.15 : 0);
+        // sue for peace when losing, or when there is nothing to fight over (raiders, once the raid is done)
+        let pr = 0.12 + pers.peace * 0.3 + (rt < 0.7 ? 0.4 : 0) - (rt > 1.5 ? 0.25 : 0) + (near > 6 ? 0.15 : 0) + (mem < -6 ? -0.2 : 0);
+        if (g.players[pid].persona === 'raider' && g.turn - G.rel(g, pid, q.id).t >= 5) pr += 0.2;
         if (G.rand(g) < pr) {
-          asked[q.id] = g.turn;
           const give = rt < 0.6 ? Math.min(SL.DIPLO.TRIBUTE[0], Math.floor(me.stars / 3)) : 0, ask = rt > 1.6 ? SL.DIPLO.TRIBUTE[0] : 0;
-          const r = G.propose(g, pid, q.id, 'peace', give, ask);
-          if (r) yield { type: 'diplo', kind: 'peace', from: pid, to: q.id, ok: r.accepted };
+          const r = yield* offer(q.id, 'peace', give, ask);
+          // they named their price: pay it, if it is worth it
+          if (r && r.counter && r.counter.give <= Math.min(15, me.stars / 2) && rt < 1) yield* offer(q.id, 'peace', r.counter.give, r.counter.ask);
+          continue;
         }
-      } else if (st === 'peace') {
+      }
+      if (st === 'peace' || st === 'cease') {
         const rel = G.rel(g, pid, q.id), age = g.turn - rel.t;
         // fighting someone dangerous already? then keep the other borders quiet
         const busy = g.players.some(o => o.alive && o.id !== pid && o.id !== q.id && G.relState(g, pid, o.id) === 'war' && G.met(g, pid, o.id) && ratio(g, pid, o.id) < 1.4 && nearest(g, pid, o.id) <= 6);
         const spurned = asked.spurned && asked.spurned[q.id] != null && g.turn - asked.spurned[q.id] <= 6;
-        let pw;
-        if (rel.auto) { // an unsigned peace: land-hungry, stronger neighbours pick a fight
-          pw = (near <= 6 ? 0.05 : 0) + Math.max(0, pers.war) * 0.15 + Math.max(0, aggOf(g, pid) - 0.45) * 0.35 + (rt > 1.25 ? 0.08 : 0) + (rt > 1.7 ? 0.1 : 0) + (spurned ? 0.25 : 0) - (G.attitude(g, pid, q.id) >= 6 ? 0.15 : 0);
+        const grudge = mem < -5 ? Math.min(0.25, -mem * 0.015) * pers.grudge : 0;
+        let pw = 0;
+        if (st === 'peace' && rel.auto) { // an unsigned peace: land-hungry, stronger neighbours pick a fight
+          // how much this personality wants war at all: a conqueror a lot, a guardian or a builder hardly
+          const warF = U.clamp(0.25 + pers.war + pers.agg * 0.5, 0.04, 1.6);
+          pw = ((near <= 6 ? 0.05 : 0) + 0.1 + Math.max(0, aggOf(g, pid) - 0.45) * 0.35 + (rt > 1.25 ? 0.08 : 0) + (rt > 1.7 ? 0.1 : 0) + (spurned ? 0.25 : 0)) * warF + grudge - (G.attitude(g, pid, q.id) >= 6 ? 0.15 : 0);
+          pw *= 1.4 - pers.honour * 0.6;
           if (age < 2 || near > 7 || rt < 1.05 || busy) pw = 0;
-        } else { // betrayal: strong, aggressive neighbours may tear up a signed treaty
-          pw = age > 6 && near <= 5 && rt > 1.4 && !busy ? 0.04 + Math.max(0, pers.war) * 0.12 + (spurned ? 0.15 : 0) : 0;
+        } else if (st === 'peace') { // betrayal: an oathkeeper never, a schemer whenever it pays
+          pw = age > 4 && near <= 6 && rt > 1.3 && !busy ? (0.04 + Math.max(0, pers.war) * 0.12 + (spurned ? 0.15 : 0) + grudge) * Math.max(0, 1.6 - pers.honour * 1.6) : 0;
         }
         if (pw > 0 && G.rand(g) < pw) {
           if (G.declareWar(g, pid, q.id)) { yield { type: 'diplo', kind: 'war', from: pid, to: q.id }; continue; }
         }
         // a stronger neighbour first leans on the weaker for tribute
-        if (since >= 5 && rel.auto && rt > 1.3 && near <= 6 && pers.peace < 0.3 && !busy && G.rand(g) < 0.12 + Math.max(0, pers.war) * 0.15 && G.canPropose(g, pid, q.id, 'demand').ok) {
+        if (since >= 5 && rt > 1.3 && near <= 6 && pers.greed >= 0.5 && !busy && G.rand(g) < 0.08 + pers.greed * 0.12 && G.canPropose(g, pid, q.id, 'demand').ok) {
           asked[q.id] = g.turn;
           const amt = rt > 1.8 ? SL.DIPLO.TRIBUTE[1] : SL.DIPLO.TRIBUTE[0];
           const r = G.demand(g, pid, q.id, amt);
           if (r) yield { type: 'diplo', kind: 'demand', from: pid, to: q.id, ok: r.accepted, amt };
           continue;
         }
-        if (since >= 4 && G.canPropose(g, pid, q.id, 'ally').ok && !G.wouldEndGame(g, pid, q.id) && (sharedEnemy(g, pid, q.id) || pers.peace > 0.3) && G.attitude(g, pid, q.id) >= 2 && G.rand(g) < 0.35) {
-          asked[q.id] = g.turn;
-          const r = G.propose(g, pid, q.id, 'ally', 0, 0);
-          if (r) yield { type: 'diplo', kind: 'ally', from: pid, to: q.id, ok: r.accepted };
+        if (st === 'peace' && since >= 4 && G.canPropose(g, pid, q.id, 'ally').ok && !G.wouldEndGame(g, pid, q.id) && (sharedEnemy(g, pid, q.id) || pers.ally > 0.25) && pers.ally > -0.3 && att >= 2 && G.rand(g) < 0.2 + pers.ally * 0.3) {
+          yield* offer(q.id, 'ally', 0, 0); continue;
         }
-      } else if (st === 'war' && pers.peace > 0.3 && rt < 0.5 && me.stars >= 20 && since >= 3 && G.rand(g) < 0.3) {
+      }
+      // trade: knowledge, maps and open borders, as each personality likes
+      if (st !== 'war' && att >= (pers.trade >= 1.5 ? -2 : 1) && g.turn - (deal[q.id] || -99) >= Math.max(2, Math.round(6 / pers.trade))) {
+        const roll = G.rand(g);
+        if (roll < 0.22 * pers.trade) {
+          const d = pickTechDeal(g, pid, q.id);
+          if (d) { deal[q.id] = g.turn; const r = yield* offer(q.id, 'tech', d.give, d.ask, { gt: d.gt, at: d.at }); if (r && r.counter && r.counter.give <= me.stars * 0.4) yield* offer(q.id, 'tech', r.counter.give, r.counter.ask, { gt: d.gt, at: d.at }); continue; }
+        }
+        if (roll < 0.15 * (pers.trade + pers.explore - 1) && G.mapGain(g, q.id, pid) > 12 && G.mapGain(g, pid, q.id) > 6 && pers.border < 1.5) {
+          deal[q.id] = g.turn; yield* offer(q.id, 'map', 0, 0); continue;
+        }
+        if (st === 'peace' && !G.bordersOpen(g, pid, q.id) && pers.border <= 1 && roll < 0.12 * pers.trade && att >= 2) {
+          deal[q.id] = g.turn; yield* offer(q.id, 'borders', 0, 0); continue;
+        }
+      }
+      if (st === 'war' && pers.peace > 0.3 && rt < 0.5 && me.stars >= 20 && since >= 3 && G.rand(g) < 0.3) {
         asked[q.id] = g.turn;
         if (G.tribute(g, pid, q.id, SL.DIPLO.TRIBUTE[0])) yield { type: 'diplo', kind: 'tribute', from: pid, to: q.id };
+      }
+    }
+    // our wars: call on friends (allies freely, others for pay), and stand by allies in theirs
+    for (const t of g.players) {
+      if (!t.alive || t.id === pid || G.relState(g, pid, t.id) !== 'war' || !G.met(g, pid, t.id)) continue;
+      for (const q of g.players) {
+        if (!q.alive || q.id === pid || q.id === t.id || q.team === me.team || !G.met(g, pid, q.id) || g.turn - (asked['jw' + q.id] || -99) < 5) continue;
+        const ally = G.relState(g, pid, q.id) === 'ally';
+        if (!ally && (pers.trade < 1 || me.stars < 12)) continue;
+        if (G.rand(g) > 0.18 + (ally ? 0.2 : 0)) continue;
+        if (!G.offerOk(g, { kind: 'joinwar', from: pid, to: q.id, target: t.id, give: 0 })) continue;
+        asked['jw' + q.id] = g.turn;
+        const pay = ally ? 0 : me.stars >= 20 ? 10 : 5;
+        const r = G.propose(g, pid, q.id, 'joinwar', pay, 0, { target: t.id });
+        if (r) yield { type: 'diplo', kind: 'joinwar', from: pid, to: q.id, ok: r.accepted };
+      }
+    }
+    // loyal allies join their allies' wars of their own accord
+    if (pers.loyal >= 0.9 && !G.treacherous(g, pid)) for (const a of g.players) {
+      if (!a.alive || a.id === pid || G.relState(g, pid, a.id) !== 'ally') continue;
+      for (const t of g.players) {
+        if (!t.alive || t.id === pid || t.id === a.id || G.relState(g, a.id, t.id) !== 'war' || !G.met(g, pid, t.id)) continue;
+        const st = G.relState(g, pid, t.id);
+        if (st === 'war' || st === 'ally' || st === 'team' || (st === 'peace' && !G.rel(g, pid, t.id).auto)) continue;
+        if (G.rand(g) < 0.25 && G.declareWar(g, pid, t.id)) { G.remember(g, a.id, pid, 'helped', null, 3); yield { type: 'diplo', kind: 'war', from: pid, to: t.id }; }
       }
     }
   }

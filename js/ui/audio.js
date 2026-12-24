@@ -63,6 +63,8 @@
     unlock: () => [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, 0.3, 'triangle', 0.14, i * 0.09)),
     wonder: () => { [262, 330, 392, 523, 659, 784].forEach((f, i) => tone(f, 0.9, 'triangle', 0.12, i * 0.09)); tone(131, 1.6, 'sine', 0.2, 0.1); },
     diplo: () => [587, 740, 880].forEach((f, i) => tone(f, 0.35, 'sine', 0.12, i * 0.12)),
+    alarm: () => { tone(880, 0.12, 'square', 0.07); tone(660, 0.14, 'square', 0.07, 0.15); tone(880, 0.12, 'square', 0.07, 0.3); },
+    deal: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.1, i * 0.08)); },
     war: () => { tone(110, 0.5, 'sawtooth', 0.12, 0, null, 82); tone(98, 0.5, 'sawtooth', 0.1, 0.18, null, 73); noise(0.4, 0.2, 0, 300); },
     season: () => [880, 1175, 1319, 1760].forEach((f, i) => tone(f, 0.5, 'sine', 0.07, i * 0.11)),
     thunder: () => { noise(1.4, 0.16, 0, 500, 'lowpass', 90); noise(0.15, 0.1, 0, 3000, 'highpass'); },
