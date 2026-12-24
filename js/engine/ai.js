@@ -93,6 +93,128 @@
     return pref.find(p => opts.includes(p)) || opts[0];
   }
 
+  // ---------------- armies: sieges, sea landings, retreats and the leader's safety (AI only) ----------------
+  const isLeader = u => !!SL.UNITS[u.type].champion;
+  const baseOf = u => SL.UNITS[u.type].baseType || u.type;
+  const SIEGE = new Set(['catapult', 'ballista', 'sapper']);
+  const isSiege = (g, u) => SIEGE.has(baseOf(u)) || G.stats(g, u).ab.has('siege');
+  const strength = (g, u) => { const s = G.stats(g, u); return (s.atk * 1.1 + s.def + s.maxHp * 0.15) * (0.35 + 0.65 * u.hp / s.maxHp); };
+  const foesNear = (g, pid, x, y, r) => g.units.filter(o => G.enemy(g, o.owner, pid) && !o.frozen && U.dist(o.x, o.y, x, y) <= r && G.stats(g, o).atk > 0 && !G.hidden(g, pid, o));
+  // what every enemy that can reach (x, y) next turn could do to u standing there
+  function threatAt(g, u, x, y, foes) {
+    const ox = u.x, oy = u.y; u.x = x; u.y = y;
+    let dmg = 0, n = 0;
+    for (const o of foes) {
+      const os = G.stats(g, o);
+      if (U.dist(o.x, o.y, x, y) > os.mv + os.rng + (os.ab.has('dash') ? 1 : 0)) continue;
+      dmg += G.forces(g, o, u).dmg; n++;
+    }
+    u.x = ox; u.y = oy;
+    return { dmg, n };
+  }
+  // below this share of health a unit pulls back to heal; the leader sooner than anyone
+  const hurtLine = (g, u) => { const sk = skillOf(g, u.owner); return isLeader(u) ? Math.max(0.6, sk.retreat + 0.1) : sk.retreat; };
+  // pulled back to heal, and staying back until mostly mended (berserkers fight on)
+  function mending(g, u) {
+    const s = G.stats(g, u);
+    if (u.hp >= s.maxHp * 0.85) { if (u.mend) delete u.mend; return false; }
+    if (u.mend) return true;
+    if (s.ab.has('berserk') && !isLeader(u)) return false;
+    if (u.hp < s.maxHp * hurtLine(g, u)) { u.mend = 1; return true; }
+    return false;
+  }
+  // this turn's war plan: which city to take, where to gather, whether to go by sea, who guards the leader
+  const PLANS = new WeakMap();
+  const planOf = (g, pid) => { const m = PLANS.get(g); return (m && m[pid]) || { guards: new Set() }; };
+  function makePlan(g, pid) {
+    const sk = skillOf(g, pid), pers = persOf(g, pid), w = g.map.w, h = g.map.h, me = g.players[pid];
+    const plan = { leader: null, guards: new Set(), target: null };
+    const mine = g.units.filter(u => u.owner === pid);
+    // the leader, and one or two sturdy units to stand beside it when enemies are close
+    const ld = mine.find(isLeader);
+    if (ld && sk.danger >= 0.7) {
+      plan.leader = ld.id;
+      const foes = foesNear(g, pid, ld.x, ld.y, 5);
+      if (foes.length) {
+        const cand = mine.filter(u => u !== ld && !u.boat && !isSiege(g, u) && !u.mend && G.stats(g, u).def >= 1 && G.stats(g, u).atk > 0 && U.dist(u.x, u.y, ld.x, ld.y) <= 6)
+          .sort((a, b) => (G.stats(g, b).ab.has('guard') - G.stats(g, a).ab.has('guard')) || U.dist(a.x, a.y, ld.x, ld.y) - U.dist(b.x, b.y, ld.x, ld.y));
+        for (const u of cand.slice(0, foes.length >= 3 ? 2 : 1)) plan.guards.add(u.id);
+      }
+    }
+    if (sk.smart < 0.6) return plan; // the easiest AIs still trickle in one by one
+    const myC = g.cities.filter(c => c.owner === pid);
+    if (!myC.length) return plan;
+    // land we can walk to from our cities (swimmers wade the shallows too)
+    const wade = G.trait(g, pid) === 'amphibious';
+    const land = new Uint8Array(w * h), q = [];
+    for (const c of myC) { land[c.y * w + c.x] = 1; q.push(c.y * w + c.x); }
+    for (let qi = 0; qi < q.length; qi++) { const i = q[qi]; for (const [a, b] of U.neighbors(i % w, (i / w) | 0, w, h)) { const j = b * w + a, t = g.map.tiles[j]; if (!land[j] && (G.isLand(t) || (wade && t.t === 'water'))) { land[j] = 1; q.push(j); } } }
+    const canSail = G.has(g, pid, 'fishing');
+    let best = null, bv = 1e9;
+    for (const c of g.cities) {
+      if (c.owner < 0 || c.owner === pid || !G.enemy(g, c.owner, pid) || !G.explored(g, pid, c.x, c.y)) continue;
+      if (g.flags && g.flags.diplomacy !== false && !G.met(g, pid, c.owner)) continue;
+      const byLand = !!land[c.y * w + c.x];
+      if (!byLand && !canSail) continue;
+      const d = Math.min(...myC.map(m => U.dist(m.x, m.y, c.x, c.y)));
+      const defs = g.units.filter(o => o.owner === c.owner && U.dist(o.x, o.y, c.x, c.y) <= 2).length;
+      const v = d * (byLand ? 1 : 1.5 - pers.naval) + (c.walls ? 2.5 : 0) + defs * 1.2 - c.level * 0.3 - (me.aimem && me.aimem.siege && me.aimem.siege.id === c.id ? 3 : 0);
+      if (v < bv) { bv = v; best = { c, byLand }; }
+    }
+    if (!best) { if (me.aimem) delete me.aimem.siege; return plan; }
+    const c = best.c, ci = c.y * w + c.x;
+    // how much it takes: the defenders, the walls and the city itself, by this faction's patience
+    const defStr = g.units.filter(o => o.owner === c.owner && U.dist(o.x, o.y, c.x, c.y) <= 2).reduce((a, o) => a + strength(g, o) * (o.x === c.x && o.y === c.y ? (c.walls ? 2.2 : 1.5) : 1), 0) + 3 + c.level;
+    const patience = U.clamp(1 + pers.def * 0.08 - pers.plunder * 0.15 + (sk.plan ? 0.1 : -0.15), 0.55, 1.35);
+    const need = defStr * patience;
+    const near = mine.filter(u => !isLeader(u) && G.stats(g, u).atk > 0 && !u.mend && U.dist(u.x, u.y, c.x, c.y) <= 4);
+    const hasSiege = near.some(u => isSiege(g, u));
+    const force = near.reduce((a, u) => a + strength(g, u) * (c.walls && isSiege(g, u) ? 1.4 : 1), 0);
+    me.aimem = me.aimem || {};
+    if (!me.aimem.siege || me.aimem.siege.id !== c.id) me.aimem.siege = { id: c.id, t: g.turn };
+    const waited = g.turn - me.aimem.siege.t;
+    const ready = (force >= need && (!c.walls || hasSiege || force >= need * 1.4 || !sk.plan)) || waited >= 7;
+    const T = plan.target = { id: c.id, x: c.x, y: c.y, walls: !!c.walls, owner: c.owner, ready, need, force, sea: !best.byLand };
+    if (best.byLand) {
+      // a gathering point three steps short of the walls, on our side, in cover if possible
+      let sb = 1e9;
+      g.map.tiles.forEach((t, i) => {
+        const x = i % w, y = (i / w) | 0, d = U.dist(x, y, c.x, c.y);
+        if (d < 2 || d > 4 || !land[i] || t.city >= 0 || (t.t === 'mountain' && !G.canClimb(g, pid))) return;
+        const o = G.unitAt(g, x, y); if (o && o.owner !== pid) return;
+        const v = Math.abs(d - 3) * 1.5 + Math.min(...myC.map(m => U.dist(m.x, m.y, x, y))) + (t.t === 'forest' || t.t === 'mountain' ? -0.6 : 0) + (G.terrOwner(g, t) === c.owner ? 0.5 : 0);
+        if (v < sb) { sb = v; T.stage = [x, y]; }
+      });
+    } else {
+      // over the sea: muster at our port nearest the target, then sail together and land beside it
+      let pb = 1e9;
+      g.map.tiles.forEach((t, i) => { if (t.imp === 'port' && G.terrOwner(g, t) === pid) { const d = U.dist(i % w, (i / w) | 0, c.x, c.y); if (d < pb) { pb = d; T.port = [i % w, (i / w) | 0]; } } });
+      let lb = 1e9;
+      for (let i = 0; i < w * h; i++) {
+        const x = i % w, y = (i / w) | 0, t = g.map.tiles[i], d = U.dist(x, y, c.x, c.y);
+        if (d > 2 || !G.isLand(t) || (t.t === 'mountain' && !G.canClimb(g, pid))) continue;
+        if (!U.neighbors(x, y, w, h).some(([a, b]) => G.isWater(G.T(g, a, b)))) continue;
+        const o = G.unitAt(g, x, y); if (o && o.owner !== pid) continue;
+        const v = (d === 0 ? 0.5 : d) + (T.port ? U.dist(x, y, T.port[0], T.port[1]) * 0.1 : 0);
+        if (v < lb) { lb = v; T.landing = [x, y]; }
+      }
+      // the target's own island: once ashore there, units fight on foot
+      const shore = T.shore = new Uint8Array(w * h), q2 = [ci]; shore[ci] = 1;
+      for (let qi = 0; qi < q2.length; qi++) { const i = q2[qi]; for (const [a, b] of U.neighbors(i % w, (i / w) | 0, w, h)) { const j = b * w + a, t = g.map.tiles[j]; if (!shore[j] && (G.isLand(t) || (wade && t.t === 'water'))) { shore[j] = 1; q2.push(j); } } }
+      T.fleet = mine.filter(u => u.boat && !land[u.y * w + u.x] && G.isWater(G.T(g, u.x, u.y))).length;
+      T.mustered = T.port ? mine.filter(u => !u.boat && G.stats(g, u).atk > 0 && !isLeader(u) && U.dist(u.x, u.y, T.port[0], T.port[1]) <= 2).length : 0;
+      T.needN = U.clamp(Math.ceil(need / 5.5), 2, 5);
+      T.launch = (me.aimem.siege.launched && T.fleet > 0) || T.fleet >= T.needN || (T.fleet >= 2 && T.mustered === 0) || waited >= 9;
+      me.aimem.siege.launched = T.launch; // once under way, the fleet sails on
+    }
+    return plan;
+  }
+  function resetPlan(g, pid) {
+    let m = PLANS.get(g); if (!m) PLANS.set(g, m = {});
+    return (m[pid] = makePlan(g, pid));
+  }
+  AI.planOf = planOf;
+
   function bestAttack(g, u) {
     const targets = G.attackTargets(g, u);
     if (!targets.length) return null;
@@ -104,8 +226,18 @@
       else {
         const pv = G.preview(g, u, t);
         const sk = skillOf(g, u.owner), ts = G.stats(g, t);
+        if (sk.danger >= 0.7) {
+          // the leader never trades a fatal or crippling blow; the wounded only strike when it is safe or it finishes the job
+          if (isLeader(u) && (pv.dies || (!pv.kills && u.hp - pv.ret < s.maxHp * 0.35))) continue;
+          if (isLeader(u) && pv.kills && s.rng === 1 && !s.ab.has('stiff')) { // a kill carries it forward: not into a trap
+            const foes = foesNear(g, u.owner, t.x, t.y, 6).filter(o => o !== t);
+            if (foes.length && threatAt(g, u, t.x, t.y, foes).dmg >= u.hp - pv.ret) continue;
+          }
+          if (u.mend && !pv.kills && pv.ret > u.hp * 0.3) continue;
+        }
         sc = pv.dmg * 1.2 - pv.ret * 0.9 + (pv.kills ? 6 + unitValue(g, t) + sk.finish : 0) - (pv.dies ? 8 + unitValue(g, u) + sk.finish : 0);
         sc += sk.focus * (1 - t.hp / ts.maxHp); // pile onto the wounded
+        if (unitValue(g, t) >= 16) sc += 1 + sk.focus * 0.5; // and onto leaders and great beasts, the real danger
         if (G.T(g, t.x, t.y).city >= 0) sc += 3; // pressure units in cities
         if (s.ab.has('splash')) sc += g.units.filter(o => G.enemy(g, o.owner, u.owner) && U.dist(o.x, o.y, t.x, t.y) === 1).length * 2;
       }
@@ -118,8 +250,41 @@
     const f = G.F(g, pid), out = [], s = G.stats(g, u), agg = aggOf(g, pid), sk = skillOf(g, pid), pers = persOf(g, pid);
     const w = g.map.w;
     const myCities = g.cities.filter(c => c.owner === pid);
-    const hurt = u.hp < s.maxHp * sk.retreat;
-    if (hurt && myCities.length) { for (const c of myCities) if (!G.unitAt(g, c.x, c.y) || (c.x === u.x && c.y === u.y)) out.push([c.x, c.y, 30]); }
+    const plan = planOf(g, pid), T = plan.target;
+    // a leader in mortal danger falls back like the wounded do
+    const alarm = isLeader(u) && sk.danger >= 0.7 && (() => { const f = foesNear(g, pid, u.x, u.y, 8); return f.length && threatAt(g, u, u.x, u.y, f).dmg >= u.hp * 0.7; })();
+    // pulled back to heal: head for a free city of ours (or a healer), and nothing else
+    const pressOn = u.boat && T && T.sea && T.launch && u.hp >= s.maxHp * 0.3 && G.isWater(G.T(g, u.x, u.y)); // a landing under way does not turn back for scratches
+    if (pressOn && u.mend) delete u.mend;
+    if (!pressOn && (alarm || mending(g, u)) && myCities.length) {
+      for (const c of myCities) {
+        if (!G.unitAt(g, c.x, c.y) || (c.x === u.x && c.y === u.y)) out.push([c.x, c.y, isLeader(u) ? 40 : 30]);
+        else for (const [a, b] of U.neighbors(c.x, c.y, w, g.map.h)) if (G.isLand(G.T(g, a, b)) && G.terrOwner(g, G.T(g, a, b)) === pid && (!G.unitAt(g, a, b) || (a === u.x && b === u.y))) out.push([a, b, isLeader(u) ? 34 : 24]);
+      }
+      for (const o of g.units) if (o.owner === pid && o !== u && G.stats(g, o).ab.has('heal')) for (const [a, b] of U.neighbors(o.x, o.y, w, g.map.h)) if (G.isLand(G.T(g, a, b)) && !G.unitAt(g, a, b)) out.push([a, b, 26]);
+      if (out.length) return out;
+    }
+    // a bodyguard keeps to the leader's side while enemies are near
+    if (plan.guards.has(u.id)) {
+      const L = G.unit(g, plan.leader);
+      if (L) { for (const [a, b] of U.neighbors(L.x, L.y, w, g.map.h)) if (G.isLand(G.T(g, a, b))) out.push([a, b, 48]); return out; }
+    }
+    // the sea road: march to the port, embark, wait for the fleet, then sail to the landing together
+    if (T && T.sea && s.atk > 0 && !isLeader(u) && T.port) {
+      const onTheirShore = !u.boat && T.shore[u.y * w + u.x];
+      if (u.boat && G.isWater(G.T(g, u.x, u.y))) {
+        if (T.launch) { if (T.landing) out.push([T.landing[0], T.landing[1], 52]); out.push([T.x, T.y, 50]); }
+        else for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { // wait off the port, leaving it free for the next to board
+          const a = T.port[0] + dx, b = T.port[1] + dy;
+          if ((dx || dy) && a >= 0 && b >= 0 && a < w && b < g.map.h && G.isWater(G.T(g, a, b)) && (!G.unitAt(g, a, b) || (a === u.x && b === u.y))) out.push([a, b, 40 - Math.max(Math.abs(dx), Math.abs(dy))]);
+        }
+        return out;
+      }
+      if (!onTheirShore && !u.boat) {
+        if (U.dist(u.x, u.y, T.port[0], T.port[1]) <= 2 && !G.unitAt(g, T.port[0], T.port[1])) out.push([T.port[0], T.port[1], 46]);
+        else for (const [a, b] of U.neighbors(T.port[0], T.port[1], w, g.map.h)) if (G.isLand(G.T(g, a, b))) out.push([a, b, 38]);
+      }
+    }
     g.map.tiles.forEach((t, i) => {
       const x = i % w, y = (i / w) | 0;
       if (!G.explored(g, pid, x, y)) return;
@@ -130,9 +295,21 @@
         const c = G.city(g, t.city);
         if (c.owner >= 0 && G.enemy(g, c.owner, pid)) {
           let v = 26 + agg * 26 - (c.walls ? 6 : 0);
+          const dd = U.dist(u.x, u.y, x, y);
+          if (T && T.id === c.id && !T.sea) {
+            // the chosen siege: gather first, then go in together, engines behind the line
+            if (!T.ready && dd > 2) {
+              v *= 0.35;
+              if (T.stage && !isLeader(u)) out.push([T.stage[0], T.stage[1], isSiege(g, u) ? 48 : 44]);
+            } else if (T.ready) {
+              v += 22;
+              if (isSiege(g, u)) { for (const [a, b] of U.neighbors(x, y, w, g.map.h)) for (const [a2, b2] of U.neighbors(a, b, w, g.map.h)) if (U.dist(a2, b2, x, y) === 2 && G.isLand(G.T(g, a2, b2))) out.push([a2, b2, 50]); v *= 0.5; }
+            }
+            if (isLeader(u) && !T.ready) v *= 0.5;
+          } else if (T && dd > 3) v *= 0.7; // one siege at a time
           // the best AIs mass up before a siege instead of trickling in one by one
           if (sk.coord) { const near = g.units.filter(o => o.owner === pid && U.dist(o.x, o.y, x, y) <= 3).length; v += Math.min(3, near) * 4 - 6; }
-          if (pers.def > 2 && U.dist(u.x, u.y, x, y) > 4) v *= 0.6;
+          if (pers.def > 2 && dd > 4) v *= 0.6;
           out.push([x, y, v]);
         }
       }
@@ -165,7 +342,30 @@
     if (here && here.owner === pid && g.units.some(o => G.enemy(g, o.owner, pid) && U.dist(o.x, o.y, u.x, u.y) <= 2) && s.def >= 1 && !G.attackTargets(g, u).length) {
       if (G.rand(g) < 0.85) return null;
     }
-    if (G.rand(g) > smart) { // a careless move, but not a careless provocation
+    const sk = skillOf(g, pid), leader = isLeader(u), mend = mending(g, u);
+    // weigh what the enemy could do to us at each spot (the leader and the wounded above all)
+    const T = planOf(g, pid).target, invading = u.boat && T && T.sea && T.shore;
+    const foes = sk.danger >= 0.7 ? foesNear(g, pid, u.x, u.y, s.mv + 7) : [];
+    const careful = foes.length && (leader || mend || ((s.def < 1.5 || sk.danger >= 1.1) && !(invading && T.launch)));
+    const risk = (x, y) => {
+      if (!careful) return 0;
+      const th = threatAt(g, u, x, y, foes), lethal = th.dmg >= u.hp;
+      if (leader) return (lethal ? 20 : 0) + th.dmg / u.hp * 4 - Math.min(2, g.units.filter(o => o.owner === pid && o !== u && U.dist(o.x, o.y, x, y) === 1).length) * 0.4;
+      if (mend) return (lethal ? 8 : 0) + th.dmg / u.hp * 3;
+      return lethal ? 2.5 * sk.danger : 0;
+    };
+    // resting to heal on safe ground of our own
+    if (mend && !u.boat && (here && here.owner === pid || G.terrOwner(g, G.T(g, u.x, u.y)) === pid) && (!foes.length || threatAt(g, u, u.x, u.y, foes).dmg < u.hp * 0.5)) return null;
+    // an invasion fleet only goes ashore on the target's island
+    if (invading) for (const [k, tg] of targets) if (G.isLand(G.T(g, tg.x, tg.y)) && !T.shore[k]) targets.delete(k);
+    if (!targets.size) return null;
+    // a fleet keeps together: ships out in front wait for the stragglers
+    if (u.boat && T && T.sea && T.launch && G.isWater(G.T(g, u.x, u.y))) {
+      const fleet = g.units.filter(o => o.owner === pid && o.boat && G.isWater(G.T(g, o.x, o.y)));
+      const far = Math.max(...fleet.map(o => U.dist(o.x, o.y, T.x, T.y)));
+      if (U.dist(u.x, u.y, T.x, T.y) < far - 2 && U.dist(u.x, u.y, T.x, T.y) > 3) return null;
+    }
+    if (!leader && !invading && G.rand(g) > smart) { // a careless move, but not a careless provocation
       const all = [...targets.values()], arr = all.filter(t => t.trespass == null);
       if (!arr.length) return null;
       return arr[(G.rand(g) * arr.length) | 0];
@@ -182,7 +382,7 @@
     }
     if (!bestG) return null;
     const toG = field(g, u, [bestG]);
-    let best = null, bs = toG[u.y * w + u.x] - 0.01;
+    let best = null, bs = toG[u.y * w + u.x] + risk(u.x, u.y) - 0.01;
     // stepping onto land with no leave to enter provokes its owner: only those spoiling for a fight do it lightly
     const pen = {};
     for (const tg of targets.values()) if (tg.trespass != null && pen[tg.trespass] == null) {
@@ -198,7 +398,7 @@
       if (t.t === 'forest' || t.t === 'mountain') sc -= 0.3;
       // avoid ending next to many enemies when fragile
       const danger = g.units.filter(o => G.enemy(g, o.owner, pid) && U.dist(o.x, o.y, tg.x, tg.y) <= G.stats(g, o).rng + 1).length;
-      sc += danger * (s.def < 1.5 ? 0.8 : 0.3) * skillOf(g, pid).danger;
+      sc += danger * (s.def < 1.5 ? 0.8 : 0.3) * sk.danger + risk(tg.x, tg.y);
       if (sc < bs) { bs = sc; best = tg; }
     }
     return best;
@@ -258,6 +458,11 @@
       case 'harbors': v += cnt(t => t.imp === 'port') * 1.5; break;
       default: v += 1.5;
     }
+    { // what the current war plan calls for: engines for walls, boats for a landing
+      const tg = planOf(g, pid).target, base = T.replaces || tech;
+      if (tg && tg.walls && (base === 'engineering' || base === 'siegecraft')) v += 3;
+      if (tg && tg.sea && (base === 'fishing' || base === 'sailing')) v += 3;
+    }
     const mil = pers.mil;
     if (mil && ['riding', 'archery', 'smithing', 'chivalry', 'masonry', 'husbandry', 'warcraft', 'bronzework', 'siegecraft', 'steelworking'].includes(T.replaces || tech)) v += mil;
     if (T.faction) v += 3; // the faction's own exclusive tech
@@ -274,7 +479,8 @@
     const myCities = g.cities.filter(c => c.owner === pid);
     const myUnits = g.units.filter(u => u.owner === pid);
     const enemyNear = g.units.filter(o => G.enemy(g, o.owner, pid) && myCities.some(c => U.dist(c.x, c.y, o.x, o.y) <= 4)).length;
-    const pers = persOf(g, pid), sk = skillOf(g, pid);
+    const pers = persOf(g, pid), sk = skillOf(g, pid), plan = planOf(g, pid);
+    const atWar = g.players.some(q => q.alive && q.id !== pid && G.met(g, pid, q.id) && G.relState(g, pid, q.id) === 'war');
     const armyTarget = (myCities.length * (1.2 + aggOf(g, pid)) + enemyNear * 1.5 + 1) * pers.army;
     const cands = [];
     // tile actions
@@ -292,7 +498,7 @@
           if (a.id === 'harvest') v = t.res === 'leviathan' ? 6 : 3.2;
           else if (a.id === 'farm' || a.id === 'mine') v = 5.5;
           else if (a.id === 'hut') v = 2.4;
-          else if (a.id === 'port') v = 2 + navOf(g, pid) * 4;
+          else if (a.id === 'port') v = 2 + navOf(g, pid) * 4 + (plan.target && plan.target.sea && !plan.target.port ? Math.max(0, 9 - U.dist(x, y, plan.target.x, plan.target.y) * 0.4) : 0);
           else if (['mill', 'sawmill', 'forge'].includes(a.id)) { const d = SL.BUILDINGS[a.id]; v = U.neighbors(x, y, w, g.map.h).filter(([q, r]) => G.T(g, q, r).imp === d.near).length * d.per * 2.6; }
           else if (a.id === 'market' || a.id === 'customs') v = U.neighbors(x, y, w, g.map.h).filter(([q, r]) => G.T(g, q, r).imp).length * 1.8 * (0.7 + 0.3 * pers.trade);
           else if (a.id === 'shrine') v = (f.trait === 'sanctified' ? 4 : 1.2) * pers.faith;
@@ -337,7 +543,9 @@
         const bt = d.baseType || o.type;
         if (bt === 'scout' && myUnits.some(u => (SL.UNITS[u.type].baseType || u.type) === 'scout')) v *= 0.3;
         if ((bt === 'herald' || bt === 'sapper' || bt === 'glider') && myUnits.filter(u => (SL.UNITS[u.type].baseType || u.type) === bt).length >= 2) v *= 0.3;
-        if (d.ab.includes('rally') || d.ab.includes('guard')) v *= 0.85;
+        if (d.ab.includes('rally') || d.ab.includes('guard')) v *= plan.leader != null && atWar && !myUnits.some(u => G.stats(g, u).ab.has('guard')) ? 1.4 : 0.85;
+        // engines to batter down walls
+        if (SIEGE.has(bt) && plan.target && plan.target.walls && myUnits.filter(u => isSiege(g, u)).length < 2) v *= 2.2;
         if (pers.def > 2 && (d.def >= 3 || d.rng >= 2)) v *= 1.3;
         if (SL.LEVY.has(bt) && myUnits.length >= 4 && levies > myUnits.length * 0.5) v *= 0.6;
         cands.push({ kind: 'train', city: c.id, id: o.type, cost: o.cost, rank: o.cost + (o.champion ? 0 : slot), v });
@@ -395,6 +603,7 @@
   AI.turn = function* (g, pid) {
     const smart = skillOf(g, pid).smart;
     for (const ev of diplomacy(g, pid)) yield ev;
+    resetPlan(g, pid);
     // city rewards
     for (const c of g.cities) if (c.owner === pid) while (c.pending.length) { const k = pickReward(g, c, pid); G.chooseReward(g, c.id, k); yield { type: 'reward', city: c.id, key: k }; }
     // units: capturers first, then ranged, then others
@@ -425,6 +634,20 @@
       if (s.ab.has('builder') && !u.moved && !u.attacked && G.terrOwner(g, G.T(g, u.x, u.y)) === pid && G.roadSpots(g, u).length >= 3 &&
           !g.units.some(o => G.enemy(g, o.owner, pid) && U.dist(o.x, o.y, u.x, u.y) <= 3)) {
         const r = G.doUnitAction(g, u, 'build'); yield { type: 'build', uid: u.id, x: u.x, y: u.y, res: r }; continue;
+      }
+      // the leader or a wounded unit standing somewhere deadly gets out first, and strikes from safety if it can
+      if ((isLeader(u) || u.mend || mending(g, u)) && !u.moved && skillOf(g, pid).danger >= 0.7) {
+        const foes = foesNear(g, pid, u.x, u.y, 8);
+        if (foes.length && threatAt(g, u, u.x, u.y, foes).dmg >= u.hp) {
+          const mv = chooseMove(g, u, pid, smart);
+          if (mv) {
+            const fx = u.x, fy = u.y, r = G.move(g, u, mv.x, mv.y);
+            if (r) yield { type: 'move', uid: u.id, from: [fx, fy], path: r.path, trample: r.trample };
+            const u3 = G.unit(g, u0.id);
+            if (u3) { const t3 = bestAttack(g, u3); if (t3) yield { type: 'attack', res: G.attack(g, u3, t3) }; }
+            continue;
+          }
+        }
       }
       let t = bestAttack(g, u);
       if (t) { const r = G.attack(g, u, t); yield { type: 'attack', res: r }; }
