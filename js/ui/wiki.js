@@ -136,7 +136,7 @@
       H2('Your first game'),
       OL([
         ['Press ', B('New Game'), ', pick a faction and choose a game mode. ', link('Score Rush', 'winning'), ' on a small map is a good start. The ', link('Tutorial', 'modes', null, 'tutorial'), ' walks you through everything below.'],
-        ['You start with a capital, one unit and ' + star(5) + '. Move the unit to explore: unexplored land is hidden under clouds.'],
+        ['You start with a capital, one unit (a rider, if your faction starts with Riding) and ' + star(5) + '. Move the unit to explore: unexplored land is hidden under clouds.'],
         ['Find ', B('villages'), ' (huts on the map). Move a unit onto one, then capture it at the start of your next turn to found a new ', link('city', 'cities'), '.'],
         ['Every city earns ', link('stars', 'stars'), ' each turn. Spend them on ', link('technologies', 'techs'), ', ', link('units', 'units'), ', ', link('buildings and harvests', 'tiles'), '.'],
         ['Harvest and build inside your borders to grow your cities. Each new city level gives a ', link('reward', 'cities', null, 'level-rewards'), ' of your choice.'],
@@ -291,9 +291,9 @@
       P('Your trade hub is your original capital (or your oldest city if it is lost). Every other city linked to the hub earns extra stars each turn:'),
       UL([
         'By road: a chain of roads (and your own cities) from the city to the hub.',
-        'By sea: a port in the hub\'s land and a port in the city\'s land joined by water (deep ocean needs Sailing).',
+        'By sea, once you know Sailing: a port in the hub\'s land and a port in the city\'s land joined by water.',
         'A route pays +1★, +2★ once the city reaches level 4, and double for a Market Town.',
-        'Every faction you have an open-borders treaty with adds +1★ of border trade.',
+        'Every faction you have an open-borders treaty with adds +1★ of border trade, up to +2★.',
       ]),
       note('Linked cities show gold caravans moving along their roads. The city panel shows each route, and the stars tooltip breaks your income down.'),
       H3('City upgrades'),
@@ -799,7 +799,7 @@
     UL([
       'Knowledge: ask a leader to teach you a tech they know, swap one of yours for one of theirs, or teach them one for stars or as a favour.',
       'Maps: both sides see everything the other has explored.',
-      'Open borders: units of both factions may enter each other\'s land at peace without giving offence, and each treaty adds +1★ of border trade.',
+      'Open borders: units of both factions may enter each other\'s land at peace without giving offence, and each treaty adds +1★ of border trade (up to +2★ in all).',
       'Joining a war: pay (or persuade) a faction to declare war on a common enemy.',
       'Gifts and tribute in stars, both ways.',
     ]),

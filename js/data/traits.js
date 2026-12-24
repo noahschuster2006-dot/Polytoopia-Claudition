@@ -7,7 +7,7 @@
     amphibious:  { name: 'Amphibious', desc: 'Land units can wade into shallow water without boats.' },
     harvest:     { name: 'Bountiful', desc: 'Harvesting costs 1 star less; Farms give +1 extra population.' },
     scholars:    { name: 'Scholars', desc: 'All technologies cost 25% less.' },
-    traders:     { name: 'Traders', desc: 'Capital +1 star per turn. Markets and Customs cost 3 less.' },
+    traders:     { name: 'Traders', desc: 'Capital +1 star per turn from level 2. Markets and Customs cost 3 less.' },
     fortress:    { name: 'Fortress Builders', desc: 'Capital starts walled; walls are stronger; Bastions cost 5 less.' },
     bloodlust:   { name: 'Bloodlust', desc: 'Units heal 5 health and get +1 move whenever they kill.' },
     swiftriders: { name: 'Swift Riders', desc: 'Mounted units get +1 movement and cost 1 star less.' },

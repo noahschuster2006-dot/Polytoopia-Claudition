@@ -41,7 +41,7 @@ The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`: unzip it and doub
   - **City hub**: zoom all the way into a city to see it up close with its buildings, the units around it, and everything it can build and train.
   - Capturing a city remakes the land around it in the conqueror's home landscape, in a wave from the centre.
   - **Specialisations** at level 3: Market Town, Fortress, Temple City or Harbour, each adding its own building in the town's architecture and skin colours.
-  - **Trade routes**: cities linked to your capital by road, or port to port by sea, earn extra stars; caravans travel the roads.
+  - **Trade routes**: cities linked to your capital by road, or port to port by sea (with Sailing), earn extra stars; caravans travel the roads.
 - **Tech tree**: 25 techs in 5 branches.
 - **Worlds**: land and sea maps in 6 map types and 6 sizes, with biome-blended generation, villages, fish and leviathans, and 14 kinds of ruin (colonnades, arches, toppled statues, obelisks, stone circles, giant bones, fallen stars; shipwrecks, sunken pillars, atolls and stone heads at sea).
 - **Living cities**: no two cities look alike. Every town is laid out from its own seed (houses, roofs, chimneys, gardens and a signature building such as a windmill, arena, bathhouse or aqueduct), and grows in grandeur with its level: hall, then bell tower, cathedral and gold-domed palace for one people; a pagoda, then torii gates and a palace hall for another. Capitals fly a standard; walled cities get walls in their own style.

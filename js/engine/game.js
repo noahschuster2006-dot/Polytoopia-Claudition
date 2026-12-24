@@ -56,7 +56,7 @@
       const c = G.makeCity(g, s[0], s[1], pl.id, true);
       const f = SL.FACTIONS[pl.faction];
       if (f.trait === 'fortress') c.walls = true;
-      const startType = SL.kitUnit(pl.faction, 'warrior');
+      const startType = SL.kitUnit(pl.faction, f.tech === 'riding' ? 'rider' : 'warrior'); // horse peoples ride out from the first day
       G.spawn(g, startType, pl.id, s[0], s[1], c.id);
       if (f.trait === 'horde') { const free = G.freeNear(g, s[0], s[1], null); if (free) G.spawn(g, startType, pl.id, free[0], free[1], c.id); }
       G.reveal(g, pl.id, s[0], s[1], f.trait === 'explorers' ? 3 : 2);
@@ -604,7 +604,7 @@
     const cap = c.capital && c.owner === c.founder;
     if (cap) s += 1;
     const tr = G.trait(g, c.owner);
-    if (cap && tr === 'traders') s += 1;
+    if (cap && tr === 'traders' && c.level >= 2) s += 1;
     let gems = 0;
     // economy traits pay out in a player's first four cities only, so they don't snowball on big maps
     const early = (tr === 'gemrich' || tr === 'sanctified') && g.cities.filter(o => o.owner === c.owner && o.id < c.id).length < 4;
@@ -625,9 +625,8 @@
       }
       s += Math.min(t.imp === 'market' ? 4 : 3, n);
     }
-    if (c.spec === 'market') s += 2;
-    else if (c.spec === 'temple') s += 1;
-    else if (c.spec === 'harbour') { let ports = 0; for (const t of g.map.tiles) if (t.terr === c.id && t.imp === 'port') ports++; s += 1 + Math.min(3, ports); }
+    if (c.spec === 'market' || c.spec === 'temple' || c.spec === 'fortress') s += 1;
+    else if (c.spec === 'harbour') { let ports = 0; for (const t of g.map.tiles) if (t.terr === c.id && t.imp === 'port') ports++; s += 1 + Math.min(2, ports); }
     if (!noRoute && c.owner >= 0) s += G.routeStars(g, c);
     return s;
   };
@@ -651,9 +650,9 @@
         if (mine(c) && c !== hub) out.set(c.id, 'road');
       }
     }
-    // by sea: from the hub's ports across the water to other cities' ports
+    // by sea: from the hub's ports across the water to other cities' ports, once the faction knows Sailing
     const sail = G.has(g, pid, 'sailing'), ports = [];
-    for (let i = 0; i < n; i++) if (T[i].imp === 'port' && T[i].terr === hub.id) ports.push(i);
+    if (sail) for (let i = 0; i < n; i++) if (T[i].imp === 'port' && T[i].terr === hub.id) ports.push(i);
     if (ports.length) {
       const sw = new Uint8Array(n); for (const i of ports) sw[i] = 1;
       const q2 = ports.slice();
@@ -687,7 +686,7 @@
   const routeWorth = c => (1 + (c.level >= 4 ? 1 : 0)) * (c.spec === 'market' ? 2 : 1);
   G.routeStars = (g, c) => G.tradeRoute(g, c) ? routeWorth(c) : 0;
   // each open-borders treaty brings a star of trade across the border
-  G.borderTrade = (g, pid) => G.bordersOpen ? g.players.filter(q => q.alive && q.id !== pid && G.bordersOpen(g, pid, q.id)).length : 0;
+  G.borderTrade = (g, pid) => G.bordersOpen ? Math.min(2, g.players.filter(q => q.alive && q.id !== pid && G.bordersOpen(g, pid, q.id)).length) : 0; // at most +2
   G.income = function (g, pid) {
     let s = 0;
     { const links = G.tradeLinks(g, pid); // computed once here rather than once per city

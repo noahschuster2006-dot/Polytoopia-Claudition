@@ -53,18 +53,18 @@
   // loyal/grudge/ally/border shape diplomacy; naval adds to the faction's love of the sea; merc sells its sword.
   const P = (o) => Object.assign({ army: 1, agg: 0, eco: 1, def: 1, wonder: 1, peace: 0, war: 0, mil: 0, honour: 0.7, trade: 1, greed: 0.4, tech: 1, explore: 1, naval: 0, faith: 1, border: 1, loyal: 0.6, grudge: 1, ally: 0.2, plunder: 1, walls: 1, merc: 0 }, o);
   AI.PERSONA = {
-    conqueror: P({ army: 1.7, agg: 0.4, eco: 0.85, def: 0.8, wonder: 0.5, peace: -0.65, war: 0.9, mil: 3, honour: 0.35, trade: 0.3, greed: 1, tech: 0.9, faith: 0.6, border: 0.7, loyal: 0.5, ally: -0.2, plunder: 1, walls: 0.6 }),
-    raider:    P({ army: 1.45, agg: 0.3, eco: 0.9, def: 0.7, wonder: 0.5, peace: 0.1, war: 0.6, mil: 2, honour: 0.5, trade: 0.5, greed: 0.7, tech: 0.9, explore: 1.25, naval: 0.2, faith: 0.6, border: 0.5, grudge: 0.8, ally: 0, plunder: 2.2, walls: 0.5 }),
-    guardian:  P({ army: 1.05, agg: -0.4, def: 3, wonder: 1.1, peace: 0.4, war: -0.8, honour: 0.95, trade: 0.6, greed: 0.1, explore: 0.7, border: 1.7, loyal: 0.9, grudge: 1.3, ally: 0.2, plunder: 0.5, walls: 2.4 }),
-    builder:   P({ army: 0.8, agg: -0.25, eco: 1.45, def: 1.2, wonder: 2.3, peace: 0.6, war: -0.45, mil: -1, honour: 0.85, trade: 1.1, greed: 0.2, tech: 1.15, explore: 1.05, border: 0.8, loyal: 0.7, grudge: 0.9, ally: 0.3, plunder: 0.6, walls: 1.2 }),
-    merchant:  P({ army: 0.85, agg: -0.2, eco: 1.35, def: 1.1, wonder: 1.3, peace: 0.65, war: -0.45, mil: -1, honour: 0.75, trade: 2, greed: 0.5, tech: 1.05, explore: 1.15, naval: 0.15, faith: 0.8, border: 0.3, grudge: 0.7, ally: 0.4, plunder: 0.8, walls: 0.9 }),
+    conqueror: P({ army: 1.45, agg: 0.4, eco: 1.05, def: 0.8, wonder: 0.5, peace: -0.4, war: 0.9, mil: 2.5, honour: 0.35, trade: 0.3, greed: 1, tech: 0.9, faith: 0.6, border: 0.7, loyal: 0.5, ally: -0.2, plunder: 1, walls: 0.6 }),
+    raider:    P({ army: 1.35, agg: 0.3, eco: 1.1, def: 0.7, wonder: 0.5, peace: 0.1, war: 0.6, mil: 2, honour: 0.5, trade: 0.5, greed: 0.7, tech: 0.9, explore: 1.25, naval: 0.2, faith: 0.6, border: 0.5, grudge: 0.8, ally: 0, plunder: 2.2, walls: 0.5 }),
+    guardian:  P({ army: 1, agg: -0.4, eco: 1.25, def: 1.8, wonder: 1.1, peace: 0.4, war: -0.8, honour: 0.95, trade: 0.6, greed: 0.1, explore: 0.85, border: 1.7, loyal: 0.9, grudge: 1.3, ally: 0.2, plunder: 0.5, walls: 1.4 }),
+    builder:   P({ army: 0.8, agg: -0.25, eco: 1.35, def: 1.2, wonder: 2.3, peace: 0.6, war: -0.45, mil: -1, honour: 0.85, trade: 1.1, greed: 0.2, tech: 1.15, explore: 1.05, border: 0.8, loyal: 0.7, grudge: 0.9, ally: 0.3, plunder: 0.6, walls: 1.2 }),
+    merchant:  P({ army: 0.85, agg: -0.2, eco: 1.12, def: 1.1, wonder: 1.2, peace: 0.65, war: -0.45, mil: -1, honour: 0.75, trade: 1.6, greed: 0.5, tech: 1.05, explore: 1.15, naval: 0.15, faith: 0.8, border: 0.3, grudge: 0.7, ally: 0.4, plunder: 0.8, walls: 0.9 }),
     scholar:   P({ army: 0.85, agg: -0.2, eco: 1.15, def: 1.35, wonder: 1.4, peace: 0.5, war: -0.45, mil: -1, honour: 0.85, trade: 1.5, greed: 0.2, tech: 1.9, faith: 1.1, border: 0.9, loyal: 0.7, grudge: 0.9, ally: 0.3, plunder: 0.6, walls: 1.3 }),
     explorer:  P({ army: 1, eco: 1.1, def: 0.9, wonder: 0.9, peace: 0.3, war: -0.1, trade: 1.3, greed: 0.3, explore: 2, naval: 0.1, faith: 0.8, border: 0.4, grudge: 0.8, plunder: 1.2, walls: 0.7 }),
     zealot:    P({ army: 1.3, agg: 0.15, def: 1.25, wonder: 1.4, peace: -0.2, war: 0.4, mil: 1, trade: 0.4, greed: 0.5, tech: 0.95, faith: 2.4, border: 1.3, loyal: 0.8, grudge: 1.6, ally: 0, plunder: 0.8, walls: 1.1 }),
-    schemer:   P({ army: 1.15, agg: 0.1, eco: 1.1, peace: 0.45, war: 0.45, mil: 1, honour: 0.1, trade: 1.3, greed: 0.8, faith: 0.8, border: 0.8, loyal: 0.2, grudge: 1.1, ally: 0.3, walls: 0.8, merc: 1 }),
+    schemer:   P({ army: 1.15, agg: 0.1, eco: 1.2, peace: 0.45, war: 0.45, mil: 1, honour: 0.1, trade: 1.3, greed: 0.8, faith: 0.8, border: 0.8, loyal: 0.2, grudge: 1.1, ally: 0.3, walls: 0.8, merc: 1 }),
     oathkeeper:P({ army: 1.15, agg: -0.1, def: 1.6, wonder: 1.1, peace: 0.35, war: -0.15, mil: 0.5, honour: 1, trade: 0.8, greed: 0.1, explore: 0.9, faith: 1.1, loyal: 1, grudge: 1.8, ally: 0.5, plunder: 0.6, walls: 1.3 }),
-    seafarer:  P({ army: 1.1, agg: 0.05, eco: 1.1, peace: 0.2, war: 0.15, trade: 1.2, explore: 1.3, naval: 0.45, faith: 0.8, border: 0.6, grudge: 0.9, plunder: 1.2, walls: 0.7 }),
-    hermit:    P({ army: 1, agg: -0.45, eco: 1.15, def: 2.3, wonder: 1.2, peace: 0.45, war: -0.7, honour: 0.9, trade: 0.3, greed: 0.1, tech: 1.05, explore: 0.6, faith: 1.1, border: 2.2, loyal: 0.5, grudge: 1.4, ally: -0.6, plunder: 0.5, walls: 2 }),
+    seafarer:  P({ army: 1.1, agg: 0.05, eco: 1, peace: 0.2, war: 0.15, trade: 1.2, explore: 1.3, naval: 0.45, faith: 0.8, border: 0.6, grudge: 0.9, plunder: 1.2, walls: 0.7 }),
+    hermit:    P({ army: 1, agg: -0.45, eco: 1.25, def: 1.8, wonder: 1.2, peace: 0.45, war: -0.7, honour: 0.9, trade: 0.3, greed: 0.1, tech: 1.05, explore: 0.8, faith: 1.1, border: 2.2, loyal: 0.5, grudge: 1.4, ally: -0.6, plunder: 0.5, walls: 1.5 }),
     // older saved games
     rusher:   P({ army: 1.5, agg: 0.3, eco: 0.9, def: 0.8, wonder: 0.6, peace: -0.45, war: 0.6, mil: 3 }),
     turtle:   P({ army: 1.1, agg: -0.25, def: 2.5, peace: 0.35, war: -0.5, walls: 2 }),
@@ -418,7 +418,7 @@
 
   // the measure of this player's unfulfilled champion oath (null once sworn)
   const oathKind = (g, pid) => { const p = g.players[pid]; if (p.oath != null || !SL.oathOf) return null; const o = SL.oathIn(g, p.faction); return o ? o.kind : null; };
-  const OATH_TECH = { farms: ['farming', 6], mines: ['mining', 6], shrines: ['rites', 6], ports: ['fishing', 5], walls: ['wallcraft', 12], roads: ['roads', 5] };
+  const OATH_TECH = { farms: ['farming', 9], mines: ['mining', 6], shrines: ['rites', 6], ports: ['fishing', 5], walls: ['wallcraft', 12], roads: ['roads', 5], rangedKills: ['archery', 8], mountedKills: ['riding', 8] };
   function techValue(g, pid, tech) {
     const T = SL.TECHS[tech], f = G.F(g, pid), w = g.map.w, pers = persOf(g, pid), nav = navOf(g, pid);
     let v = 0;
@@ -459,7 +459,7 @@
       case 'smithing': v += 5 + f.ai.agg * 3 + cnt(t => t.imp === 'mine') * 3; break;
       case 'chivalry': v += 4 + f.ai.agg * 4; break;
       case 'engineering': v += 2 + f.ai.agg * 2; break;
-      case 'sailing': v += nav * 6; break;
+      case 'sailing': v += nav * 6 + (myC.length > 1 && g.map.tiles.some(t => t.imp === 'port' && G.terrOwner(g, t) === pid) ? 3 : 0); break; // sea trade routes
       case 'navigation': v += nav * 5; break;
       case 'aquaculture': v += nav * 2 + cnt(t => G.isWater(t)) * 0.2; break;
       case 'rites': v += 2 * pers.faith + (f.trait === 'sanctified' ? 5 : 0); break;
@@ -562,7 +562,7 @@
           }
           else continue;
           if (c && c.pop + 1 >= G.cityNeed(g, c)) v += 1.5;
-          if (ok && ((ok === 'farms' && a.id === 'farm') || (ok === 'mines' && a.id === 'mine') || (ok === 'shrines' && a.id === 'shrine') || (ok === 'ports' && a.id === 'port'))) v = v * 1.5 + 4;
+          if (ok && ((ok === 'farms' && a.id === 'farm') || (ok === 'mines' && a.id === 'mine') || (ok === 'shrines' && a.id === 'shrine') || (ok === 'ports' && a.id === 'port'))) v = v * 1.5 + (ok === 'farms' ? 7 : 4);
           if ((ok === 'level' || ok === 'pop') && ['harvest', 'farm', 'mine', 'hut'].includes(a.id)) v += 1.2;
           cands.push({ kind: 'tile', x, y, id: a.id, cost: a.cost, v: v * pers.eco });
         }
@@ -595,6 +595,8 @@
         // engines to batter down walls
         if (SIEGE.has(bt) && plan.target && plan.target.walls && myUnits.filter(u => isSiege(g, u)).length < 2) v *= 2.2;
         if (pers.def > 2 && (d.def >= 3 || d.rng >= 2)) v *= 1.3;
+        // a leader's oath that asks for ranged or mounted victories wants those troops
+        if ((ok === 'rangedKills' && d.rng >= 2 && !d.boat) || (ok === 'mountedKills' && G.mounted(d))) v *= 1.6;
         if (SL.LEVY.has(bt) && myUnits.length >= 4 && levies > myUnits.length * 0.5) v *= 0.6;
         cands.push({ kind: 'train', city: c.id, id: o.type, cost: o.cost, rank: o.cost + (o.champion ? 0 : slot), v });
       }
@@ -771,6 +773,7 @@
     switch (o.kind) {
       case 'peace': {
         want += pers.peace * 0.6 + (rt < 0.8 ? 0.55 : 0) - (rt > 1.6 ? 0.6 : 0) + (near ? -0.1 : 0.25) + (G.relState(g, pid, o.from) === 'cease' ? 0.15 : 0);
+        if (rt < 1.1 && G.memories(g, pid, o.from).some(m => m.k === 'took' && g.turn - m.t <= 5)) want += 0.3; // a city just fell: time to stop the bleeding
         if (isWarlike(g, pid) && rt > 1.1 && near) return { yes: false };
         return decide(want, 0.2, 0.07, 20);
       }
@@ -861,6 +864,10 @@
         // sue for peace when losing, or when there is nothing to fight over (raiders, once the raid is done)
         let pr = 0.12 + pers.peace * 0.3 + (rt < 0.7 ? 0.4 : 0) - (rt > 1.5 ? 0.25 : 0) + (near > 6 ? 0.15 : 0) + (mem < -6 ? -0.2 : 0);
         if (g.players[pid].persona === 'raider' && g.turn - G.rel(g, pid, q.id).t >= 5) pr += 0.2;
+        // losing ground: even the proudest leader looks for a way out once a city has fallen to this enemy
+        if (G.memories(g, pid, q.id).some(m => m.k === 'took' && g.turn - m.t <= 5)) pr += rt < 1 ? 0.35 : 0.15;
+        // a conqueror that has taken what it came for makes peace on its own terms, then looks for the next prey
+        if (pers.war > 0.7 && G.memories(g, q.id, pid).some(m => m.k === 'took' && g.turn - m.t <= 4) && rt > 1.1) pr += 0.3;
         if (G.rand(g) < pr) {
           const give = rt < 0.6 ? Math.min(SL.DIPLO.TRIBUTE[0], Math.floor(me.stars / 3)) : 0, ask = rt > 1.6 ? SL.DIPLO.TRIBUTE[0] : 0;
           const r = yield* offer(q.id, 'peace', give, ask);
@@ -881,7 +888,7 @@
           const warF = U.clamp(0.25 + pers.war + pers.agg * 0.5, 0.04, 1.6);
           pw = ((near <= 6 ? 0.05 : 0) + 0.1 + Math.max(0, aggOf(g, pid) - 0.45) * 0.35 + (rt > 1.25 ? 0.08 : 0) + (rt > 1.7 ? 0.1 : 0) + (spurned ? 0.25 : 0)) * warF + grudge - (relS >= 15 ? 0.15 : 0) - (relS >= 45 ? 0.15 : 0);
           pw *= 1.4 - pers.honour * 0.6;
-          if (age < 2 || near > 7 || rt < 1.05 || busy) pw = 0;
+          if (age < 2 || near > 7 || rt < (pers.war > 0.7 ? 1.25 : 1.05) || busy) pw = 0;
         } else if (st === 'peace') { // betrayal: an oathkeeper never, a schemer whenever it pays
           pw = age > 4 && near <= 6 && rt > 1.3 && !busy ? (0.04 + Math.max(0, pers.war) * 0.12 + (spurned ? 0.15 : 0) + grudge) * Math.max(0, 1.6 - pers.honour * 1.6) : 0;
         }
