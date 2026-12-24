@@ -24,8 +24,8 @@ fs.writeFileSync(path.join(stage, 'package.json'), JSON.stringify({
   name: pkg.name, productName: pkg.productName, version: pkg.version, description: pkg.description, main: 'main.js',
 }, null, 2));
 for (const f of ['main.js', 'shortcuts.js', 'icon.png']) fs.copyFileSync(path.join(here, f), path.join(stage, f));
-for (const f of ['index.html', 'wiki.html']) fs.copyFileSync(path.join(root, f), path.join(stage, 'game', f));
-for (const d of ['css', 'js']) fs.cpSync(path.join(root, d), path.join(stage, 'game', d), { recursive: true });
+for (const f of ['index.html', 'wiki.html', 'manifest.webmanifest']) fs.copyFileSync(path.join(root, f), path.join(stage, 'game', f));
+for (const d of ['css', 'js', 'icons']) fs.cpSync(path.join(root, d), path.join(stage, 'game', d), { recursive: true });
 
 const [appDir] = await packager({
   dir: stage,
