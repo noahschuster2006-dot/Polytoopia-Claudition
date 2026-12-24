@@ -4,6 +4,7 @@
   const G = SL.G, U = SL.U;
   const main = SL.main = { mode: 'splash', view: null };
   if (SL.Art) SL.Art.popEnabled = SL.settings.pop !== false;
+  if (SL.Mobile && SL.Mobile.lite) document.body.classList.toggle('lite', SL.Mobile.lite());
   const cv = document.getElementById('map');
   const view = main.view = new SL.View(cv);
   let demo = null, demoIt = null, demoTimer = 0;
@@ -15,8 +16,8 @@
     if (m === 'menu' || m === 'splash') { if (!demo) startDemo(); }
     else { demo = null; prep = null; }
   };
-  // the menu backdrop is a live AI game; a new one is prepared a turn per frame while the old one
-  // keeps playing, so restarting it never freezes the menu
+  // the menu backdrop is a live AI game; a new one is prepared a few milliseconds per frame while the
+  // old one keeps playing, so restarting it never freezes the menu
   let prep = null;
   function newDemo() {
     const r = Math.random;
@@ -36,9 +37,17 @@
   }
   function demoStep(dt) {
     if (!demo) return;
-    if (prep) { SL.AI.runTurn(prep.g, prep.g.current); G.endTurn(prep.g); if (--prep.left <= 0) showDemo(prep.g); }
+    // the next demo map plays its opening turns a few milliseconds at a time, so the menu never stalls
+    if (prep) {
+      const until = performance.now() + (view.lite ? 3 : 6);
+      let steps = 0;
+      while (prep && performance.now() < until && steps++ < 4000) {
+        if (!prep.it) prep.it = SL.AI.turn(prep.g, prep.g.current);
+        if (prep.it.next().done) { G.endTurn(prep.g); prep.it = null; if (--prep.left <= 0) showDemo(prep.g); }
+      }
+    }
     demoTimer += dt;
-    view.cam.x += Math.sin(performance.now() / 9000) * 0.25;
+    view.cam.x += Math.sin(performance.now() / 9000) * 15 * dt;
     if (demoTimer < 0.45) return;
     demoTimer = 0;
     if ((demo.over || demo.turn > 70) && !prep) return startDemo();
@@ -72,16 +81,24 @@
   }
   main.res = res;
 
-  let lastT = performance.now();
+  // performance mode (on by itself on Chromebooks and other small computers): while nothing is being
+  // moved, animated or touched the map is redrawn 30 times a second instead of 60, which halves the
+  // work and keeps a fanless laptop cool enough not to slow itself down; input brings back full speed
+  main.lastInput = 0;
+  const busy = now => now - main.lastInput < 700 || view.anims.length || view.zoomGoal || view.camTarget || (main.panKeys && main.panKeys.size) || view.shake > 0.05;
+  for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown']) window.addEventListener(ev, () => { main.lastInput = performance.now(); }, { capture: true, passive: true });
+  let lastT = performance.now(), drawT = lastT;
   function frame(now) {
     const dt = (now - lastT) / 1000; lastT = now;
     // the wiki covers the whole screen: the map underneath waits until it closes
     if (!(SL.Wiki && SL.Wiki.isOpen())) {
       autoRes(dt, now);
-      if (main.mode === 'menu') demoStep(dt);
-      else if (main.panKeys && main.panKeys.size && dt < 0.25) { const P = main.panKeys, s = 620 * dt; view.pan((P.has('ArrowLeft') - P.has('ArrowRight')) * s, (P.has('ArrowUp') - P.has('ArrowDown')) * s); }
+      if (view.lite && main.mode !== 'splash' && now - drawT < 30 && !busy(now)) { requestAnimationFrame(frame); return; }
+      const ddt = Math.min(0.25, (now - drawT) / 1000); drawT = now;
+      if (main.mode === 'menu') demoStep(ddt);
+      else if (main.panKeys && main.panKeys.size && ddt < 0.25) { const P = main.panKeys, s = 620 * ddt; view.pan((P.has('ArrowLeft') - P.has('ArrowRight')) * s, (P.has('ArrowUp') - P.has('ArrowDown')) * s); }
       view.render(now); // also under the splash screen, so the menu's sprites are baked before it shows
-    }
+    } else drawT = now;
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

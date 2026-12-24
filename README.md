@@ -16,7 +16,16 @@ Every rule, unit, tech and faction is explained in the in-game wiki: press **�
 cd desktop && npm install && npm run build:win
 ```
 
-The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`: unzip it and double-click `Shardlands.exe`. On its first launch the app adds two shortcuts to the Desktop and Start menu, **Shardlands** (the app) and **Shardlands (Browser)** (the same game in the default web browser); see `desktop/shortcuts.js`.
+The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`. Players can open the zip and double-click `Shardlands.exe` right there: the app notices it is running from Windows' temporary unzip folder, copies itself to `%LOCALAPPDATA%\Programs\Shardlands` (no administrator rights needed), puts the shortcuts there and restarts from that copy (`desktop/install.js`). Unzipped to a folder of their own, it runs from that folder instead. Either way, on its first launch it adds two shortcuts to the Desktop and Start menu, **Shardlands** (the app) and **Shardlands (Browser)** (the same game in the default web browser); deleted shortcuts stay deleted, and moved folders are followed (`desktop/shortcuts.js`).
+
+### Chromebook
+
+`node tools/build_chromebook.js` makes `dist/Shardlands-Chromebook.zip`, which runs in Chrome straight from the Files app: open the zip, Extract all, then open **Play Shardlands**. Its *Read me - Chromebook* page explains full screen, bookmarking and the touchpad.
+
+- **Touchpad.** A two-finger swipe moves the map and a pinch zooms; a mouse wheel still zooms. *Settings → Two-finger swipe / scroll wheel* can make a swipe zoom instead. A two-finger tap (right-click) deselects. The arrow keys pan, `F` toggles full screen and `W` opens the wiki. Chromebooks get a one-time tip about these.
+- **Short screens.** Menus, the top bar and the info panel rearrange for 1366×768 and 1280×800 screens with the browser bar showing.
+- **Performance mode.** On by itself on a Chromebook or any computer with four cores or 4 GB of memory or less, and switchable in Settings. While nothing moves, the map redraws 30 times a second instead of 60; mist, weather and the city hub's picture are lighter; pieces bake half the breathing steps; high-DPI screens start at one canvas pixel per screen point; and the endless pulsing glows hold still. Input brings back full speed straight away.
+- **Faster drawing for everyone.** The ground (blocks, water, borders, roads, clouds over unexplored land) is drawn once into a cached layer and reused while the camera pans within its margin; ripples, foam and glints are batched into a few draw calls; name tags, health badges and shadows are baked sprites; the sight map is worked out once a frame; and the next menu demo plays its opening turns a few milliseconds at a time. On a simulated budget Chromebook a crowded late game draws about twice as fast as before.
 
 ## Features
 
@@ -141,8 +150,9 @@ The game fits iPhone and Android phones in portrait and landscape: stats across 
 | --- | --- |
 | Select | Tap or click a unit, town or tile (a figure's body or a town's towers count). Tapping the same spot again cycles unit → city → tile. |
 | Move or attack | Tap a highlighted tile. |
-| Pan | Drag. |
-| Zoom | Wheel, pinch, or `+` / `-`. Zoom fully into a city for its hub. |
+| Pan | Drag, swipe two fingers on a touchpad, or the arrow keys. |
+| Zoom | Wheel, pinch (touch screen or touchpad), or `+` / `-`. Zoom fully into a city for its hub. |
+| Deselect | Right-click, or tap with two fingers on a touchpad. |
 | Tips | Hover with a mouse; press and hold on a touch screen. |
 | Realistic Army | `R` or the ⚔ button. |
 | End turn | `Space` or `Enter`. |
@@ -150,7 +160,8 @@ The game fits iPhone and Android phones in portrait and landscape: stats across 
 | Tech tree | `T`. |
 | Diplomacy | `D`. |
 | Menu | `Esc`. |
-| Game wiki | `F1`. |
+| Game wiki | `W` or `F1`. |
+| Full screen | `F` (the browser), `F11` (the Windows app). |
 
 ## Project layout
 
@@ -158,7 +169,7 @@ The game fits iPhone and Android phones in portrait and landscape: stats across 
 index.html          entry point
 wiki.html           the game wiki as a page of its own
 css/style.css       UI styling
-css/mobile.css      phone and touch layouts (portrait and landscape, safe areas)
+css/mobile.css      phone, touch, Chromebook and performance-mode layouts
 manifest.webmanifest, icons/   home-screen app name and icons
 js/util.js          RNG, math, colour helpers
 js/data/            techs, units & abilities, traits, factions, skins, names
@@ -167,8 +178,9 @@ js/render/          procedural unit/world art and the isometric view
 js/ui/              profile/storage, audio, menus, in-game UI, editor, mobile (touch tips, phone detection),
                     extras (achievements, daily, replays, tutorial, map codes, accessibility),
                     wiki (the searchable game guide, built from the data files)
-tools/              Node scripts (engine loader, balance simulator, difficulty ladder)
-desktop/            Windows app shell (Electron) and its build script
+tools/              Node scripts (engine loader, balance simulator, difficulty ladder, icons,
+                    Chromebook package)
+desktop/            Windows app shell (Electron): first-run setup, shortcuts and its build script
 ```
 
 ## Balance simulator

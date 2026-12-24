@@ -26,10 +26,14 @@
       this.wx = []; this.wxI = { rain: 0, snow: 0, dust: 0, ash: 0, flies: 0, spores: 0, glitter: 0, petals: 0, leaves: 0, pollen: 0, spray: 0, mist: 0, clouds: 0 };
       this.env = null; this.envT = 0; this.nextVoice = 6; this.revealSndT = 0; this.flashA = 0;
       this.windA = Math.random() * 6;
+      // performance mode starts a high-DPI screen at one canvas pixel per screen point; the automatic
+      // resolution raises it again if there is headroom
+      this.lite = !!(SL.Mobile && SL.Mobile.lite && SL.Mobile.lite());
+      if (this.lite && Math.min(2, window.devicePixelRatio || 1) >= 1.25) this.resScale = 1 / Math.min(2, window.devicePixelRatio || 1);
       this.resize();
     }
     // lowest resolution the automatic setting may drop to (never below 1:1 on a high-DPI screen)
-    minResScale() { const n = Math.min(2, window.devicePixelRatio || 1); return n >= 1.25 ? 1 / n : 0.85; }
+    minResScale() { const n = Math.min(2, window.devicePixelRatio || 1); return n >= 1.25 ? 1 / n : this.lite ? 0.75 : 0.85; }
     resize() {
       const dpr = Math.min(2, window.devicePixelRatio || 1) * (this.resScale || 1);
       const r = this.cv.getBoundingClientRect();
@@ -590,7 +594,7 @@
       this.windA += dt * 0.03;
       const wind = Math.cos(this.windA) * 0.6 + 0.4, W = this.W, H = this.H;
       // ---- screen-space weather: rain, snow, dust, ash ----
-      const spawn = (rate, f) => { let n = rate * dt; while (n > 0) { if (n >= 1 || Math.random() < n) f(); n--; } };
+      const spawn = (rate, f) => { let n = rate * dt * (this.lite ? 0.55 : 1); while (n > 0) { if (n >= 1 || Math.random() < n) f(); n--; } };
       if (I.rain > 0.02) spawn(320 * I.rain, () => this.wx.push({ k: 'rain', x: Math.random() * (W + 200) - 100, y: -20 - Math.random() * 60, vx: -60 - wind * 140, vy: 820 + Math.random() * 260, life: 0.25 + Math.random() * (H / 900), age: 0 }));
       if (I.snow > 0.02) spawn(110 * I.snow, () => this.wx.push({ k: 'snow', x: Math.random() * (W + 200) - 100, y: -10, vx: -10 - wind * 40, vy: 40 + Math.random() * 40, r: 1 + Math.random() * 1.8 * cl(z, 0.6, 1.6), ph: Math.random() * 6, life: H / 50, age: 0 }));
       if (I.dust > 0.02) { spawn(30 * I.dust, () => this.wx.push({ k: 'dust', x: W + 10, y: Math.random() * H, vx: -(240 + Math.random() * 200) * (0.5 + wind), vy: (Math.random() - 0.5) * 20, len: 20 + Math.random() * 50, life: 3, age: 0 })); spawn(18 * I.dust, () => this.wx.push({ k: 'mote', x: Math.random() * W, y: Math.random() * H, vx: -40 - wind * 60, vy: -5, r: 1 + Math.random() * 1.5, life: 2 + Math.random() * 2, age: 0 })); }
@@ -687,6 +691,53 @@
     // =================== fog of war ===================
     // One pixel per tile, drawn through the isometric transform with smoothing: the fog edge becomes a soft
     // gradient instead of a hard tile border. A drifting mist texture then rolls over unseen land.
+    // the part of each water tile that shows: water sits lower than land, so a land block (or a cloud)
+    // in front of it hides the water's front edge; built once per map state, in world coordinates
+    waterClip(g, viewer, sig) {
+      if (this._wclip && this._wclip.sig === sig && this._wclip.g === g) return this._wclip.p;
+      const p = new Path2D(), w = g.map.w, h = g.map.h, hw = A.TW / 2, hh = A.TH / 2, oy = A.DEPTH * 0.75;
+      const seen = (x, y) => viewer == null || G.explored(g, viewer, x, y);
+      const covers = (x, y) => { const t = G.T(g, x, y); return !!t && (!G.isWater(t) || !seen(x, y)); };
+      const cut = (poly, x1, y1, x2, y2) => { // keep the side of the line (x1,y1)->(x2,y2) the water's far corner is on
+        const out = [], side = q => (x2 - x1) * (q[1] - y1) - (y2 - y1) * (q[0] - x1);
+        for (let i = 0; i < poly.length; i++) {
+          const a = poly[i], b = poly[(i + 1) % poly.length], sa = side(a), sb = side(b);
+          if (sa >= 0) out.push(a);
+          if ((sa >= 0) !== (sb >= 0)) { const k = sa / (sa - sb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
+        }
+        return out;
+      };
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (!G.isWater(G.T(g, x, y)) || !seen(x, y)) continue;
+        const [cx, cy] = this.iso(x, y);
+        let poly = [[cx, cy + oy - hh], [cx + hw, cy + oy], [cx, cy + oy + hh], [cx - hw, cy + oy]];
+        if (covers(x + 1, y)) poly = cut(poly, cx + hw, cy, cx, cy + hh);
+        if (covers(x, y + 1)) poly = cut(poly, cx, cy + hh, cx - hw, cy);
+        if (poly.length < 3) continue;
+        p.moveTo(poly[0][0], poly[0][1]); for (let i = 1; i < poly.length; i++) p.lineTo(poly[i][0], poly[i][1]); p.closePath();
+      }
+      this._wclip = { sig, g, p };
+      return p;
+    }
+    // a fingerprint of everything the cached ground layer shows: land, water, owners, roads, what is
+    // explored and in sight, snow, storms and what stands on each tile (bare tiles are dimmed in it)
+    groundSig(g, viewer, live) {
+      const T = g.map.tiles, p = viewer != null && viewer >= 0 ? g.players[viewer] : null, ex = p && p.explored;
+      const bio = this._bioIdx || (this._bioIdx = new Map());
+      let hsh = viewer == null ? 7 : viewer + 11;
+      for (let i = 0; i < T.length; i++) {
+        const tl = T[i];
+        let b = bio.get(tl.biome); if (b === undefined) bio.set(tl.biome, b = bio.size + 1);
+        let v = b * 3 + (tl.t === 'water' ? 1 : tl.t === 'ocean' ? 2 : 0);
+        v = v * 40 + (tl.terr >= 0 ? G.terrOwner(g, tl) + 2 : 0);
+        v = v * 4 + (tl.road ? 1 : 0) + (tl.city >= 0 ? 2 : 0);
+        v = v * 4 + (ex ? (ex[i] ? 1 : 0) : (viewer === -1 ? 0 : 1)) + (live ? (live[i] ? 2 : 0) : 2);
+        v = v * 4 + (tl.t !== 'water' && tl.t !== 'ocean' && G.snowy(g, tl) ? 1 : 0) + (tl.t === 'forest' || tl.t === 'mountain' || (tl.res && !tl.imp) || tl.imp || tl.village || tl.camp || tl.ruin || tl.city >= 0 || tl.wall != null ? 2 : 0);
+        hsh = (Math.imul(hsh, 31) + v) | 0;
+      }
+      if (g.storms) for (const st of g.storms) hsh = (Math.imul(hsh, 31) + st.x * 977 + st.y * 131 + ((st.r || 0) * 7 | 0)) | 0;
+      return hsh;
+    }
     fogMasks(g, viewer, live) {
       const w = g.map.w, h = g.map.h;
       if (!this._fm || this._fm.w !== w || this._fm.h !== h) {
@@ -694,12 +745,13 @@
         this._fm = { w, h, dim: mk(), mist: mk() };
       }
       const F = this._fm, p = g.players[viewer], dd = F.dim.d.data, md = F.mist.d.data;
+      let changed = F.viewer !== viewer; F.viewer = viewer;
       for (let i = 0; i < w * h; i++) {
         const ex = p.explored[i], vis = live ? live[i] : ex, j = i * 4;
-        dd[j] = 8; dd[j + 1] = 16; dd[j + 2] = 32; dd[j + 3] = !ex ? 60 : !vis ? 95 : 0;
-        md[j] = 236; md[j + 1] = 242; md[j + 2] = 250; md[j + 3] = !ex ? 255 : !vis ? 46 : 0;
+        const da = !ex ? 60 : !vis ? 95 : 0, ma = !ex ? 255 : !vis ? 46 : 0;
+        if (dd[j + 3] !== da || md[j + 3] !== ma || dd[j] !== 8) { changed = true; dd[j] = 8; dd[j + 1] = 16; dd[j + 2] = 32; dd[j + 3] = da; md[j] = 236; md[j + 1] = 242; md[j + 2] = 250; md[j + 3] = ma; }
       }
-      F.dim.x.putImageData(F.dim.d, 0, 0); F.mist.x.putImageData(F.mist.d, 0, 0);
+      if (changed) { F.dim.x.putImageData(F.dim.d, 0, 0); F.mist.x.putImageData(F.mist.d, 0, 0); F.ver = (F.ver || 0) + 1; }
       return F;
     }
     mistPattern() {
@@ -728,8 +780,12 @@
       ctx.restore();
     }
     drawMist(ctx, F) {
-      const k = 1 / 3, W = Math.ceil(this.W * k), H = Math.ceil(this.H * k), z = this.cam.z;
-      if (!this._mc || this._mc.width !== W || this._mc.height !== H) { this._mc = document.createElement('canvas'); this._mc.width = W; this._mc.height = H; this._mcx = this._mc.getContext('2d'); this._mp && (this._mp.pat = null); }
+      const k = this.lite ? 1 / 4 : 1 / 3, W = Math.ceil(this.W * k), H = Math.ceil(this.H * k), z = this.cam.z;
+      if (!this._mc || this._mc.width !== W || this._mc.height !== H) { this._mc = document.createElement('canvas'); this._mc.width = W; this._mc.height = H; this._mcx = this._mc.getContext('2d'); this._mp && (this._mp.pat = null); this._mcKey = null; }
+      // performance mode: the drifting mist is redrawn 15 times a second while the camera is still
+      const mk = this.cam.x + '|' + this.cam.y + '|' + z + '|' + F.ver;
+      if (this.lite && this._mcKey === mk && this.t - this._mcT < 1 / 15) { ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 0.8; ctx.drawImage(this._mc, 0, 0, this.W, this.H); ctx.restore(); return; }
+      this._mcKey = mk; this._mcT = this.t;
       const m = this._mcx, mp = this.mistPattern();
       if (!mp.pat) mp.pat = m.createPattern(mp.c, 'repeat');
       const toWorld = () => m.setTransform(k * z, 0, 0, k * z, k * (this.W / 2 - this.cam.x * z), k * (this.H / 2 - this.cam.y * z));
@@ -753,7 +809,9 @@
     // may another sprite be baked this frame? (if not, the caller uses the one from the last zoom size)
     bakeOk(key) {
       if (this.bakeBudget > 0 && performance.now() < (this.bakeUntil || 0)) { this.bakeBudget--; return null; }
-      return this.oldSprites ? this.oldSprites.get(key) : null;
+      const old = this.oldSprites ? this.oldSprites.get(key) : null;
+      if (old) this.stoodIn = true; // a sprite from the last zoom stood in for one not baked yet
+      return old;
     }
     sprite(kind, col, seed) {
       const sc = this.spriteScale;
@@ -782,7 +840,8 @@
     // animated pieces baked per animation frame: frames steps through period seconds
     popCached(key, box, draw, opt, t, period, frames) {
       const [bs, bk] = this.pieceBake(), raw = key;
-      key += bk;
+      key += bk + (A.popEnabled ? '' : '|flat');
+      if (this.lite && frames > 4) frames = 4; // performance mode: half the breathing steps to bake
       if (bs > 4.2 && frames > 4) frames = 4; // big sprites are costly to bake: fewer breathing steps
       const f = Math.floor(((t % period) + period) % period / period * frames), k = key + '#' + f;
       let c = this.sprites.get(k);
@@ -794,7 +853,7 @@
           if (bk) return null; // a figure waits a frame rather than stall this one
         }
         this.bakeBudget--;
-        c = A.popBake(bs, box, (b, x, y) => draw(b, x, y, f / frames * period), opt);
+        c = A.popEnabled ? A.popBake(bs, box, (b, x, y) => draw(b, x, y, f / frames * period), opt) : A.flatBake(bs, box, (b, x, y) => draw(b, x, y, f / frames * period));
         this.sprites.set(k, c); this.sprites.set(key + '#last', c);
       }
       return c;
@@ -847,10 +906,11 @@
       const popScale = this.cam.z * this.dpr, POPB = { OX: 36, OY: 46, W: 72, H: 60 }, CITYB = { OX: 50, OY: 96, W: 100, H: 116 }, BLDB = { OX: 14, OY: 22, W: 28, H: 28 };
       const BSPOT = [[-21, 6], [21, 6], [-11, 12], [11, 12], [-27, 0], [27, 0]];
       // buildings and camps are drawn as raised toy pieces (outline, thickness and rim light)
-      this.bakeBudget = 24; this.bakeUntil = performance.now() + 7; // new baked frames allowed per rendered frame, and at most ~7 ms of baking (the rest reuse a neighbour)
+      this.lite = !!(SL.Mobile && SL.Mobile.lite && SL.Mobile.lite());
+      this.bakeBudget = this.lite ? 14 : 24; this.bakeUntil = performance.now() + (this.lite ? 5 : 7); // new baked frames allowed per rendered frame, and at most ~7 ms of baking (the rest reuse a neighbour)
       const POPO = { thick: 2, outline: 0.8, rim: 0.55 };
       const popDraw = (fn, x, y, box, key) => {
-        if (!A.popEnabled) { fn(ctx, x, y, t); return; }
+        if (!A.popEnabled && !key) { fn(ctx, x, y, t); return; }
         if (key) A.stampPop(ctx, this.popCached(key, box || POPB, (b, ox, oy, tq) => fn(b, ox, oy, tq), POPO, t, 2.4, 8), x, y, 1);
         else A.pop(ctx, x, y, 1, popScale, box || POPB, (b, ox, oy) => fn(b, ox, oy, t), POPO);
       };
@@ -863,8 +923,17 @@
       if (fogOn) for (const m of G.seenMarkers(g, viewer)) (seenBy[m.y * w + m.x] = seenBy[m.y * w + m.x] || []).push(m);
       const stormSpots = [], fcSpots = [];
       const unitsBy = {};
+      // which units the viewer sees, from this frame's sight map (asking the engine unit by unit re-checks
+      // every unit and city each time, which adds up on a crowded map)
+      const hiddenNow = u => {
+        if (viewer == null || viewer < 0 || u.owner === viewer || !live) return G.hidden(g, viewer, u);
+        if (u.owner >= 0 && G.allied(g, viewer, u.owner)) return false;
+        if (!live[u.y * w + u.x] || !G.explored(g, viewer, u.x, u.y)) return true;
+        if (!G.stats(g, u).ab.has('stealth') || !G.enemy(g, viewer, u.owner)) return false;
+        return G.hidden(g, viewer, u);
+      };
       for (const u of g.units) {
-        if (G.hidden(g, viewer, u)) continue;
+        if (hiddenNow(u)) continue;
         const o = this.offsets[u.id];
         const tx = o ? Math.round(o.x) : u.x, ty = o ? Math.round(o.y) : u.y;
         (unitsBy[ty * w + tx] = unitsBy[ty * w + tx] || []).push(u);
@@ -880,59 +949,152 @@
       const fish = [], smoke = [];
       const isW = (x, y) => { const n = G.T(g, x, y); return !n || G.isWater(n); };
       const hw = A.TW / 2, hh = A.TH / 2;
-      for (let d = 0; d <= w + h - 2; d++) {
-        for (let x = Math.max(0, d - h + 1); x <= Math.min(w - 1, d); x++) {
-          const y = d - x, i = y * w + x, tile = g.map.tiles[i];
-          const [cx, cy] = this.iso(x, y);
-          if (cx < vx0 || cx > vx1 || cy < vy0 || cy > vy1) continue;
-          const seed = (x * 73856093 ^ y * 19349663) >>> 0;
-          if (!visibleTile(x, y)) { A.drawCloud(ctx, cx, cy, s, seed, t); continue; }
-          // a tile being remade by a capture shows its old land until the wave reaches it, then pops
-          let bio = tile.biome, lift = 0;
-          if (this.tfx.size) { const tf = this.tfx.get(i); if (tf) { if (t < tf.t0) bio = tf.from; else { const k = (t - tf.t0) / 0.45; if (k >= 1) this.tfx.delete(i); else { lift = Math.sin(k * Math.PI) * 5; if (!tf.fx) { tf.fx = true; this.sparkles(x, y, '#d8ffa0', 6); this.dust(x, y, 4); } } } } }
-          const bl = this.seasonLook(this.biomeLook(bio), bio, G.snowy(g, tile));
-          const water = tile.t === 'water' || tile.t === 'ocean';
-          if (lift) { ctx.save(); ctx.translate(0, -lift); }
-          if (water) {
-            this.stamp(ctx, this.sprite('water', tile.t, 0), cx, cy);
-            A.waterDetail(ctx, cx, cy, s, tile.t === 'ocean', t, seed % 13, lod);
-            const oy = A.DEPTH * 0.75;
+      // The map is drawn in three passes. 1) The ground: blocks, water, territory colour and borders,
+      // roads, the cloud over unexplored land and the dimming of bare remembered tiles. It only changes
+      // when the map does, so it is drawn once into a cached layer that is reused while the camera pans
+      // within its margin (while zooming, or while land is being remade, it is drawn straight onto the
+      // map). 2) What moves on the ground (water ripples, foam, glints, the shimmer of borders), batched
+      // into a few draw calls. 3) Everything that stands up, back to front.
+      const staticOn = tile => tile.t === 'forest' || tile.t === 'mountain' || (tile.res && !tile.imp) || tile.imp || tile.village || tile.camp || tile.ruin || tile.city >= 0 || tile.wall != null;
+      // land being remade by a capture shows its old look until the wave reaches it, then pops up
+      const lifts = this.tfx.size ? new Map() : null;
+      if (lifts) for (const [i, tf] of [...this.tfx]) {
+        if (t < tf.t0) { lifts.set(i, [tf.from, 0]); continue; }
+        const k = (t - tf.t0) / 0.45;
+        if (k >= 1) { this.tfx.delete(i); continue; }
+        lifts.set(i, [null, Math.sin(k * Math.PI) * 5]);
+        if (!tf.fx) { tf.fx = true; const x = i % w, y = (i / w) | 0; this.sparkles(x, y, '#d8ffa0', 6); this.dust(x, y, 4); }
+      }
+      const groundTile = (gc, x, y, i, tile, cx, cy) => {
+        const seed = (x * 73856093 ^ y * 19349663) >>> 0;
+        if (!visibleTile(x, y)) { A.drawCloud(gc, cx, cy, s, seed, 0); return; }
+        const lf = lifts && lifts.get(i), bio = (lf && lf[0]) || tile.biome, lift = lf ? lf[1] : 0;
+        const bl = this.seasonLook(this.biomeLook(bio), bio, G.snowy(g, tile));
+        const water = tile.t === 'water' || tile.t === 'ocean';
+        if (lift) { gc.save(); gc.translate(0, -lift); }
+        if (water) {
+          this.stamp(gc, this.sprite('water', tile.t, 0), cx, cy);
+          if (G.inStorm(g, x, y)) { gc.globalAlpha = 0.28; A.poly(gc, A.diamond(cx, cy + A.DEPTH * 0.75, hw, hh), '#1a2232'); gc.globalAlpha = 1; }
+        } else this.stamp(gc, this.sprite('land', bl.ground, seed), cx, cy);
+        const gy = water ? cy + A.DEPTH * 0.75 : cy;
+        if (tile.terr >= 0) {
+          const owner = G.terrOwner(g, tile);
+          if (owner >= 0) {
+            const col = this.ownerColor(owner), edge = U.shade(col, 0.15);
+            gc.globalAlpha = 0.16; A.poly(gc, A.diamond(cx, gy, hw, hh), col); gc.globalAlpha = 1;
+            for (const [dx, dy, pts] of [[0, -1, [cx, gy - hh, cx + hw, gy]], [1, 0, [cx + hw, gy, cx, gy + hh]], [0, 1, [cx, gy + hh, cx - hw, gy]], [-1, 0, [cx - hw, gy, cx, gy - hh]]]) {
+              const nt = G.T(g, x + dx, y + dy);
+              if (!nt || G.terrOwner(g, nt) !== owner) A.line(gc, pts, edge, 2.4);
+            }
+          }
+        }
+        if (this.grid) { gc.globalAlpha = 0.15; A.poly(gc, A.diamond(cx, gy, hw, hh), null, '#000'); gc.globalAlpha = 1; }
+        if (tile.road) {
+          const dirs = [];
+          for (const [dx, dy] of U.DIRS8) { const n = G.T(g, x + dx, y + dy); if (n && (n.road || n.city >= 0)) dirs.push([dx, dy]); }
+          A.drawRoad(gc, cx, gy, s, dirs);
+        }
+        if (lift) gc.restore();
+        // remembered land outside current sight is dimmed (a tile with something standing on it is dimmed in pass 3, over it)
+        if (live && !live[i] && !staticOn(tile)) { gc.globalAlpha = 0.2; A.poly(gc, [cx - hw, gy, cx, gy - hh, cx + hw, gy, cx + hw, gy + A.DEPTH, cx, gy + hh + A.DEPTH, cx - hw, gy + A.DEPTH], '#0c1628'); gc.globalAlpha = 1; }
+      };
+      const eachTile = (x0, x1, y0, y1, fn) => {
+        for (let d = 0; d <= w + h - 2; d++) {
+          for (let x = Math.max(0, d - h + 1); x <= Math.min(w - 1, d); x++) {
+            const y = d - x, [cx, cy] = this.iso(x, y);
+            if (cx < x0 || cx > x1 || cy < y0 || cy > y1) continue;
+            fn(x, y, y * w + x, g.map.tiles[y * w + x], cx, cy);
+          }
+        }
+      };
+      // ---- pass 1: the ground ----
+      const z = this.cam.z, zStill = !this.zoomGoal && this._lastZ === z, sig = this.groundSig(g, viewer, live);
+      this._lastZ = z;
+      if (zStill && !lifts && SL.settings.groundCache !== false) {
+        const key = [z, this.dpr, this.spriteScale, viewer, this.grid, SL.settings.cb, G.season(g) && G.season(g).id, this.W, this.H, w, h].join('|');
+        const GC = this._gc || (this._gc = { c: document.createElement('canvas') });
+        const mx = A.lowMem() ? 110 : 170, my = A.lowMem() ? 110 : 140;
+        if (GC.key !== key || GC.sig !== sig || Math.abs((this.cam.x - GC.cx) * z) > mx - 6 || Math.abs((this.cam.y - GC.cy) * z) > my - 6) {
+          const cw = Math.ceil((this.W + 2 * mx) * this.dpr), ch = Math.ceil((this.H + 2 * my) * this.dpr);
+          if (GC.c.width !== cw || GC.c.height !== ch) { GC.c.width = cw; GC.c.height = ch; GC.x = GC.c.getContext('2d'); } else { GC.x.setTransform(1, 0, 0, 1, 0, 0); GC.x.clearRect(0, 0, cw, ch); }
+          const gc = GC.x;
+          GC.key = key; GC.sig = sig; GC.cx = this.cam.x; GC.cy = this.cam.y; this.stoodIn = false;
+          gc.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); gc.translate(this.W / 2 + mx, this.H / 2 + my); gc.scale(z, z); gc.translate(-GC.cx, -GC.cy);
+          eachTile(vx0 - mx / z, vx1 + mx / z, vy0 - my / z, vy1 + my / z, (x, y, i, tile, cx, cy) => groundTile(gc, x, y, i, tile, cx, cy));
+          GC.mx = mx; GC.my = my; this.groundBuilds = (this.groundBuilds || 0) + 1;
+          if (this.stoodIn) GC.key = null; // drawn partly with last zoom's blocks: draw it again once they are baked
+        }
+        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(GC.c, Math.round((shx + (GC.cx - this.cam.x) * z - GC.mx) * this.dpr), Math.round((shy + (GC.cy - this.cam.y) * z - GC.my) * this.dpr));
+        ctx.restore();
+      } else eachTile(vx0, vx1, vy0, vy1, (x, y, i, tile, cx, cy) => groundTile(ctx, x, y, i, tile, cx, cy));
+
+      // ---- pass 2: what moves on the ground, a few draw calls for the whole screen ----
+      // water effects are kept to the part of the water not hidden behind the land in front of it
+      const batch = new Map(), wbatch = new Map();
+      const bpath = (fill, style, width, a, wat) => { a = Math.round(a * 10) / 10; const B = wat ? wbatch : batch, k = (fill ? 'f' : 's') + style + '|' + width + '|' + a; let e = B.get(k); if (!e) B.set(k, e = { p: new Path2D(), fill, style, width, a }); return e.p; };
+      const seg = (p, x0, y0, x1, y1) => { p.moveTo(x0, y0); p.lineTo(x1, y1); };
+      eachTile(vx0, vx1, vy0, vy1, (x, y, i, tile, cx, cy) => {
+        if (!visibleTile(x, y)) return;
+        const seed = (x * 73856093 ^ y * 19349663) >>> 0, lf = lifts && lifts.get(i), ly = lf ? -lf[1] : 0;
+        if (tile.t === 'water' || tile.t === 'ocean') {
+          const oy = A.DEPTH * 0.75 + ly, sd = seed % 13, deep = tile.t === 'ocean';
+          if (lod) { // slow light caustics: a lighter inner diamond that breathes
+            const br = 0.5 + Math.sin(t * 0.9 + sd * 1.3) * 0.5, d = A.diamond(cx, cy + oy, hw * 0.62, hh * 0.62), q = bpath(true, '#ffffff', 0, deep ? 0.035 + br * 0.035 : 0.045 + br * 0.045, true);
+            q.moveTo(d[0], d[1]); for (let k = 2; k < d.length; k += 2) q.lineTo(d[k], d[k + 1]); q.closePath();
+          }
+          const sx = Math.sin(t * 1.2 + sd * 0.7) * hw * 0.25, rp = bpath(false, '#e8f8ff', 1.2, 0.35, true);
+          seg(rp, cx - hw * 0.35 + sx, cy + oy - 2, cx - hw * 0.1 + sx, cy + oy - 2);
+          seg(rp, cx + hw * 0.1 - sx, cy + oy + 5, cx + hw * 0.35 - sx, cy + oy + 5);
+          if (lod) {
             // shoreline foam that breathes in and out
-            const edges = [[0, -1, [cx, cy + oy - hh, cx + hw, cy + oy]], [1, 0, [cx + hw, cy + oy, cx, cy + oy + hh]], [0, 1, [cx, cy + oy + hh, cx - hw, cy + oy]], [-1, 0, [cx - hw, cy + oy, cx, cy + oy - hh]]];
-            if (lod) for (const [dx, dy, pts] of edges) if (!isW(x + dx, y + dy)) {
+            for (const [dx, dy, pts] of [[0, -1, [cx, cy + oy - hh, cx + hw, cy + oy]], [1, 0, [cx + hw, cy + oy, cx, cy + oy + hh]], [0, 1, [cx, cy + oy + hh, cx - hw, cy + oy]], [-1, 0, [cx - hw, cy + oy, cx, cy + oy - hh]]]) if (!isW(x + dx, y + dy)) {
               const k = 0.5 + Math.sin(t * 1.8 + seed * 0.3 + dx * 2 + dy) * 0.5;
               const mx = (pts[0] + pts[2]) / 2, my = (pts[1] + pts[3]) / 2, ix = (cx - mx) * 0.12 * k, iy = (cy + oy - my) * 0.12 * k;
-              ctx.globalAlpha = 0.35 + 0.35 * (1 - k); A.line(ctx, [pts[0] + ix, pts[1] + iy, pts[2] + ix, pts[3] + iy], '#f4fcff', 1.6); ctx.globalAlpha = 1;
+              seg(bpath(false, '#f4fcff', 1.6, 0.35 + 0.35 * (1 - k), true), pts[0] + ix, pts[1] + iy, pts[2] + ix, pts[3] + iy);
             }
             // sun glints
             const gl = (t * 0.6 + (seed % 97) * 0.031) % 2.4;
-            if (gl < 0.45 && lod) { const a = Math.sin(gl / 0.45 * Math.PI), gx = cx + ((seed >> 3) % 30 - 15), gy = cy + oy + ((seed >> 7) % 12 - 6); ctx.globalAlpha = a * 0.9; A.poly(ctx, [gx, gy - 3, gx + 0.8, gy, gx, gy + 3, gx - 0.8, gy], '#ffffff'); A.poly(ctx, [gx - 3, gy, gx, gy - 0.6, gx + 3, gy, gx, gy + 0.6], '#ffffff'); ctx.globalAlpha = 1; }
-            if (tile.res === 'fish' || tile.res === 'leviathan') fish.push([cx, cy + oy]);
-            if (G.inStorm(g, x, y)) { ctx.globalAlpha = 0.28; A.poly(ctx, A.diamond(cx, cy + oy, hw, hh), '#1a2232'); ctx.globalAlpha = 1; }
-          } else this.stamp(ctx, this.sprite('land', bl.ground, seed), cx, cy);
-          const gy = water ? cy + A.DEPTH * 0.75 : cy;
-          if (tile.terr >= 0) {
-            const owner = G.terrOwner(g, tile);
-            if (owner >= 0) {
-              const col = this.ownerColor(owner);
-              ctx.globalAlpha = 0.16; A.poly(ctx, A.diamond(cx, gy, hw, hh), col); ctx.globalAlpha = 1;
-              const edges = [[0, -1, [cx, gy - hh, cx + hw, gy]], [1, 0, [cx + hw, gy, cx, gy + hh]], [0, 1, [cx, gy + hh, cx - hw, gy]], [-1, 0, [cx - hw, gy, cx, gy - hh]]];
-              for (const [dx, dy, pts] of edges) {
-                const nt = G.T(g, x + dx, y + dy);
-                if (!nt || G.terrOwner(g, nt) !== owner) { A.line(ctx, pts, U.shade(col, 0.15), 2.4); if (lod) { ctx.globalAlpha = 0.25 + Math.sin(t * 2 + (x + y) * 0.5) * 0.12; A.line(ctx, pts, '#ffffff', 1); ctx.globalAlpha = 1; } }
-              }
+            if (gl < 0.45) { const a = Math.sin(gl / 0.45 * Math.PI), gx = cx + ((seed >> 3) % 30 - 15), gy = cy + oy + ((seed >> 7) % 12 - 6), q = bpath(true, '#ffffff', 0, a * 0.9, true);
+              q.moveTo(gx, gy - 3); q.lineTo(gx + 0.8, gy); q.lineTo(gx, gy + 3); q.lineTo(gx - 0.8, gy); q.closePath();
+              q.moveTo(gx - 3, gy); q.lineTo(gx, gy - 0.6); q.lineTo(gx + 3, gy); q.lineTo(gx, gy + 0.6); q.closePath(); }
+          }
+          if (tile.res === 'fish' || tile.res === 'leviathan') fish.push([cx, cy + oy]);
+        }
+        // a soft white shimmer runs along borders when zoomed in
+        if (lod && tile.terr >= 0) {
+          const owner = G.terrOwner(g, tile);
+          if (owner >= 0) {
+            const gy = (tile.t === 'water' || tile.t === 'ocean' ? cy + A.DEPTH * 0.75 : cy) + ly, a = 0.25 + Math.sin(t * 2 + (x + y) * 0.5) * 0.12;
+            for (const [dx, dy, pts] of [[0, -1, [cx, gy - hh, cx + hw, gy]], [1, 0, [cx + hw, gy, cx, gy + hh]], [0, 1, [cx, gy + hh, cx - hw, gy]], [-1, 0, [cx - hw, gy, cx, gy - hh]]]) {
+              const nt = G.T(g, x + dx, y + dy);
+              // a front edge is hidden by the block of the tile in front of it, unless it is the map's edge
+              if ((!nt || G.terrOwner(g, nt) !== owner) && (dx + dy < 0 || !nt)) seg(bpath(false, '#ffffff', 1, a), pts[0], pts[1], pts[2], pts[3]);
             }
           }
-          if (this.grid) { ctx.globalAlpha = 0.15; A.poly(ctx, A.diamond(cx, gy, hw, hh), null, '#000'); ctx.globalAlpha = 1; }
+        }
+      });
+      ctx.lineCap = 'round';
+      const flush = B => { for (const e of B.values()) { if (e.a <= 0) continue; ctx.globalAlpha = e.a; if (e.fill) { ctx.fillStyle = e.style; ctx.fill(e.p); } else { ctx.strokeStyle = e.style; ctx.lineWidth = e.width; ctx.stroke(e.p); } } };
+      if (wbatch.size) { ctx.save(); ctx.clip(this.waterClip(g, viewer, sig)); flush(wbatch); ctx.restore(); }
+      flush(batch);
+      ctx.globalAlpha = 1;
+
+      // ---- pass 3: everything that stands up, back to front ----
+      eachTile(vx0, vx1, vy0, vy1, (x, y, i, tile, cx, cy) => {
+          if (!visibleTile(x, y)) return;
+          const seed = (x * 73856093 ^ y * 19349663) >>> 0;
+          const lf = lifts && lifts.get(i), bio = (lf && lf[0]) || tile.biome, lift = lf ? lf[1] : 0;
+          const bl = this.seasonLook(this.biomeLook(bio), bio, G.snowy(g, tile));
+          const water = tile.t === 'water' || tile.t === 'ocean';
+          if (lift) { ctx.save(); ctx.translate(0, -lift); }
+          const gy = water ? cy + A.DEPTH * 0.75 : cy;
           if (this.sel && this.sel.x === x && this.sel.y === y) {
             ctx.globalAlpha = 0.5 + Math.sin(t * 5) * 0.15; ctx.lineWidth = 2.5; A.poly(ctx, A.diamond(cx, gy, hw - 2, hh - 1), null, '#ffffff'); ctx.lineWidth = 1;
             ctx.globalAlpha = 0.9; ctx.save(); ctx.setLineDash([6, 5]); ctx.lineDashOffset = -t * 18; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(cx, gy, 16, 8, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); ctx.globalAlpha = 1;
           }
           if (this.hl.length && this.hl.some(([a, b]) => a === x && b === y)) { ctx.globalAlpha = 0.25 + Math.sin(t * 4) * 0.12; A.poly(ctx, A.diamond(cx, gy, hw, hh), '#ffe680'); ctx.globalAlpha = 1; }
-          if (tile.road || (tile.city >= 0 && G.has(g, G.city(g, tile.city).owner, 'roads'))) {
-            const dirs = [];
-            for (const [dx, dy] of U.DIRS8) { const n = G.T(g, x + dx, y + dy); if (n && (n.road || n.city >= 0)) dirs.push([dx, dy]); }
-            if (tile.road) A.drawRoad(ctx, cx, gy, s, dirs);
+          {
             // a trade caravan glints along roads that carry a trade route
             if (tile.road && routeSet.has(i) && (!live || live[i])) {
               const ph = t * 0.9 + x * 1.7 + y * 2.3;
@@ -1001,7 +1163,7 @@
             ctx.globalAlpha = 0.9; A.ell(ctx, cx, gy - 1 - b * 1.2, 5.5 + b * 0.6, 2.8 + b * 0.3, mc); ctx.globalAlpha = 1;
           }
           // explored land outside current sight is dimmed: it may hide enemies
-          if (live && !live[i]) { ctx.globalAlpha = 0.2; A.poly(ctx, [cx - hw, gy, cx, gy - hh, cx + hw, gy, cx + hw, gy + A.DEPTH, cx, gy + hh + A.DEPTH, cx - hw, gy + A.DEPTH], '#0c1628'); ctx.globalAlpha = 1; }
+          if (live && !live[i] && staticOn(tile)) { ctx.globalAlpha = 0.2; A.poly(ctx, [cx - hw, gy, cx, gy - hh, cx + hw, gy, cx + hw, gy + A.DEPTH, cx, gy + hh + A.DEPTH, cx - hw, gy + A.DEPTH], '#0c1628'); ctx.globalAlpha = 1; }
           const marks = seenBy[i];
           if (marks) for (const m of marks) this.drawSeenMarker(ctx, m, cx, gy + (water ? 0 : 0), t);
           if (water && g.storms && g.storms.some(st => st.x === x && st.y === y)) stormSpots.push([cx, gy]);
@@ -1020,8 +1182,7 @@
             if (k >= 1) this.reveal.delete(i);
             else { ctx.save(); ctx.globalAlpha = 1 - E.out(cl(k, 0, 1)); ctx.translate(cx, cy - k * 10); const sc = 1 + cl(k, 0, 1) * 0.35; ctx.scale(sc, sc); A.drawCloud(ctx, 0, 0, s, seed, t); ctx.restore(); }
           }
-        }
-      }
+      });
       this.fishSpots = fish; this.smokeSpots = smoke; this.stormSpots = stormSpots;
       for (const [sx, sy] of stormSpots) A.drawStorm(ctx, sx, sy, 1, t, (sx * 7 + sy * 3) | 0);
       for (const [fx, fy, fc] of fcSpots) this.drawForecast(ctx, fx, fy, fc, t);
@@ -1057,6 +1218,7 @@
       }
       for (const c of g.cities) {
         if (viewer != null && !G.explored(g, viewer, c.x, c.y)) continue;
+        const [lx, ly] = this.iso(c.x, c.y); if (lx < vx0 - 60 || lx > vx1 + 60 || ly < vy0 - 40 || ly > vy1 + 60) continue; // off screen
         this.drawCityLabel(ctx, c);
       }
       // zoomed all the way in on a city centre: the city hub opens
@@ -1116,12 +1278,16 @@
       if (!(f.hold > t)) f.hs += (u.hp - f.hs) * Math.min(1, this.dt * 7);
       const hp = Math.max(0, Math.round(f.hs)), pulse = Math.abs(f.hs - u.hp) > 0.3 ? 1.25 : 1;
       const bx = cx - 13, by = cy + 2;
-      const bc = this.ownerColor(u.owner);
-      A.circ(ctx, bx, by, 6.5 * pulse, u.owner < 0 ? '#2a1a10' : '#ffffff', 10); A.circ(ctx, bx, by, 5.3 * pulse, bc, 10);
+      const bc = this.ownerColor(u.owner), gl = u.owner >= 0 && SL.cbGlyph ? SL.cbGlyph(u.owner) || '' : '';
+      const hb = this.miniSprite('hb|' + hp + '|' + bc + '|' + (u.owner < 0 ? 1 : 0) + '|' + gl + '|' + pulse, 22, 30, 11, 19, x => {
+        A.circ(x, 0, 0, 6.5 * pulse, u.owner < 0 ? '#2a1a10' : '#ffffff', 10); A.circ(x, 0, 0, 5.3 * pulse, bc, 10);
+        x.font = 'bold 7px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.fillStyle = U.hex2rgb(bc).reduce((a, b) => a + b, 0) > 420 ? '#111' : '#fff'; x.fillText(hp, 0, 0.5);
+        if (u.owner < 0) { x.font = 'bold 8px sans-serif'; x.fillStyle = '#e8d8b0'; x.fillText('☠', 0, -9); }
+        else if (gl) { x.font = 'bold 7px sans-serif'; x.fillStyle = '#fff'; x.strokeStyle = '#000'; x.lineWidth = 2; x.strokeText(gl, 0, -9); x.fillText(gl, 0, -9); }
+      });
+      ctx.drawImage(hb, bx - hb._ox, by - hb._oy, hb._w, hb._h);
       ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = U.hex2rgb(bc).reduce((a, b) => a + b, 0) > 420 ? '#111' : '#fff'; ctx.fillText(hp, bx, by + 0.5);
-      if (u.owner < 0) { ctx.font = 'bold 8px sans-serif'; ctx.fillStyle = '#e8d8b0'; ctx.fillText('☠', bx, by - 9); }
-      else if (SL.cbGlyph && SL.cbGlyph(u.owner)) { ctx.font = 'bold 7px sans-serif'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.strokeText(SL.cbGlyph(u.owner), bx, by - 9); ctx.fillText(SL.cbGlyph(u.owner), bx, by - 9); }
       if (troops && this.cam.z * this.dpr >= 1.5) { ctx.font = 'bold 6px sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.fillStyle = '#fff'; const tx = troops.label; ctx.strokeText(tx, bx, by + 10); ctx.fillText(tx, bx, by + 10); }
       if (u.promos.length || G.canPromote(u)) { const cp = G.canPromote(u); ctx.fillStyle = cp ? '#ffe04a' : '#f2c230'; ctx.font = 'bold 7px sans-serif'; ctx.fillText('★'.repeat(Math.max(1, u.promos.length)) + (cp ? '!' : ''), cx + 12, cy + 2 - (cp ? Math.abs(Math.sin(t * 4)) * 2 : 0)); }
     }
@@ -1169,11 +1335,18 @@
     }
     // a unit as a pop-out piece: idle ones use baked frames, animated ones are composed live
     drawPiece(ctx, cx, cy, uo, glow, still) {
-      if (!A.popEnabled) { A.drawUnit(ctx, cx, cy, 1, uo); return; }
       const L = uo.L || this.look(uo.type, uo.faction, uo.skin);
       uo.L = L;
+      if (!A.popEnabled) { // flat look: a still unit is a baked flat sprite, a moving one is drawn as it moves
+        if (!still) { A.drawUnit(ctx, cx, cy, 1, uo); return; }
+        this.shadowAt(ctx, cx, cy, L, uo);
+        const fc = this.popCached('u|' + uo.type + '|' + uo.faction + '|' + (uo.skin.name || '') + '|' + (uo.boat || '') + '|' + (uo.flip ? 1 : 0), A.unitBox(L),
+          (b, x, y, tq) => A.drawUnit(b, x, y, 1, { type: uo.type, faction: uo.faction, skin: uo.skin, boat: uo.boat, flip: uo.flip, t: tq, noShadow: true, L }), null, uo.t, A.BREATH, 8);
+        if (fc) A.stampPop(ctx, fc, cx, cy, 1, uo.alpha); else A.drawUnit(ctx, cx, cy, 1, uo);
+        return;
+      }
       if (!still) { this.drawPosed(ctx, cx, cy, uo, L); return; }
-      A.unitShadow(ctx, cx, cy, 1, L, uo);
+      this.shadowAt(ctx, cx, cy, L, uo);
       const key = 'u|' + uo.type + '|' + uo.faction + '|' + (uo.skin.name || '') + '|' + (uo.boat || '') + '|' + (uo.flip ? 1 : 0);
       const c = this.popCached(key, A.unitBox(L), (b, x, y, tq) => A.drawUnit(b, x, y, 1, { type: uo.type, faction: uo.faction, skin: uo.skin, boat: uo.boat, flip: uo.flip, t: tq, noShadow: true, L }),
         { thick: uo.boat ? 2 : 3, rim: 0.5, halo: true, ink: L.ghost ? 'rgba(20,40,60,0.5)' : null, top: L.ghost ? 0.85 : 1 }, uo.t, A.BREATH, 8);
@@ -1205,7 +1378,7 @@
         }
       }
       if (!c) return;
-      if (!uo.noShadow) A.unitShadow(ctx, cx, cy, 1, L, uo);
+      if (!uo.noShadow) this.shadowAt(ctx, cx, cy, L, uo);
       ctx.save();
       ctx.translate(cx, cy);
       if (ps.spawn != null && ps.spawn < 1) { const k = ps.spawn, e = k < 0.6 ? (k / 0.6) * 1.18 : 1.18 - (k - 0.6) / 0.4 * 0.18; ctx.scale(e, e); }
@@ -1323,22 +1496,51 @@
       let px = bx + 5; parts.forEach((p, k) => { ctx.fillStyle = p[1]; ctx.fillText(p[0], px, by + 0.5); px += ws[k] + gap; });
       ctx.restore();
     }
+    // a small drawing (a name tag, a health badge, a shadow) baked once at the current sprite size and
+    // stamped afterwards: one image instead of a handful of shapes and text every frame
+    miniSprite(key, w, h, ox, oy, draw) {
+      key = 'm|' + key;
+      let c = this.sprites.get(key);
+      if (!c) {
+        const sc = this.spriteScale || 1;
+        c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w * sc)); c.height = Math.max(1, Math.ceil(h * sc));
+        c._ox = ox; c._oy = oy; c._w = w; c._h = h;
+        const x = c.getContext('2d'); x.scale(sc, sc); x.translate(ox, oy); draw(x);
+        this.sprites.set(key, c);
+      }
+      return c;
+    }
     drawCityLabel(ctx, c) {
       const g = this.g; const [cx, cy0] = this.iso(c.x, c.y); const cy = cy0 + A.TH / 2 + 5;
       const col = c.owner >= 0 ? this.ownerColor(c.owner) : '#888';
       const ts = SL.settings.textScale || 1;
-      ctx.font = 'bold ' + (9 * ts).toFixed(1) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const glyph = c.owner >= 0 && SL.cbGlyph ? SL.cbGlyph(c.owner) : '';
       const label = (glyph ? glyph + ' ' : '') + (c.capital && c.owner === c.founder ? '♛ ' : '') + (c.wonder ? '✦ ' : '') + c.name + ' ' + c.level;
-      const tw = ctx.measureText(label).width + 10;
-      const lh = 14 * ts;
-      ctx.fillStyle = 'rgba(0,0,0,0.55)'; this.rr(ctx, cx - tw / 2, cy - lh / 2, tw, lh, 4); ctx.fill();
-      ctx.fillStyle = col; this.rr(ctx, cx - tw / 2, cy - lh / 2, 4, lh, 2); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.fillText(label, cx + 1, cy + 0.5);
-      // population pips
-      const need = G.cityNeed(g, c), pw = 6, tot = need * pw;
-      for (let k = 0; k < need; k++) { ctx.fillStyle = k < c.pop ? '#7ee06a' : 'rgba(255,255,255,0.35)'; ctx.fillRect(cx - tot / 2 + k * pw + 0.5, cy + 8, pw - 1.5, 3); }
-      if (c.pending.length && c.owner === g.current && g.players[c.owner].human) { ctx.fillStyle = '#ffe04a'; ctx.font = 'bold 11px sans-serif'; ctx.fillText('▲', cx + tw / 2 + 6, cy); }
+      const need = G.cityNeed(g, c), pend = !!(c.pending.length && c.owner === g.current && g.players[c.owner].human);
+      const key = 'lbl|' + label + '|' + col + '|' + ts + '|' + need + '|' + c.pop + '|' + (pend ? 1 : 0);
+      let sp = this.sprites.get('m|' + key);
+      if (!sp) {
+        const font = 'bold ' + (9 * ts).toFixed(1) + 'px sans-serif';
+        ctx.font = font; const tw = ctx.measureText(label).width + 10, lh = 14 * ts, pw = 6, tot = need * pw;
+        const half = Math.ceil(Math.max(tw / 2 + (pend ? 14 : 2), tot / 2 + 2)), top = Math.ceil(lh / 2 + 2);
+        sp = this.miniSprite(key, half * 2, top + 13, half, top, x => {
+          x.font = font; x.textAlign = 'center'; x.textBaseline = 'middle';
+          x.fillStyle = 'rgba(0,0,0,0.55)'; this.rr(x, -tw / 2, -lh / 2, tw, lh, 4); x.fill();
+          x.fillStyle = col; this.rr(x, -tw / 2, -lh / 2, 4, lh, 2); x.fill();
+          x.fillStyle = '#fff'; x.fillText(label, 1, 0.5);
+          // population pips
+          for (let k = 0; k < need; k++) { x.fillStyle = k < c.pop ? '#7ee06a' : 'rgba(255,255,255,0.35)'; x.fillRect(-tot / 2 + k * pw + 0.5, 8, pw - 1.5, 3); }
+          if (pend) { x.fillStyle = '#ffe04a'; x.font = 'bold 11px sans-serif'; x.fillText('▲', tw / 2 + 6, 0); }
+        });
+      }
+      ctx.drawImage(sp, cx - sp._ox, cy - sp._oy, sp._w, sp._h);
+    }
+    // a unit's ground shadow, baked (a hopping unit's shrinks, so it is drawn as it is)
+    shadowAt(ctx, cx, cy, L, uo) {
+      if (uo.pose && uo.pose.hop) { A.unitShadow(ctx, cx, cy, 1, L, uo); return; }
+      const c = this.miniSprite('sh|' + A.unitBox(L).W + '|' + A.unitBox(L).H + '|' + (uo.boat ? 1 : 0), 54, 22, 27, 10, x => A.unitShadow(x, 0, 0, 1, L, { boat: uo.boat }));
+      const a0 = ctx.globalAlpha; if (uo.alpha != null) ctx.globalAlpha = a0 * uo.alpha;
+      ctx.drawImage(c, cx - c._ox, cy - c._oy, c._w, c._h); ctx.globalAlpha = a0;
     }
     rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
   }

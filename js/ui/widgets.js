@@ -76,7 +76,11 @@
     c._draw = draw; c._w = w; c._h = h2; live.add(c);
     return c;
   };
+  let lastTick = 0;
   function tick(now) {
+    // performance mode: animated previews (the city hub, legendary skins) redraw 12 times a second
+    if (SL.Mobile && SL.Mobile.lite && SL.Mobile.lite() && now - lastTick < 80) { requestAnimationFrame(tick); return; }
+    lastTick = now;
     for (const c of live) {
       if (!c.isConnected) { if (c._seen) live.delete(c); continue; }
       c._seen = true;

@@ -1273,6 +1273,16 @@
     return c;
   };
   A.popSprite = (scale, box, draw, opt) => A.popBake(scale, box, draw, opt);
+  // the same sprite without the pop-out edge, rim and thickness (3D pieces turned off): still baked
+  // once and stamped, so the flat look costs no more to draw than the 3D one
+  A.flatBake = function (scale, box, draw) {
+    A.bakes++;
+    const sc = Math.max(0.75, Math.min(7.5, scale)), pad = PADU + 1, c = document.createElement('canvas');
+    c.width = Math.ceil((box.W + pad * 2) * sc); c.height = Math.ceil((box.H + pad * 2) * sc); c._ox = box.OX + pad; c._oy = box.OY + pad; c._w = box.W + pad * 2; c._h = box.H + pad * 2;
+    const x = c.getContext('2d'); x.scale(sc, sc);
+    const so = A.solid(0, false); try { draw(x, box.OX + pad, box.OY + pad); } finally { A.solidRestore(so); }
+    return c;
+  };
   // draw a baked sprite at (gx, gy) at size s
   A.stampPop = function (ctx, c, gx, gy, s, alpha, glow, t, glowR) {
     s = s || 1;

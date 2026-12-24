@@ -249,3 +249,9 @@ body.touch .kbhint { display: none; }
   #toasts, .aiwait { top: 150px; }
   .padhint, .coach { top: 150px; }
 }
+
+/* Performance mode (Chromebooks and other small laptops): glows that pulse forever keep the screen
+   redrawing 60 times a second, so they hold still instead */
+body.lite .endturn.ready { animation: none; box-shadow: 0 3px 0 #0c5d82, 0 0 0 4px rgba(79,216,255,.45), 0 0 14px rgba(79,216,255,.35); }
+body.lite .wheelbtn:not(:disabled) { animation: none; box-shadow: 0 0 0 4px rgba(255,210,63,.3), 0 0 16px rgba(255,210,63,.3); }
+body.lite .skin.legendary { animation: none; }

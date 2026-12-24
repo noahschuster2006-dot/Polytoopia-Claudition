@@ -11,6 +11,11 @@
   M.standalone = mq('(display-mode: standalone)') || mq('(display-mode: fullscreen)') || navigator.standalone === true;
   M.chromeos = /\bCrOS\b/.test(navigator.userAgent) || !!(navigator.userAgentData && navigator.userAgentData.platform === 'Chrome OS');
   M.touchpad = M.chromeos; // a Chromebook steers with its touchpad; anywhere else a two-finger swipe gives one away
+  // a low-end computer: most Chromebooks, and other laptops with four cores or 4 GB of memory or less.
+  // Performance mode follows this unless the player turns it on or off in Settings.
+  const nav = navigator, cores = nav.hardwareConcurrency || 8, mem = nav.deviceMemory || 8;
+  M.lowEnd = M.chromeos || (!M.phone() && (cores <= 4 || mem <= 4));
+  M.lite = () => { const m = (SL.settings && SL.settings.perf) || 'auto'; return m === 'on' || (m === 'auto' && M.lowEnd); };
   // full screen: a Chromebook's own full-screen key does the same; iPhones have no such thing
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
   M.canFullscreen = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !M.ios;
@@ -24,7 +29,7 @@
   };
   const tag = () => {
     const b = document.body.classList;
-    b.toggle('touch', M.touch); b.toggle('phone', M.phone()); b.toggle('ios', M.ios); b.toggle('standalone', M.standalone); b.toggle('chromeos', M.chromeos);
+    b.toggle('touch', M.touch); b.toggle('phone', M.phone()); b.toggle('ios', M.ios); b.toggle('standalone', M.standalone); b.toggle('chromeos', M.chromeos); b.toggle('lite', M.lite());
     b.toggle('fullscreen', M.isFullscreen());
   };
   tag();
