@@ -597,7 +597,7 @@
   };
   G.unitCap = (g, c) => c.level + 1 + (G.trait(g, c.owner) === 'horde' ? 1 : 0);
   G.supported = (g, c) => g.units.filter(u => u.home === c.id && u.owner === c.owner).length;
-  G.cityIncome = function (g, c) {
+  G.cityIncome = function (g, c, noRoute) {
     let s = c.level + c.workshop * (G.trait(g, c.owner) === 'tinkerers' ? 2 : 1) + (c.watch ? 1 : 0) + c.park + (c.citadel ? 2 : 0);
     const cap = c.capital && c.owner === c.founder;
     if (cap) s += 1;
@@ -623,11 +623,70 @@
       }
       s += Math.min(t.imp === 'market' ? 4 : 3, n);
     }
+    if (!noRoute && c.owner >= 0) s += G.routeStars(g, c);
     return s;
   };
+  // ---- trade routes: a city joined to its capital by road, or by sea between two ports, does extra trade ----
+  G.tradeHub = (g, pid) => g.cities.filter(c => c.owner === pid).sort((a, b) => ((b.capital && b.founder === pid) - (a.capital && a.founder === pid)) || (b.capital - a.capital) || a.id - b.id)[0] || null;
+  G.tradeLinks = function (g, pid) {
+    const out = new Map(), hub = G.tradeHub(g, pid);
+    if (!hub) return out;
+    const w = g.map.w, h = g.map.h, n = w * h, T = g.map.tiles;
+    const mine = c => c && c.owner === pid;
+    // overland: along roads and through our own cities
+    const seen = new Uint8Array(n), q = [hub.y * w + hub.x]; seen[q[0]] = 1;
+    for (let qi = 0; qi < q.length; qi++) {
+      const i = q[qi];
+      for (const [a, b] of U.neighbors(i % w, (i / w) | 0, w, h)) {
+        const j = b * w + a, t = T[j];
+        if (seen[j] || !G.isLand(t)) continue;
+        const c = t.city >= 0 ? G.city(g, t.city) : null;
+        if (!t.road && !mine(c)) continue;
+        seen[j] = 1; q.push(j);
+        if (mine(c) && c !== hub) out.set(c.id, 'road');
+      }
+    }
+    // by sea: from the hub's ports across the water to other cities' ports
+    const sail = G.has(g, pid, 'sailing'), ports = [];
+    for (let i = 0; i < n; i++) if (T[i].imp === 'port' && T[i].terr === hub.id) ports.push(i);
+    if (ports.length) {
+      const sw = new Uint8Array(n); for (const i of ports) sw[i] = 1;
+      const q2 = ports.slice();
+      for (let qi = 0; qi < q2.length; qi++) {
+        const i = q2[qi], t0 = T[i];
+        if (t0.imp === 'port' && t0.terr >= 0 && t0.terr !== hub.id) { const c = G.city(g, t0.terr); if (mine(c) && !out.has(c.id)) out.set(c.id, 'sea'); }
+        for (const [a, b] of U.neighbors(i % w, (i / w) | 0, w, h)) {
+          const j = b * w + a, t = T[j];
+          if (sw[j] || !G.isWater(t) || (t.t === 'ocean' && !sail)) continue;
+          sw[j] = 1; q2.push(j);
+        }
+      }
+    }
+    return out;
+  };
+  // the road tiles that carry a player's overland trade (for drawing the caravans)
+  G.routeTiles = function (g, pid) {
+    const out = new Set(), hub = G.tradeHub(g, pid);
+    if (!hub || ![...G.tradeLinks(g, pid).values()].includes('road')) return out;
+    const w = g.map.w, h = g.map.h, seen = new Uint8Array(w * h), q = [hub.y * w + hub.x]; seen[q[0]] = 1;
+    for (let qi = 0; qi < q.length; qi++) for (const [a, b] of U.neighbors(q[qi] % w, (q[qi] / w) | 0, w, h)) {
+      const j = b * w + a, t = g.map.tiles[j];
+      if (seen[j] || !G.isLand(t)) continue;
+      const c = t.city >= 0 ? G.city(g, t.city) : null;
+      if (!t.road && !(c && c.owner === pid)) continue;
+      seen[j] = 1; q.push(j); if (t.road) out.add(j);
+    }
+    return out;
+  };
+  G.tradeRoute = (g, c) => c.owner >= 0 ? G.tradeLinks(g, c.owner).get(c.id) || null : null;
+  G.routeStars = (g, c) => G.tradeRoute(g, c) ? 1 + (c.level >= 4 ? 1 : 0) : 0;
+  // each open-borders treaty brings a star of trade across the border
+  G.borderTrade = (g, pid) => G.bordersOpen ? g.players.filter(q => q.alive && q.id !== pid && G.bordersOpen(g, pid, q.id)).length : 0;
   G.income = function (g, pid) {
     let s = 0;
-    for (const c of g.cities) if (c.owner === pid) s += G.cityIncome(g, c);
+    { const links = G.tradeLinks(g, pid); // computed once here rather than once per city
+      for (const c of g.cities) if (c.owner === pid) s += G.cityIncome(g, c, true) + (links.has(c.id) ? 1 + (c.level >= 4 ? 1 : 0) : 0); }
+    s += G.borderTrade(g, pid);
     const fx = G.tfx(g, pid);
     if (fx.cityStar || fx.marketStar || fx.shrineStar || fx.lvlStar || fx.portStar) {
       const mine = g.cities.filter(c => c.owner === pid);

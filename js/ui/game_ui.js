@@ -67,6 +67,8 @@
     const lim = g.turnLimit, inc = G.income(g, me.id);
     setStat('h-turn', g.turn, v => lim ? v + '/' + lim : v);
     setStat('h-stars', me.stars, v => v + ' <span style="font-size:12px;color:#cfe">(+' + inc + ')</span>', true);
+    { const st = document.getElementById('h-stars'), links = G.tradeLinks(g, me.id), rs = [...links.keys()].reduce((a, id) => a + G.routeStars(g, G.city(g, id)), 0), bt = G.borderTrade(g, me.id);
+      if (st) st.title = 'Income +' + inc + '★ a turn' + (rs ? '\nTrade routes: +' + rs + '★ (' + links.size + (links.size === 1 ? ' city' : ' cities') + ' joined to your capital)' : '\nNo trade routes yet: join cities to your capital by road or port.') + (bt ? '\nBorder trade: +' + bt + '★ (open-borders treaties)' : ''); }
     const se = G.season(g), seEl = document.getElementById('h-season');
     if (se && seEl) {
       const left = SL.SEASON_LEN - (g.turn - 1) % SL.SEASON_LEN;
@@ -198,6 +200,9 @@
     if (c.wonder) { const wd = SL.WONDERS[c.wonder]; body.append(h('div', { class: 'gold', style: 'font-size:12px' }, '✦ ' + wd.name + ' — ' + SL.WONDER_BONUS[wd.bonus].name + ': ' + SL.WONDER_BONUS[wd.bonus].desc)); }
     const need = G.cityNeed(g, c);
     body.append(h('div', { class: 'row' }, h('div', { class: 'bar grow' }, h('i', { style: `width:${c.pop / need * 100}%` })), h('span', { class: 'dim', style: 'font-size:12px' }, 'Pop ' + c.pop + '/' + need)));
+    if (c.owner >= 0) { const rt = G.tradeRoute(g, c), hub = G.tradeHub(g, c.owner);
+      if (rt) body.append(h('div', { class: 'gold', style: 'font-size:12px' }, (rt === 'sea' ? '⚓ Sea' : '🛣 Road') + ' trade route to ' + hub.name + ': +' + G.routeStars(g, c) + '★ a turn'));
+      else if (c.owner === humanView && hub && hub !== c) body.append(h('div', { class: 'dim', style: 'font-size:12px' }, 'No trade route: join it to ' + hub.name + ' by road, or give both a port, for +1★ a turn.')); }
     if (c.owner >= 0) body.append(h('div', { class: 'stats' }, 'Income ', h('b', { class: 'gold' }, '+' + G.cityIncome(g, c) + '★'), ' · Units ', h('b', null, G.supported(g, c) + '/' + G.unitCap(g, c)),
       c.workshop ? ' · Workshop' : '', c.park ? ' · Park' : '', c.citadel ? ' · Citadel' : ''));
     const blt = G.cityBuildings(c);
@@ -335,6 +340,7 @@
       h('h2', null, (c.capital && c.owner === c.founder ? '♛ ' : '') + c.name),
       h('span', { class: 'chip' }, 'Level ' + c.level), p ? ownerTag(c.owner) : h('span', { class: 'chip' }, 'Unclaimed'), c.walls ? h('span', { class: 'chip' }, '🧱 Walls') : null,
       p ? h('span', { class: 'chip gold' }, '+' + G.cityIncome(g, c) + '★ a turn') : null,
+      p && G.tradeRoute(g, c) ? h('span', { class: 'chip gold', title: 'Joined to ' + G.tradeHub(g, c.owner).name + ' for trade' }, (G.tradeRoute(g, c) === 'sea' ? '⚓' : '🛣') + ' Trade route') : null,
       h('span', { class: 'chip' }, '👥 Pop ' + c.pop + '/' + need), p ? h('span', { class: 'chip' }, '⚔ Units ' + G.supported(g, c) + '/' + G.unitCap(g, c)) : null);
     const body = h('div', { class: 'hubbody' });
     const left = h('div', { class: 'hubleft' }, hubScene(c, 440, 280));

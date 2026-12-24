@@ -830,6 +830,12 @@
         (unitsBy[ty * w + tx] = unitsBy[ty * w + tx] || []).push(u);
       }
       const moveSet = this.moves ? new Set([...this.moves.keys()]) : null;
+      // road tiles carrying trade (refreshed about once a second)
+      if (!this._routes || t - this._routesT > 1 || t < this._routesT) {
+        this._routesT = t; this._routes = new Set();
+        if (G.routeTiles) for (const p of g.players) if (p.alive) for (const i of G.routeTiles(g, p.id)) this._routes.add(i);
+      }
+      const routeSet = this._routes;
       const atkSet = new Set(this.attacks.map(u => u.y * w + u.x));
       const fish = [], smoke = [];
       const isW = (x, y) => { const n = G.T(g, x, y); return !n || G.isWater(n); };
@@ -887,6 +893,11 @@
             const dirs = [];
             for (const [dx, dy] of U.DIRS8) { const n = G.T(g, x + dx, y + dy); if (n && (n.road || n.city >= 0)) dirs.push([dx, dy]); }
             if (tile.road) A.drawRoad(ctx, cx, gy, s, dirs);
+            // a trade caravan glints along roads that carry a trade route
+            if (tile.road && routeSet.has(i) && (!live || live[i])) {
+              const ph = t * 0.9 + x * 1.7 + y * 2.3;
+              ctx.globalAlpha = 0.85; A.ell(ctx, cx + Math.sin(ph) * hw * 0.32, gy - 1.5 + Math.cos(ph * 2) * 0.6, 2.4, 1.5, '#ffd84a'); ctx.globalAlpha = 1;
+            }
           }
           if (tile.wall != null) {
             const dirs = [];

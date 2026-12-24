@@ -458,6 +458,10 @@
       case 'harbors': v += cnt(t => t.imp === 'port') * 1.5; break;
       default: v += 1.5;
     }
+    if ((T.replaces || tech) === 'roads') { // cities that a road would join to the capital for trade
+      const hub = G.tradeHub(g, pid), links = G.tradeLinks(g, pid);
+      if (hub) v += myC.filter(c => c !== hub && !links.has(c.id) && U.dist(c.x, c.y, hub.x, hub.y) <= 6).length * 1.6 * (0.6 + 0.4 * pers.trade);
+    }
     { // what the current war plan calls for: engines for walls, boats for a landing
       const tg = planOf(g, pid).target, base = T.replaces || tech;
       if (tg && tg.walls && (base === 'engineering' || base === 'siegecraft')) v += 3;
@@ -474,6 +478,36 @@
     return v;
   }
 
+  // road tiles that would join an unlinked city to the trade network, shortest gap first
+  function roadGaps(g, pid) {
+    const out = new Map(), hub = G.tradeHub(g, pid);
+    if (!hub || !G.has(g, pid, 'roads')) return out;
+    const w = g.map.w, h = g.map.h, links = G.tradeLinks(g, pid), T = g.map.tiles;
+    const net = new Set([hub.y * w + hub.x]);
+    for (let i = 0; i < T.length; i++) if (T[i].road && G.terrOwner(g, T[i]) === pid) net.add(i);
+    for (const c of g.cities) {
+      if (c.owner !== pid || c === hub || links.has(c.id)) continue;
+      // cheapest path from the city to the road network, over land we may pave (existing road costs nothing)
+      const d = new Float32Array(w * h).fill(1e9), prev = new Int32Array(w * h).fill(-1), q = [c.y * w + c.x];
+      d[q[0]] = 0; let goal = -1;
+      for (let qi = 0; qi < q.length && goal < 0; qi++) {
+        const i = q[qi];
+        for (const [a, b] of U.neighbors(i % w, (i / w) | 0, w, h)) {
+          const j = b * w + a, t = T[j];
+          if (!G.isLand(t) || t.t === 'mountain') continue;
+          const own = t.road || t.city >= 0 || G.roadOk(g, pid, a, b);
+          if (!own) continue;
+          const nd = d[i] + (t.road || t.city >= 0 ? 0.2 : 1);
+          if (nd < d[j] - 1e-6 && nd <= 8) { d[j] = nd; prev[j] = i; q.push(j); if (net.has(j) || (t.city >= 0 && links.has(t.city))) { goal = j; break; } }
+        }
+      }
+      if (goal < 0) continue;
+      const gap = []; for (let j = prev[goal]; j >= 0 && j !== c.y * w + c.x; j = prev[j]) if (!T[j].road && T[j].city < 0) gap.push(j);
+      const worth = 1 + (c.level >= 4 ? 1 : 0);
+      for (const j of gap) out.set(j, Math.max(out.get(j) || 0, worth / Math.max(1, gap.length)));
+    }
+    return out;
+  }
   function spend(g, pid, smart) {
     const p = g.players[pid], f = G.F(g, pid), w = g.map.w;
     const myCities = g.cities.filter(c => c.owner === pid);
@@ -486,6 +520,7 @@
     // tile actions
     const foes = G.has(g, pid, 'wallcraft') ? g.units.filter(o => o.owner !== pid && (o.owner < 0 || G.enemy(g, o.owner, pid))) : [];
     let walls = 0; const ok = oathKind(g, pid);
+    const gaps = roadGaps(g, pid);
     g.map.tiles.forEach((t, i) => {
       if (t.terr < 0 && t.res !== 'leviathan') return;
       const x = i % w, y = (i / w) | 0;
@@ -498,6 +533,7 @@
           if (a.id === 'harvest') v = t.res === 'leviathan' ? 6 : 3.2;
           else if (a.id === 'farm' || a.id === 'mine') v = 5.5;
           else if (a.id === 'hut') v = 2.4;
+          else if (a.id === 'road') { const r = gaps.get(i); if (!r) continue; v = r * 9 * (0.6 + 0.4 * pers.trade); } // pave the way for a trade route
           else if (a.id === 'port') v = 2 + navOf(g, pid) * 4 + (plan.target && plan.target.sea && !plan.target.port ? Math.max(0, 9 - U.dist(x, y, plan.target.x, plan.target.y) * 0.4) : 0);
           else if (['mill', 'sawmill', 'forge'].includes(a.id)) { const d = SL.BUILDINGS[a.id]; v = U.neighbors(x, y, w, g.map.h).filter(([q, r]) => G.T(g, q, r).imp === d.near).length * d.per * 2.6; }
           else if (a.id === 'market' || a.id === 'customs') v = U.neighbors(x, y, w, g.map.h).filter(([q, r]) => G.T(g, q, r).imp).length * 1.8 * (0.7 + 0.3 * pers.trade);
@@ -730,7 +766,7 @@
         return { yes: theirs > 1.35 && pers.war < 0.4 && G.rand(g) < 0.35 + (theirs - 1.35) * 0.6 + pers.peace * 0.3 };
       }
       case 'borders': {
-        want += pers.trade * 0.25 + pers.peace * 0.3 - (pers.border - 1) * 0.5 - (near && rt < 0.8 ? 0.2 : 0) - (isWarlike(g, o.from) ? 0.2 : 0);
+        want += 0.12 + pers.trade * 0.25 + pers.peace * 0.3 - (pers.border - 1) * 0.5 - (near && rt < 0.8 ? 0.2 : 0) - (isWarlike(g, o.from) ? 0.2 : 0); // a star of border trade a turn
         if (pers.border >= 2 && att < 8) return { yes: false };
         return decide(want, 0.25, 0.07, 15);
       }
