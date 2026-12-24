@@ -24,7 +24,31 @@
     m.onclick = e => { if (e.target === m && onClose !== false) { W.closeModal(); onClose && onClose(); } };
   };
   W.closeModal = () => { const m = document.getElementById('modal'); m.classList.add('hidden'); m.innerHTML = ''; };
-  W.toast = function (text) { const t = h('div', { class: 'toast' }, text); document.getElementById('toasts').append(t); setTimeout(() => t.remove(), 3300); };
+  // pop-up news: repeats merge into a count, at most three show at once, and the rest fold into the log
+  W.feed = null; W.onMore = null; // the game sets these: where news is recorded, and how to open the log
+  const NOLOG = /^(Not |All units|Could not|Save|💾|Game loaded|Code|Copied|Import|Loaded|Map saved|Place |Slot |Add at least|Click a|Progress reset|🔒|⚔ Realistic Army|Demand sent|⏳)/;
+  W.toast = function (text, opt) {
+    const box = document.getElementById('toasts'); if (!box) return;
+    if (W.feed && !(opt && opt.nolog) && !NOLOG.test(String(text))) W.feed(String(text));
+    const live = () => [...box.querySelectorAll('.toast:not(.more)')];
+    const expire = (t, ms) => { clearTimeout(t._tm); t._tm = setTimeout(() => t.remove(), ms); };
+    const same = live().find(t => t.dataset.txt === String(text));
+    if (same) { // the same news again: count it, and keep it up a little longer
+      const n = (+same.dataset.n || 1) + 1; same.dataset.n = n; same.querySelector('.tn').textContent = '×' + n;
+      same.style.animation = 'none'; void same.offsetWidth; same.style.animation = ''; expire(same, 3300); return;
+    }
+    const t = h('div', { class: 'toast', 'data-txt': String(text) }, h('span', null, text), h('b', { class: 'tn' }));
+    box.append(t); expire(t, 3300);
+    const now = live();
+    if (now.length > 3) {
+      const gone = now.slice(0, now.length - 3); gone.forEach(x => x.remove());
+      let more = box.querySelector('.toast.more');
+      if (!more) { more = h('div', { class: 'toast more', onclick: () => { more.remove(); W.onMore && W.onMore(); } }); box.prepend(more); }
+      more.dataset.n = (+more.dataset.n || 0) + gone.length;
+      more.textContent = '📜 ' + more.dataset.n + ' more ' + (W.onMore ? '· open the log' : '');
+      expire(more, 4200);
+    }
+  };
   W.confirm = function (text, yes) {
     W.modal(h('div', { class: 'mbox panel' }, h('h2', null, text), h('div', { class: 'row', style: 'justify-content:center' },
       h('button', { class: 'btn', onclick: () => W.closeModal() }, 'Cancel'),

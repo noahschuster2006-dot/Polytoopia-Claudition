@@ -624,7 +624,8 @@ body.scaled #wiki { zoom: var(--ts); }
 .diprow.clickable:hover { background: rgba(255,255,255,.08); }
 @media (max-width: 760px) { .mbox.leader { flex-direction: column; } .lead-stage canvas { width: 100% !important; height: auto !important; } }
 /* while a leader is speaking, toasts move to the bottom so they never cover the leader's name */
-body:has(#modal:not(.hidden) .mbox.leader) #toasts { top: auto; bottom: 22px; flex-direction: column-reverse; }
+body:has(#modal:not(.hidden)) #toasts { top: auto; bottom: 16px; left: auto; right: 16px; transform: none; align-items: flex-end; flex-direction: column-reverse; max-width: 340px; }
+body:has(#modal:not(.hidden)) .toast { font-size: 13px; padding: 7px 14px; }
 .lead-sub { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; opacity: .7; margin: 2px 2px 0; }
 /* relations map */
 .relmap { display: flex; justify-content: center; }
@@ -660,3 +661,17 @@ body:has(#modal:not(.hidden) .mbox.leader) #toasts { top: auto; bottom: 22px; fl
 .relwhy { display: flex; flex-direction: column; gap: 2px; font-size: 13px; max-height: 150px; overflow-y: auto; }
 .relwhy .good b { color: #7ad87a; } .relwhy .bad b { color: #ff8a6a; }
 .relwhy b { display: inline-block; min-width: 30px; text-align: right; margin-right: 4px; }
+/* merged and folded pop-ups */
+.toast .tn:not(:empty) { margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: rgba(255,224,74,.22); color: #ffe04a; font-size: 13px; }
+.toast.more { pointer-events: auto; cursor: pointer; font-size: 13px; padding: 6px 14px; opacity: .92; background: rgba(20,40,64,.92); }
+.toast.more:hover { background: rgba(40,70,104,.95); }
+/* the message log */
+.logbox { display: flex; flex-direction: column; gap: 2px; max-height: 58vh; overflow-y: auto; padding-right: 4px; }
+.logturn { margin: 8px 0 2px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--dim, #9ab); border-bottom: 1px solid rgba(255,255,255,.08); padding-bottom: 2px; }
+.logrow { display: flex; gap: 8px; align-items: baseline; padding: 4px 8px; border-radius: 8px; font-size: 14px; line-height: 1.35; }
+.logrow:nth-child(even) { background: rgba(255,255,255,.03); }
+.logrow.mine { border-left: 3px solid #ffe04a; }
+.logrow .lk { flex: none; width: 20px; text-align: center; }
+.logtabs { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.logtabs .btn { padding: 6px 12px; min-height: 0; font-size: 14px; }
+.logn { margin-left: auto; padding: 0 7px; border-radius: 999px; background: rgba(255,224,74,.18); color: #ffe04a; font-size: 12px; }

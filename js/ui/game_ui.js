@@ -22,6 +22,14 @@
     view.grid = SL.settings.grid; view.fxOn = SL.settings.fx; view.realArmy = !!SL.settings.realArmy;
     view.onHub = c => { if (c && !hubShown && document.getElementById('modal').classList.contains('hidden')) openHub(c, true); };
     W.show(null);
+    g.feed = g.feed || [];
+    W.feed = text => {
+      if (!g) return;
+      const last = g.feed[g.feed.length - 1];
+      if (last && last.turn === g.turn && last.text === text && last.pid === humanView) { last.n = (last.n || 1) + 1; return; } // the same news again
+      g.feed.push({ turn: g.turn, text, pid: humanView, i: (g.logN || 0) + 0.5 }); if (g.feed.length > 150) g.feed.shift();
+    };
+    W.onMore = () => { if (document.getElementById('modal').classList.contains('hidden')) openLog(); };
     buildHUD();
     const cap = g.cities.find(c => c.owner === humanView) || g.cities[0];
     view.cam.z = 1.25; view.centerOn(cap.x, cap.y, true);
@@ -38,7 +46,7 @@
     catch (e) { console.error(e); W.toast('Could not load that save'); }
   };
   GUI.active = () => !!g;
-  GUI.quit = function () { g = null; document.getElementById('hud').classList.add('hidden'); if (SL.music.setTheme) SL.music.setTheme(null); if (GUI.onQuit) GUI.onQuit(); SL.Menus.main(); };
+  GUI.quit = function () { g = null; W.feed = null; W.onMore = null; document.getElementById('hud').classList.add('hidden'); if (SL.music.setTheme) SL.music.setTheme(null); if (GUI.onQuit) GUI.onQuit(); SL.Menus.main(); };
   GUI.selection = () => sel;
   GUI.viewer = () => humanView;
 
@@ -47,7 +55,7 @@
     hud = document.getElementById('hud');
     hud.classList.remove('hidden'); hud.innerHTML = '';
     hud.append(
-      h('div', { class: 'corner l' }, h('button', { class: 'iconbtn', title: 'Menu (Esc)', onclick: openMenu }, '☰'), h('button', { class: 'iconbtn', title: 'Statistics', onclick: openStats }, '📊')),
+      h('div', { class: 'corner l' }, h('button', { class: 'iconbtn', title: 'Menu (Esc)', onclick: openMenu }, '☰'), h('button', { class: 'iconbtn', title: 'Statistics', onclick: openStats }, '📊'), h('button', { class: 'iconbtn', title: 'Message log (L)', onclick: () => openLog() }, '📜')),
       h('div', { class: 'topbar' }, h('div', { class: 'stat' }, h('div', { class: 'k' }, 'Score'), h('div', { class: 'v', id: 'h-score' }, '0')),
         h('div', { class: 'stat' }, h('div', { class: 'k' }, 'Turn'), h('div', { class: 'v', id: 'h-turn' }, '1')),
         h('div', { class: 'stat stars' }, h('div', { class: 'k' }, 'Stars'), h('div', { class: 'v', id: 'h-stars' }, '5')),
@@ -391,7 +399,7 @@
   function drainEvents(human) {
     const evs = g.events; g.events = [];
     for (const e of evs) {
-      if (e.type === 'levelup' && e.owner === g.current && cur().human) { const c = G.city(g, e.city); W.toast('🎉 ' + c.name + ' reached level ' + c.level + '!'); setTimeout(() => { if (!document.querySelector('#modal:not(.hidden)')) rewardModal(c); }, 250); }
+      if (e.type === 'levelup' && e.owner === g.current && cur().human) { const c = G.city(g, e.city); W.toast('🎉 ' + c.name + ' reached level ' + (e.level || c.level) + '!'); setTimeout(() => { if (!document.querySelector('#modal:not(.hidden)')) rewardModal(c); }, 250); }
       else if (e.type === 'oath' && e.owner === humanView) { const ch = SL.FACTIONS[g.players[humanView].faction].champion; SL.sfx('unlock'); banner('★ Oath fulfilled!', '#ffe04a'); W.toast('★ Your leader\'s oath is fulfilled: ' + (ch ? G.uName(g, ch.id, humanView) + ' can now be called from a level ' + SL.CHAMP_LEVEL + '+ city.' : '')); }
       else if (e.type === 'champion' && view.canSee(e.x, e.y)) { SL.sfx('unlock'); view.ring(e.x, e.y, '#ffe04a', 4, true); view.sparkles(e.x, e.y, '#ffe680', 22); view.confetti(e.x, e.y); if (e.owner === humanView) banner('♛ ' + SL.UNITS[e.utype].name, '#ffe04a'); else W.toast('♛ ' + g.players[e.owner].name + ' called their champion, ' + SL.UNITS[e.utype].name + '!'); }
       else if (e.type === 'rebirth') { if (view.canSee(e.x, e.y)) { SL.sfx('grow'); view.ring(e.x, e.y, '#bff0ff', 4, true); view.sparkles(e.x, e.y, '#e0f8ff', 20); view.burst(e.x, e.y, '#bff0ff', 'Reborn!'); } }
@@ -413,6 +421,41 @@
       if (GUI.onEvent) GUI.onEvent(e, g);
     }
   }
+
+  // ---------------- the message log: everything that happened, newest first ----------------
+  const LOG_KIND = [
+    ['war', '⚔', /war\b|captur|attack|destroy|fallen|razed|raze|pillage|slain|struck|marauder|trespass|crossed into|invad|has been/i],
+    ['dip', '🕊', /peace|truce|alliance|allied|ally|treaty|tribute|stars to|sent you|\bmet\b|borders|maps|knowledge|demand|joined|joins|refused/i],
+    ['emp', '🏛', /level|founded|learned|wonder|oath|champion|leader|specialis|is now a|arrived|land around|camp|rises|became|completed|answers the call/i],
+  ];
+  function logKind(text) { for (const [k, ic, re] of LOG_KIND) if (re.test(text)) return [k, ic]; return ['etc', '•']; }
+  function openLog() {
+    if (!g) return;
+    const me = g.players[humanView], seen = pid => pid == null || pid < 0 || pid === humanView || (g.players[pid] && g.players[pid].team === me.team) || G.met(g, humanView, pid);
+    const all = [...(g.log || []).filter(m => seen(m.pid)).map(m => ({ turn: m.turn, text: m.text, pid: m.pid, i: m.i || 0, src: 'w' })),
+      ...(g.feed || []).filter(m => m.pid === humanView || g.players[m.pid] && g.players[m.pid].team === me.team).map(m => ({ turn: m.turn, text: m.text, pid: m.pid, i: m.i || 0, n: m.n || 1, src: 'f' }))];
+    all.sort((a, b) => b.turn - a.turn || b.i - a.i);
+    const box = h('div', { class: 'logbox' }), tabs = h('div', { class: 'logtabs' });
+    let filter = 'all';
+    const paint = () => {
+      box.innerHTML = '';
+      let last = null, n = 0;
+      for (const m of all) {
+        const [k, ic] = logKind(m.text), mine = m.pid === humanView;
+        if (filter === 'mine' ? !mine : filter !== 'all' && filter !== k) continue;
+        if (m.turn !== last) { box.append(h('div', { class: 'logturn' }, 'Turn ' + m.turn)); last = m.turn; }
+        const lead = m.text.match(/^(\p{Extended_Pictographic}\uFE0F?|[★♛☮☠⚠✦❄⚔🕊])\s*/u); // a message's own icon goes in the icon column
+        box.append(h('div', { class: 'logrow' + (mine ? ' mine' : '') }, h('span', { class: 'lk' }, lead ? lead[1] : ic), h('span', null, lead ? m.text.slice(lead[0].length) : m.text), m.n > 1 ? h('b', { class: 'logn' }, '×' + m.n) : null));
+        n++;
+      }
+      if (!n) box.append(h('div', { class: 'dim', style: 'text-align:center;padding:20px' }, 'Nothing yet.'));
+      tabs.querySelectorAll('button').forEach(b => b.classList.toggle('primary', b.dataset.k === filter));
+    };
+    for (const [k, label] of [['all', 'All'], ['mine', '★ Yours'], ['war', '⚔ War'], ['dip', '🕊 Diplomacy'], ['emp', '🏛 Empires']]) tabs.append(h('button', { class: 'btn', 'data-k': k, onclick: () => { filter = k; paint(); } }, label));
+    paint();
+    W.modal(h('div', { class: 'mbox panel wide' }, h('h2', null, '📜 Message log'), tabs, box, h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn', onclick: W.closeModal }, 'Close'))));
+  }
+  GUI.openLog = () => openLog();
 
   // ---------------- modals ----------------
   function rewardModal(c) {
@@ -535,6 +578,7 @@
     else if (k === ' ' || k === 'Enter') { e.preventDefault(); endTurnClick(); }
     else if (k === 'n' || k === 'N') nextUnit();
     else if (k === 't' || k === 'T') openTech();
+    else if (k === 'l' || k === 'L') openLog();
     else if ((k === 'd' || k === 'D') && g.flags.diplomacy) openDiplomacy();
     else if (k === '+' || k === '=') view.zoomSmooth(1.5, view.W / 2, view.H / 2);
     else if (k === '-') view.zoomSmooth(1 / 1.5, view.W / 2, view.H / 2);

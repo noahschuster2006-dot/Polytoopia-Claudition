@@ -113,7 +113,7 @@
   G.isLand = t => t && (t.t === 'field' || t.t === 'forest' || t.t === 'mountain');
   G.isWater = t => t && (t.t === 'water' || t.t === 'ocean');
   G.enemy = (g, a, b) => a !== b && g.players[a].team !== g.players[b].team;
-  G.msg = (g, text, pid) => { g.log.push({ turn: g.turn, text, pid }); if (g.log.length > 200) g.log.shift(); };
+  G.msg = (g, text, pid) => { g.log.push({ turn: g.turn, text, pid, i: g.logN = (g.logN || 0) + 1 }); if (g.log.length > 200) g.log.shift(); };
   G.event = (g, e) => g.events.push(e);
 
   G.makeCity = function (g, x, y, owner, capital) {
@@ -592,7 +592,7 @@
       c.pending.push(Math.min(5, c.level));
       if (c.level === 3 && !c.spec && !c.pending.includes('S')) c.pending.push('S'); // and it may specialise
       if (c.granary) { c.granary = 0; c.pop += 1; }
-      G.event(g, { type: 'levelup', city: c.id, owner: c.owner });
+      G.event(g, { type: 'levelup', city: c.id, owner: c.owner, level: c.level });
     }
     while (c.pop < 0 && c.level > 1) { c.level--; c.pop += G.cityNeed(g, c); }
     if (c.pop < 0) c.pop = 0;
