@@ -18,11 +18,12 @@
     P.skinVer = 2; P.save();
   }
   P.isUnlocked = (fid, idx) => idx === 0 || (P.unlocked[fid] || []).includes(idx);
-  P.unlockCount = fid => 1 + (P.unlocked[fid] || []).length;
+  P.unlockCount = fid => 1 + (P.unlocked[fid] || []).filter(i => SL.skinIdxFor ? SL.skinIdxFor(fid).includes(i) : true).length;
   P.unlock = (fid, idx) => { const a = P.unlocked[fid] = P.unlocked[fid] || []; if (!a.includes(idx)) { a.push(idx); return true; } return false; };
   P.legendaryRule = 'Win a Hard or Crazy match with this faction after unlocking 2 of its skins, or any win once all 4 regular skins are unlocked.';
   P.legendary2Rule = 'Earn all three achievement skins of this faction, or win a Crazy match with it.';
-  P.skinRule = idx => idx === 0 ? 'Always available.' : idx === 5 ? P.legendaryRule : idx === 9 ? P.legendary2Rule
+  P.verseRule = idx => idx === 0 ? 'Always available.' : idx === 1 ? 'Win an Other-Verse match with this faction to earn its Variant.' : 'Win again with this faction after earning its Variant.';
+  P.skinRule = (idx, fid) => fid && SL.FACTIONS[fid] && SL.FACTIONS[fid].verse ? P.verseRule(idx) : idx === 0 ? 'Always available.' : idx === 5 ? P.legendaryRule : idx === 9 ? P.legendary2Rule
     : idx >= 6 ? 'Earn an achievement while playing this faction (each achievement counts once per faction), or win it on the Daily Spin.' : 'Win a match with this faction (unlocks skins in order), or win it on the Daily Spin.';
   // the second Legendary follows from the achievement set, or a Crazy win
   P.checkLegendary2 = function (fid, crazyWin) {
@@ -48,6 +49,15 @@
     if (!P.best[key] || score > P.best[key]) P.best[key] = score;
     P.history.unshift({ fid, won, difficulty, score, mode, date: Date.now() });
     P.history = P.history.slice(0, 30);
+    if (won && SL.FACTIONS[fid] && SL.FACTIONS[fid].verse) {
+      // an Other-Verse faction: the first win earns its Variant, the next its Legendary
+      P.totalWins++; P.wins[fid] = (P.wins[fid] || 0) + 1;
+      const owned = P.unlocked[fid] || [];
+      const next = [1, 5].find(i => !owned.includes(i));
+      if (next) { P.unlock(fid, next); out.push({ fid, idx: next }); }
+      P.save();
+      return out;
+    }
     if (won) {
       P.totalWins++; P.wins[fid] = (P.wins[fid] || 0) + 1;
       const owned = P.unlocked[fid] || [];

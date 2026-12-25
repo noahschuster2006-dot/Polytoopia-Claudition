@@ -681,3 +681,33 @@ body:has(#modal:not(.hidden)) .toast { font-size: 13px; padding: 7px 14px; }
 .ucard.slot.auto { border: 1px solid rgba(255,224,74,.35); }
 .slotnum { width: 64px; height: 64px; display: grid; place-items: center; font-size: 26px; font-weight: 900; color: rgba(255,255,255,.3); }
 .slotname { flex: 1; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.25); color: #fff; font: inherit; }
+
+/* ---------- endgame: Ascension, wonders of deeds, the doomsday button ---------- */
+.ascrow { margin-top: 10px; padding: 8px; border-radius: 12px; background: linear-gradient(180deg, rgba(255,226,120,.10), rgba(255,226,120,.03)); border: 1px solid rgba(255,226,120,.25); }
+.ascrow h3, .monhead { font-size: 14px; margin: 2px 0 6px; }
+.ascrow .trow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ascrow:not(.open) .tech { opacity: .55; }
+.tech.asc.avail { border-color: rgba(255,226,120,.7); box-shadow: 0 0 12px rgba(255,210,90,.35); }
+.monrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.monrow .mon { border-radius: 10px; padding: 6px 8px; font-size: 12px; background: rgba(255,255,255,.06); display: flex; flex-direction: column; gap: 3px; border: 2px solid transparent; }
+.monrow .mon.ok { border-color: rgba(255,226,120,.6); }
+.monrow .mon.built { background: rgba(110,224,122,.18); border-color: rgba(110,224,122,.45); }
+.monrow .mon .bar { height: 6px; }
+.act.doombtn { background: linear-gradient(180deg, #a82a1a, #6a1a10); color: #fff2e0; }
+@media (max-width: 760px) { .ascrow .trow { grid-template-columns: 1fr 1fr; } }
+.quirks { background: rgba(255,255,255,.05); border-radius: 10px; padding: 6px 10px; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
+.quirks h3 { margin: 0; }
+.skinkit { background: linear-gradient(135deg, rgba(255,200,80,.14), rgba(180,90,255,.10)); border: 1px solid rgba(255,210,110,.35); border-radius: 12px; padding: 8px 10px; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
+/* ---- Other-Verse ---- */
+.btn.verse { background: linear-gradient(135deg, #3a1a6a, #1a3a8a); border-color: #8a6aff; }
+.vgrid { display: flex; flex-direction: column; gap: 12px; padding: 4px; }
+.vcard { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.vhead { display: flex; gap: 12px; align-items: center; }
+.vhead h3 { margin: 0 0 2px; }
+.vicon { font-size: 40px; width: 56px; text-align: center; }
+.vrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.vfig { display: flex; flex-direction: column; align-items: center; width: 84px; cursor: pointer; border-radius: 10px; padding: 2px; }
+.vfig:hover { background: rgba(255,255,255,.08); }
+.vfig .tr { font-size: 11px; text-align: center; line-height: 1.1; }
+.r-Variant { color: #7affd0; }
+.wk-skin.r-Variant .wk-rar, .wk-rar.r-Variant { color: #7affd0; }

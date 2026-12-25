@@ -1,4 +1,4 @@
-# Shardlands
+# Shardlands — v1.0 Complete Edition
 
 An original turn-based, low-poly 4X strategy game for the browser. Explore a fog-covered isometric world, expand from villages into cities, research techs and fight for control of land and sea.
 
@@ -26,6 +26,36 @@ The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`. Players can open 
 - **Short screens.** Menus, the top bar and the info panel rearrange for 1366×768 and 1280×800 screens with the browser bar showing.
 - **Performance mode.** On by itself on a Chromebook or any computer with four cores or 4 GB of memory or less, and switchable in Settings. While nothing moves, the map redraws 30 times a second instead of 60; mist, weather and the city hub's picture are lighter; pieces bake half the breathing steps; high-DPI screens start at one canvas pixel per screen point; and the endless pulsing glows hold still. Input brings back full speed straight away.
 - **Faster drawing for everyone.** The ground (blocks, water, borders, roads, clouds over unexplored land) is drawn once into a cached layer and reused while the camera pans within its margin; ripples, foam and glints are batched into a few draw calls; name tags, health badges and shadows are baked sprites; the sight map is worked out once a frame; and the next menu demo plays its opening turns a few milliseconds at a time. On a simulated budget Chromebook a crowded late game draws about twice as fast as before.
+
+## The final update (v1.0 Complete Edition)
+
+- **Endgame invasions.** Late in the game a raiding fleet lands at one edge of the map and plunders everything it can: **Vikings** (fast longships, burning raids), **Pirates** (galleons that bombard the coast and demand tribute), **the Sea Peoples** (bird-prowed ships that sack and settle) or **the Mongols** (they land and ride inland as a horde). Each comes with its own boats, troops and warlord. Choose Off or 1–3 invasions per game in the setup. Pay tribute, fight them off, or lose your coastal towns.
+- **Spell and attack effects.** Spellcasters raise their arms and draw a glowing rune circle before a spell flies, and every hit leaves an after-effect: scorch marks and embers, crackling arcs, creeping vines, webs, frost or a burst of sparkles.
+- **Faction quirks.** Every faction has a quirk for a group of its units and another for its Leader (sea-raiders that plunder, wind-swift riders, venom spitters, rune-bear roars...).
+- **Ascension research.** When a faction has learned every tech open to it, four endgame techs appear: *Sovereign* (the Leader grows stronger), *Ascended Champion* (the Leader gets a glowing new look and a new power), *Doomsday* (a super weapon that can wipe out a city, with its own animation per faction family: meteors, beams, lightning, void or a giant stomp) and *Apex Wonder* (one last great monument).
+- **Wonders of Deeds.** Ten wonders are earned by deeds rather than bought: explore the whole world, defeat 25 enemies, win 10 battles with one unit, hold a huge treasury, connect cities by trade, raise a great library, keep the peace and more. The deeds are the same for everyone; each faction builds them in its own architecture. Each adds 3 population.
+- **Roaming sea monsters.** The sea monsters of the Wilds now roam the whole ocean.
+- **Marauder camps grow.** Every 12 turns a camp gains a tier (palisade, watchtower, braziers, war banner) and sends stronger raiders. A tier 5 camp produces a Marauder Warlord and stops growing.
+- **Legendary armies.** Every Legendary skin swaps three of a faction's units for new ones that fit both the faction and the skin, and renames and discounts one branch of its research.
+- **Smarter AI.** Each personality follows a real-world war doctrine (Blitzkrieg, Fabian defence, boom-then-strike, balance of power, command of the sea...). Leaders gang up on a runaway winner, and a few factions that fit the part can plot a false friendship, then betray you when their army is ready.
+- **Click fix.** Clicks and taps land on the tile under the cursor.
+- **Other-Verse** (see below).
+
+### Other-Verse
+
+A separate mode of themed worlds from favourite stories (a private fan mode). Pick 🌌 **Other-Verse** on the main menu, then a world and one of its factions; your rivals come from the same world. Invasions are always off there.
+
+| World | Factions (Leader) |
+|---|---|
+| 🦸 Marvel Universe | The Avengers (Captain America), Thanos' Black Order (Thanos), Asgard (Thor), Guardians of the Galaxy (Star-Lord), Latveria (Doctor Doom) |
+| 🌌 Star Wars Galaxy | Galactic Empire (Emperor Palpatine), Rebel Alliance (Princess Leia), The Hutt Clans (Jabba the Hutt), Mandalorians (Din Djarin) |
+| 💍 Middle-earth | Gondor (Aragorn), Mordor (Sauron), The Dwarves of Erebor (Thorin Oakenshield), The Elves (Galadriel), Rohan (Théoden) |
+| 💀 The 41st Millennium | The Imperium of Man (Roboute Guilliman), The Ork Waaagh! (Ghazghkull), Legions of Chaos (Abaddon), The Aeldari (Eldrad Ulthran), The Tyranid Hive Fleet (The Swarmlord) |
+| 🪖 Toy Soldiers | The Green Army (Sarge), The Tan Army (General Plastro), The Red Army (Colonel Crimson), The Grey Army (General Blintz) |
+
+- Every Leader is a different famous figure with their own health, attack, defence and powers. Other heroes of the story are each faction's signature unit, building unit and super unit (the Hulk, Darth Vader, Gandalf, an Imperial Knight, Bravo Company...). Every troop has its name from the story.
+- Each world has its own research names, city names, home landscapes and seas (deep space in the Star Wars galaxy, paddling-pool blue in the backyard). Toy Soldiers are drawn as one-colour plastic figures on little bases.
+- **Variants:** win once with a faction to earn its Variant, a reskin into a related power of the same story with its own leader, colours, troop names and cities: the X-Men, the Kree, the Frost Giants, the Ravagers, HYDRA; the First Order, the Jedi Order, Crimson Dawn, Death Watch; Númenor, Isengard, the Iron Hills, Mirkwood, the Dunlendings; the Adeptus Mechanicus, the Kroot, the Necrons, the Drukhari, the Genestealer Cults; the Blue, White, Orange and Black Armies. Win again to earn the faction's Legendary skin and its Legendary army.
 
 ## Features
 
@@ -172,7 +202,8 @@ css/style.css       UI styling
 css/mobile.css      phone, touch, Chromebook and performance-mode layouts
 manifest.webmanifest, icons/   home-screen app name and icons
 js/util.js          RNG, math, colour helpers
-js/data/            techs, units & abilities, traits, factions, skins, names
+js/data/            techs, units & abilities, traits, factions, skins, names, endgame (invasions,
+                    wonders of deeds, ascension, quirks, legendary armies), otherverse (themed worlds)
 js/engine/          map generation, game rules, AI (DOM-free)
 js/render/          procedural unit/world art and the isometric view
 js/ui/              profile/storage, audio, menus, in-game UI, editor, mobile (touch tips, phone detection),

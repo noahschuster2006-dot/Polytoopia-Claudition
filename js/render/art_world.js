@@ -52,13 +52,13 @@
   };
   // the flat base of a water tile: a depth gradient, a faint lighter rim and glints
   A.drawWaterBase = function (ctx, cx, cy, s, deep) {
-    const hw = A.TW / 2 * s, hh = A.TH / 2 * s, oy = A.DEPTH * s * 0.75, base = deep ? '#2b74b8' : '#4fb3e0';
+    const hw = A.TW / 2 * s, hh = A.TH / 2 * s, oy = A.DEPTH * s * 0.75, base = deep ? (A.WATER ? A.WATER[1] : '#2b74b8') : (A.WATER ? A.WATER[0] : '#4fb3e0');
     P(ctx, A.diamond(cx, cy + oy, hw + 0.4, hh + 0.4), base);
     if (ctx.createLinearGradient) { const gr = ctx.createLinearGradient(cx, cy + oy - hh, cx, cy + oy + hh); gr.addColorStop(0, deep ? 'rgba(90,170,230,0.18)' : 'rgba(170,240,255,0.22)'); gr.addColorStop(1, deep ? 'rgba(10,30,80,0.16)' : 'rgba(20,90,150,0.1)'); P(ctx, A.diamond(cx, cy + oy, hw + 0.4, hh + 0.4), gr); }
   };
   A.drawWater = function (ctx, cx, cy, s, deep, t, seed) {
     const hw = A.TW / 2 * s, hh = A.TH / 2 * s, oy = A.DEPTH * s * 0.75;
-    P(ctx, A.diamond(cx, cy + oy, hw, hh), deep ? '#2b74b8' : '#4fb3e0');
+    P(ctx, A.diamond(cx, cy + oy, hw, hh), deep ? (A.WATER ? A.WATER[1] : '#2b74b8') : (A.WATER ? A.WATER[0] : '#4fb3e0'));
     A.waterDetail(ctx, cx, cy, s, deep, t, seed, true);
   };
   // animated part of a water tile (the flat base can come from a cached sprite)
@@ -564,6 +564,119 @@
     // every wonder wears a glowing keystone
     const pulse = 0.6 + Math.sin(t * 2.4) * 0.25;
     ctx.save(); ctx.globalAlpha = pulse; const gr = ctx.createRadialGradient(0, top, 0, 0, top, 7); gr.addColorStop(0, '#fffbe0'); gr.addColorStop(1, 'rgba(255,230,120,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, top, 7, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    P(ctx, [0, top - 3, 2, top, 0, top + 3, -2, top], gold);
+    ctx.restore();
+  };
+
+  // ---- a camp grown bigger: palisades, a watchtower, braziers, the Warlord's banner ----
+  A.drawCampTier = function (ctx, cx, cy, s, tier, t) {
+    if (!tier || tier < 2) return;
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
+    const so = A.solid(0), wood = '#6a4a2a', dark = '#3a2614';
+    A.isoAt(ctx, 0, 0, 1, (B, Pyr) => {
+      // sharpened stakes along the two front edges
+      for (let i = -3; i <= 3; i++) { B(11, i * 3.2, 0, 1.4, 1.4, 5 + (i & 1), wood); Pyr(11, i * 3.2, 5 + (i & 1), 1.4, 1.4, 1.6, D(wood, 0.15)); }
+      for (let i = -3; i <= 3; i++) { if (i === 0) continue; B(i * 3.2, 11, 0, 1.4, 1.4, 5 + (i & 1), D(wood, -0.05)); Pyr(i * 3.2, 11, 5 + (i & 1), 1.4, 1.4, 1.6, D(wood, 0.1)); }
+      if (tier >= 3) { // a watchtower at the back corner
+        for (const [f, l] of [[-12, -12], [-12, -7], [-7, -12], [-7, -7]]) B(f, l, 0, 1, 1, 15, dark);
+        B(-9.5, -9.5, 14, 7, 7, 1.2, wood); B(-9.5, -9.5, 15.2, 7, 7, 2, D(wood, -0.1)); Pyr(-9.5, -9.5, 17.2, 8, 8, 4, '#8a3a1a');
+      }
+      if (tier >= 4) { // braziers by the gate
+        for (const l of [-5, 5]) { B(12.5, l, 0, 2.4, 2.4, 3.6, '#4a4a50'); B(12.5, l, 3.6, 3.2, 3.2, 1, '#2a2a30'); }
+      }
+    });
+    A.solidRestore(so);
+    const flag = (x, y, h, col) => { A.line(ctx, [x, y, x, y - h], dark, 1.1); P(ctx, [x, y - h, x + 7 + Math.sin(t * 4 + x) * 1.2, y - h + 2.5, x, y - h + 5], col); };
+    if (tier >= 2) flag(13, -6, 18, '#a82a1a');
+    if (tier >= 3) flag(-14, -20, 12, '#c8b030');
+    if (tier >= 4) { for (const [x, y] of [[9, 2], [9, 8]]) { const k = 0.7 + Math.sin(t * 9 + x) * 0.3; C(ctx, x + 3, y - 7 * k - 3, 2.2 * k, '#ff8a1a', 6); C(ctx, x + 3, y - 6 * k - 3, 1.2, '#ffe080', 4); } flag(-13, 6, 16, '#2a2a2a'); }
+    if (tier >= 5) { // the Warlord's great skull standard
+      A.line(ctx, [0, -2, 0, -34], dark, 1.6);
+      P(ctx, [-8, -34, 8, -34, 7, -24 + Math.sin(t * 3) * 1, -7, -24 + Math.sin(t * 3 + 1) * 1], '#1a1a1a');
+      C(ctx, 0, -30, 2.6, '#ece6d2', 6); P(ctx, [-1.6, -30.5, -0.4, -30.5, -1, -29.4], '#1a1a1a'); P(ctx, [0.4, -30.5, 1.6, -30.5, 1, -29.4], '#1a1a1a');
+      P(ctx, [-3, -35, -1.5, -38.5, 0, -35.5, 1.5, -38.5, 3, -35], '#f2c230');
+    }
+    ctx.restore();
+  };
+
+  // ---- task wonders: the deed sets the building, the faction's own style dresses it ----
+  // style is the faction's wonder shape; p and sc its colours
+  A.drawMonument = function (ctx, x, y, s, id, style, p, sc, t) {
+    const gold = '#f2c230', st = '#d8d0c0', dk = D(p, -0.3), lt = D(p, 0.2);
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+    A.ell(ctx, 0, 2, 15, 6, 'rgba(0,0,0,0.22)');
+    const so = A.solid(0);
+    let top = -34;
+    // the roof each people builds: eaves, domes, spires, crystals, leaves...
+    const roof = (B, Pyr, f, l, z, w, d) => {
+      switch (style) {
+        case 'pagoda': B(f, l, z, w + 3, d + 3, 1, dk); Pyr(f, l, z + 1, w + 1.5, d + 1.5, 2.4, dk); B(f, l, z + 3.4, w * 0.6, d * 0.6, 2.6, lt); B(f, l, z + 6, w * 0.6 + 2.4, d * 0.6 + 2.4, 0.8, dk); Pyr(f, l, z + 6.8, w * 0.6 + 1, d * 0.6 + 1, 3, dk); return z + 10;
+        case 'dome': case 'shell': B(f, l, z, w * 0.85, d * 0.85, 2.4, p); B(f, l, z + 2.4, w * 0.62, d * 0.62, 2.2, p); B(f, l, z + 4.6, w * 0.36, d * 0.36, 1.8, lt); B(f, l, z + 6.4, 0.9, 0.9, 3, gold); return z + 9.4;
+        case 'spire': case 'skull': Pyr(f, l, z, w, d, 14, dk); Pyr(f + w / 2 - 1, l - d / 2 + 1, z, 2, 2, 7, dk); Pyr(f - w / 2 + 1, l + d / 2 - 1, z, 2, 2, 7, dk); return z + 14;
+        case 'crystal': Pyr(f, l, z, w * 0.7, d * 0.7, 11, lt); Pyr(f + 2, l - 2.5, z, 2.6, 2.6, 6, D(sc, 0.15)); return z + 11;
+        case 'tree': B(f, l, z, w + 2, d + 2, 4, D('#4a8a3a', 0)); B(f - 1, l + 1, z + 4, w * 0.7, d * 0.7, 3.4, '#5aa04a'); return z + 7.4;
+        case 'ziggurat': for (let i = 0; i < 3; i++) B(f, l, z + i * 2, w + 2 - i * 2.6, d + 2 - i * 2.6, 2, i % 2 ? st : D(st, -0.08)); B(f, l, z + 6, 2.4, 2.4, 2.4, p); return z + 8.4;
+        case 'columns': case 'gate': B(f, l, z, w + 1.5, d + 1.5, 1.4, st); Pyr(f, l, z + 1.4, w + 1.5, d + 1.5, 3.4, D(st, -0.06)); return z + 4.8;
+        case 'obelisk': B(f, l, z, w, d, 1, st); B(f, l, z + 1, 2.4, 2.4, 9, st); Pyr(f, l, z + 10, 2.4, 2.4, 3, gold); return z + 13;
+        case 'totem': for (let i = 0; i < 2; i++) B(f, l, z + i * 3.4, 3.4, 3.4, 3.4, i % 2 ? sc : p); Pyr(f, l, z + 6.8, 5, 5, 2, dk); return z + 8.8;
+        case 'lighthouse': B(f, l, z, 3.4, 3.4, 4, '#f0f0f0'); B(f, l, z + 4, 4.2, 4.2, 2.4, '#fff6b0'); Pyr(f, l, z + 6.4, 4.4, 4.4, 2.6, p); return z + 9;
+        case 'ship': B(f, l, z, w, d, 1, dk); B(f, l, z + 1, 0.9, 0.9, 11, '#4a3020'); return z + 12;
+        case 'anvil': B(f, l, z, w + 1, d + 1, 2, '#4a4a54'); B(f, l, z + 2, w * 0.5, d * 0.5, 3, '#6a6a74'); return z + 5;
+        case 'stones': B(f, l, z, w + 1, d + 1, 1.6, '#9a9a92'); return z + 1.6;
+        case 'tower': Pyr(f, l, z, w + 1, d + 1, 10, p); return z + 10;
+        default: Pyr(f, l, z, w + 1, d + 1, 5, p); return z + 5;
+      }
+    };
+    A.isoAt(ctx, 0, 0, 1, (B, Pyr, Gab, OS, OF) => {
+      // a plinth in the people's stone
+      if (style === 'ziggurat') { B(0, 0, 0, 22, 22, 2, D(st, -0.1)); B(0, 0, 2, 18, 18, 2, st); }
+      else if (style === 'stones' || style === 'totem') B(0, 0, 0, 20, 20, 1.6, '#8a8a80');
+      else B(0, 0, 0, 20, 20, 2.4, D(st, -0.08));
+      let z = 2.4, h;
+      switch (id) {
+        case 'skywatch': // an observatory tower with a dome and a telescope
+          B(0, 0, z, 10, 10, 15, st); OF(5.02, -1.5, 1.5, z + 6, z + 10, '#2a2a3a'); h = roof(B, Pyr, 0, 0, z + 15, 10, 10);
+          B(1, -3, z + 15.5, 2, 9, 2, '#6a6a74'); top = -(h + 8); break;
+        case 'bloodgate': // a great gate with crossed blades on the lintel
+          B(0, -7.5, z, 4, 4, 18, p); B(0, 7.5, z, 4, 4, 18, p); B(0, 0, z + 18, 5, 20, 3, dk); h = roof(B, Pyr, 0, 0, z + 21, 5, 20);
+          OF(2.52, -5, 5, z + 18.6, z + 20.6, '#a82a1a'); top = -(h + 6); break;
+        case 'herostatue': { // a pedestal and a hero with a raised blade
+          B(0, 0, z, 10, 10, 6, st); OF(5.02, -3, 3, z + 2, z + 4, gold);
+          const m = D(sc, -0.15), bz = z + 6; B(0, -1.4, bz, 2, 2, 6, m); B(0, 1.4, bz, 2, 2, 6, m); B(0, 0, bz + 6, 3, 5.4, 6, m); B(0, 0, bz + 12, 3, 3, 3, D(m, 0.1));
+          B(0, 3.6, bz + 10, 1.6, 1.6, 5, m); B(0, 3.6, bz + 15, 0.8, 0.8, 9, '#e8eef4'); B(0, -3.4, bz + 7, 1.6, 4, 4, p); top = -(bz + 26); break; }
+        case 'treasury': // a squat vault heaped with gold
+          B(0, 0, z, 14, 14, 9, D(p, -0.1)); OF(7.02, -2.5, 2.5, z, z + 6, '#3a2a10'); B(0, 0, z + 9, 15, 15, 1.4, gold); h = roof(B, Pyr, 0, 0, z + 10.4, 12, 12);
+          B(5, 7, z, 4, 4, 2, gold); B(5, 7, z + 2, 2.6, 2.6, 1.4, D(gold, 0.15)); B(-6, 7, z, 3, 3, 1.6, gold); top = -(h + 6); break;
+        case 'bazaar': // a long hall with striped awnings
+          B(0, 0, z, 12, 18, 8, st); for (const l of [-6, 0, 6]) { B(6.5, l, z + 4, 3, 5, 0.8, l ? p : sc); } h = roof(B, Pyr, 0, 0, z + 8, 12, 18);
+          for (const l of [-6, 0, 6]) OF(6.02, l - 1.5, l + 1.5, z, z + 3.6, '#3a2a1a'); top = -(h + 6); break;
+        case 'library': // a colonnaded hall of books
+          B(0, 0, z, 12, 16, 1.2, st); for (const l of [-6, -2, 2, 6]) B(5, l, z + 1.2, 1.6, 1.6, 9, '#f0ece2'); B(-1, 0, z + 1.2, 8, 15, 9, D(p, -0.05)); B(0, 0, z + 10.2, 12, 16, 1.4, st);
+          h = roof(B, Pyr, 0, 0, z + 11.6, 12, 16); for (const [l, c] of [[-4, '#a82a1a'], [-2.6, '#2a5aa8'], [-1.2, '#2a8a4a']]) OF(3.02, l, l + 1.2, z + 2, z + 6, c); top = -(h + 6); break;
+        case 'garden': // terraced beds and a great tree
+          B(0, 0, z, 16, 16, 2.4, '#6a4a2a'); B(0, 0, z + 2.4, 15, 15, 0.6, '#5aa04a'); B(0, 0, z + 3, 3, 3, 9, '#6a4a2a');
+          B(0, 0, z + 11, 12, 12, 6, D('#4a9a3a', 0)); B(-2, 2, z + 16, 7, 7, 4, '#6ac050'); B(1.5, -1.5, z + 17, 8, 8, 4 + Math.sin(t * 1.4) * 0.3, '#5ab04a'); h = z + 21;
+          if (style !== 'tree') roof(B, Pyr, -6, 6, z + 3, 3, 3);
+          top = -(h + 6); break;
+        case 'concord': // a shrine with a peace bell
+          B(0, 0, z, 9, 9, 9, st); OF(4.52, -1.6, 1.6, z, z + 5, '#3a2a1a'); h = roof(B, Pyr, 0, 0, z + 9, 9, 9);
+          B(0, 0, h, 0.8, 0.8, 4, '#6a4a2a'); top = -(h + 9); break;
+        case 'trophy': // a hall crowned with a great horned skull
+          B(0, 0, z, 13, 15, 9, D(p, -0.12)); h = roof(B, Pyr, 0, 0, z + 9, 13, 15);
+          B(6.6, 0, z + 4, 1.6, 5, 4, '#ece6d2'); OF(7.42, -1.6, -0.4, z + 5.6, z + 6.8, '#1a1a1a'); OF(7.42, 0.4, 1.6, z + 5.6, z + 6.8, '#1a1a1a');
+          B(6.6, -4, z + 7, 1, 2.4, 1, '#ece6d2'); B(6.6, 4, z + 7, 1, 2.4, 1, '#ece6d2'); top = -(h + 6); break;
+        case 'apex': // the people's greatest work: tall, gilded, crowned in light
+          B(0, 0, z, 18, 18, 4, st); B(0, 0, z + 4, 13, 13, 14, p); for (const l of [-5, 0, 5]) OF(6.52, l - 1, l + 1, z + 6, z + 14, '#fff2b0'); B(0, 0, z + 18, 15, 15, 1.6, gold);
+          h = roof(B, Pyr, 0, 0, z + 19.6, 13, 13); B(0, 0, h, 1.4, 1.4, 6, gold); top = -(h + 12); break;
+        default: B(0, 0, z, 6, 6, 20, st); top = -30;
+      }
+    });
+    if (style === 'ship' && id !== 'garden') P(ctx, [0.6, top + 4, 9, top + 12, 0.6, top + 16], sc);
+    if (id === 'concord') { const k = Math.sin(t * 2) * 0.12; ctx.save(); ctx.translate(0, top + 4); ctx.rotate(k); P(ctx, [-3, 0, 3, 0, 2.2, -5, -2.2, -5], gold); C(ctx, 0, 0.6, 1, D(gold, -0.3), 4); ctx.restore(); }
+    A.solidRestore(so);
+    // every wonder glows at its peak
+    const pulse = 0.55 + Math.sin(t * 2.4) * 0.25;
+    ctx.save(); ctx.globalAlpha = pulse; const gr = ctx.createRadialGradient(0, top, 0, 0, top, 8); gr.addColorStop(0, '#fffbe0'); gr.addColorStop(1, 'rgba(255,230,120,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, top, 8, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     P(ctx, [0, top - 3, 2, top, 0, top + 3, -2, top], gold);
     ctx.restore();
   };

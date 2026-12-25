@@ -70,6 +70,35 @@
     turtle:   P({ army: 1.1, agg: -0.25, def: 2.5, peace: 0.35, war: -0.5, walls: 2 }),
     balanced: P({}),
   };
+  // How each personality makes war, after real commanders, real wars and real strategy games.
+  //  focus: which enemy city it goes for · patience: how much more than the defence it gathers before striking
+  //  strike: the turn before which it would rather build than start wars · coalition: how readily it gangs up on a runaway leader
+  //  scheme: how often it plots a false friendship to catch a rival off guard
+  AI.DOCTRINE = {
+    conqueror:  { name: 'Blitzkrieg', from: 'Guderian\'s armoured thrusts, and the early rush of real-time strategy games', desc: 'Picks the weakest neighbour, masses on one point and strikes fast before the enemy can react.', focus: 'weak', patience: 0.82 },
+    raider:     { name: 'Raid and vanish', from: 'Viking longship raids and the steppe horse-archers', desc: 'Goes for rich towns and capitals, takes what it can and makes peace once the raid is done.', focus: 'rich', patience: 0.72 },
+    guardian:   { name: 'Fabian defence', from: 'Fabius Maximus against Hannibal; defence in depth', desc: 'Lets the enemy come to it and bleed, then strikes back at whoever wronged it.', focus: 'revenge', patience: 1.35, strike: 30 },
+    builder:    { name: 'Boom, then strike', from: 'the economic \'boom\' openings of Civilization and Age of Empires', desc: 'Grows its economy first and rarely starts a war early; late in the game it strikes with a far bigger army.', focus: 'near', patience: 1.15, strike: 26 },
+    merchant:   { name: 'Balance of power', from: 'Britain\'s long policy toward Europe', desc: 'Trades with everyone, but joins any coalition against a faction that grows too strong.', focus: 'leader', patience: 1.1, coalition: 0.35 },
+    scholar:    { name: 'Technological edge', from: 'the tech-rush openings of strategy games', desc: 'Researches first, fights later with better units, and keeps the leader in check.', focus: 'leader', patience: 1.25, strike: 24, coalition: 0.2 },
+    explorer:   { name: 'Land grab', from: 'the expand-first openings of 4X games', desc: 'Claims land and villages before anyone else and fights over the nearest borders.', focus: 'near', patience: 0.95 },
+    zealot:     { name: 'Crusade', from: 'the holy wars of history', desc: 'Wars on factions of a different nature to its own, and does not tire easily.', focus: 'faith', patience: 0.9 },
+    schemer:    { name: 'All warfare is deception', from: 'Sun Tzu and Machiavelli', desc: 'Smiles, gifts and treaties while its army gathers on your border; then it strikes.', focus: 'rich', patience: 1, scheme: 0.07 },
+    oathkeeper: { name: 'Just war', from: 'chivalric codes and the idea of the just war', desc: 'Never breaks its word, avenges its allies and punishes whoever strikes first.', focus: 'revenge', patience: 1.1, coalition: 0.25 },
+    seafarer:   { name: 'Command of the sea', from: 'Mahan\'s sea power', desc: 'Controls the seas and strikes coastal cities from the water.', focus: 'coast', patience: 1 },
+    hermit:     { name: 'Closed country', from: 'Edo Japan\'s Sakoku', desc: 'Keeps to itself behind strong walls and only fights those who come to it.', focus: 'revenge', patience: 1.5, strike: 40 },
+  };
+  AI.DOCTRINE.rusher = AI.DOCTRINE.conqueror; AI.DOCTRINE.turtle = AI.DOCTRINE.hermit; AI.DOCTRINE.balanced = AI.DOCTRINE.explorer;
+  const docOf = (g, pid) => AI.DOCTRINE[g.players[pid].persona] || AI.DOCTRINE.balanced;
+  AI.docOf = docOf;
+  // a faction of a fitting nature may plot a false friendship: schemers often, dark factions without honour now and then
+  const canScheme = (g, pid) => { const d = docOf(g, pid), p = g.players[pid], f = SL.FACTIONS[p.faction]; return d.scheme || (f && (f.cat === 'evil' || f.villain) && (persOf(g, pid).honour < 0.6)) ? (d.scheme || 0.035) : 0; };
+  // the faction pulling away from everyone else, if any
+  function runaway(g, pid) {
+    const sc = g.players.filter(q => q.alive).map(q => [q.id, G.score(g, q.id)]).sort((a, b) => b[1] - a[1]);
+    if (sc.length < 3 || sc[0][0] === pid) return null;
+    return sc[0][1] > sc[1][1] * 1.25 && sc[0][1] > G.score(g, pid) * 1.35 ? sc[0][0] : null;
+  }
   const skillOf = (g, pid) => AI.SKILL[g.players[pid].skill || g.difficulty] || AI.SKILL.normal;
   const persOf = (g, pid) => AI.PERSONA[g.players[pid].persona] || AI.PERSONA.balanced;
   const aggOf = (g, pid) => U.clamp(G.F(g, pid).ai.agg + persOf(g, pid).agg, 0, 1);
@@ -161,23 +190,34 @@
     const land = new Uint8Array(w * h), q = [];
     for (const c of myC) { land[c.y * w + c.x] = 1; q.push(c.y * w + c.x); }
     for (let qi = 0; qi < q.length; qi++) { const i = q[qi]; for (const [a, b] of U.neighbors(i % w, (i / w) | 0, w, h)) { const j = b * w + a, t = g.map.tiles[j]; if (!land[j] && (G.isLand(t) || (wade && t.t === 'water'))) { land[j] = 1; q.push(j); } } }
-    const canSail = G.has(g, pid, 'fishing');
+    const canSail = G.has(g, pid, 'fishing'), doc = docOf(g, pid), top = doc.focus === 'leader' ? runaway(g, pid) : null;
+    const sch = me.aimem && me.aimem.scheme && me.aimem.scheme.stage === 'mass' ? me.aimem.scheme : null;
+    const myPow = G.power(g, pid) + 4, myFam = SL.FACTIONS[me.faction].cat;
     let best = null, bv = 1e9;
     for (const c of g.cities) {
-      if (c.owner < 0 || c.owner === pid || !G.enemy(g, c.owner, pid) || !G.explored(g, pid, c.x, c.y)) continue;
+      // a plot under way: the army gathers against the friend it means to betray
+      if (sch ? c.owner !== sch.q : (c.owner < 0 || c.owner === pid || !G.enemy(g, c.owner, pid))) continue;
+      if (!G.explored(g, pid, c.x, c.y)) continue;
       if (g.flags && g.flags.diplomacy !== false && !G.met(g, pid, c.owner)) continue;
       const byLand = !!land[c.y * w + c.x];
       if (!byLand && !canSail) continue;
       const d = Math.min(...myC.map(m => U.dist(m.x, m.y, c.x, c.y)));
       const defs = g.units.filter(o => o.owner === c.owner && U.dist(o.x, o.y, c.x, c.y) <= 2).length;
-      const v = d * (byLand ? 1 : 1.5 - pers.naval) + (c.walls ? 2.5 : 0) + defs * 1.2 - c.level * 0.3 - (me.aimem && me.aimem.siege && me.aimem.siege.id === c.id ? 3 : 0);
+      let v = d * (byLand ? 1 : 1.5 - pers.naval) + (c.walls ? 2.5 : 0) + defs * 1.2 - c.level * 0.3 - (me.aimem && me.aimem.siege && me.aimem.siege.id === c.id ? 3 : 0);
+      // each doctrine's favourite prey
+      if (doc.focus === 'weak') v += U.clamp((G.power(g, c.owner) + 4) / myPow, 0.3, 3) * 2 - 2;
+      else if (doc.focus === 'rich') v -= c.level * 0.5 + (c.capital ? 1.5 : 0);
+      else if (doc.focus === 'revenge') v -= Math.min(4, Math.max(0, -memScore(g, pid, c.owner)) * 0.3);
+      else if (doc.focus === 'leader' && top === c.owner) v -= 3;
+      else if (doc.focus === 'faith' && SL.FACTIONS[g.players[c.owner].faction].cat !== myFam) v -= 2;
+      else if (doc.focus === 'coast' && U.neighbors(c.x, c.y, w, h).some(([a, b]) => G.isWater(G.T(g, a, b)))) v -= 1.5;
       if (v < bv) { bv = v; best = { c, byLand }; }
     }
     if (!best) { if (me.aimem) delete me.aimem.siege; return plan; }
     const c = best.c, ci = c.y * w + c.x;
     // how much it takes: the defenders, the walls and the city itself, by this faction's patience
     const defStr = g.units.filter(o => o.owner === c.owner && U.dist(o.x, o.y, c.x, c.y) <= 2).reduce((a, o) => a + strength(g, o) * (o.x === c.x && o.y === c.y ? (c.walls ? 2.2 : 1.5) : 1), 0) + 3 + c.level;
-    const patience = U.clamp(1 + pers.def * 0.08 - pers.plunder * 0.15 + (sk.plan ? 0.1 : -0.15), 0.55, 1.35);
+    const patience = U.clamp((1 + pers.def * 0.08 - pers.plunder * 0.15 + (sk.plan ? 0.1 : -0.15)) * doc.patience * (sch ? 1.15 : 1), 0.5, 1.8);
     const need = defStr * patience;
     const near = mine.filter(u => !isLeader(u) && G.stats(g, u).atk > 0 && !u.mend && U.dist(u.x, u.y, c.x, c.y) <= 4);
     const hasSiege = near.some(u => isSiege(g, u));
@@ -185,8 +225,9 @@
     me.aimem = me.aimem || {};
     if (!me.aimem.siege || me.aimem.siege.id !== c.id) me.aimem.siege = { id: c.id, t: g.turn };
     const waited = g.turn - me.aimem.siege.t;
-    const ready = (force >= need && (!c.walls || hasSiege || force >= need * 1.4 || !sk.plan)) || waited >= 7;
-    const T = plan.target = { id: c.id, x: c.x, y: c.y, walls: !!c.walls, owner: c.owner, ready, need, force, sea: !best.byLand };
+    let ready = (force >= need && (!c.walls || hasSiege || force >= need * 1.4 || !sk.plan)) || waited >= 7;
+    if (sch) { sch.force = force; sch.need = need; sch.city = c.id; ready = false; } // no blow falls until the mask comes off
+    const T = plan.target = { id: c.id, x: c.x, y: c.y, walls: !!c.walls, owner: c.owner, ready, need, force, sea: !best.byLand, scheme: !!sch };
     if (best.byLand) {
       // a gathering point three steps short of the walls, on our side, in cover if possible
       let sb = 1e9;
@@ -194,7 +235,7 @@
         const x = i % w, y = (i / w) | 0, d = U.dist(x, y, c.x, c.y);
         if (d < 2 || d > 4 || !land[i] || t.city >= 0 || (t.t === 'mountain' && !G.canClimb(g, pid))) return;
         const o = G.unitAt(g, x, y); if (o && o.owner !== pid) return;
-        const v = Math.abs(d - 3) * 1.5 + Math.min(...myC.map(m => U.dist(m.x, m.y, x, y))) + (t.t === 'forest' || t.t === 'mountain' ? -0.6 : 0) + (G.terrOwner(g, t) === c.owner ? 0.5 : 0);
+        const v = Math.abs(d - 3) * 1.5 + Math.min(...myC.map(m => U.dist(m.x, m.y, x, y))) + (t.t === 'forest' || t.t === 'mountain' ? -0.6 : 0) + (G.terrOwner(g, t) === c.owner ? (sch ? 4 : 0.5) : 0);
         if (v < sb) { sb = v; T.stage = [x, y]; }
       });
     } else {
@@ -326,6 +367,7 @@
         }
       }
     });
+    if (T && T.scheme && T.stage && s.atk > 0 && !u.boat && !isLeader(u) && !(G.T(g, u.x, u.y).city >= 0 && u.id % 3 === 0)) out.push([T.stage[0], T.stage[1], isSiege(g, u) ? 34 : 30]);
     if (s.atk > 0) for (const o of g.units) if (G.enemy(g, o.owner, pid) && !G.hidden(g, pid, o)) {
       const near = myCities.some(c => U.dist(c.x, c.y, o.x, o.y) <= 3);
       if (o.owner < 0) { out.push([o.x, o.y, (near ? 24 : 8) - o.hp * 0.3]); continue; }
@@ -422,6 +464,7 @@
   function techValue(g, pid, tech) {
     const T = SL.TECHS[tech], f = G.F(g, pid), w = g.map.w, pers = persOf(g, pid), nav = navOf(g, pid);
     let v = 0;
+    if (T.endgame) return tech === 'asc_doomsday' ? 10 + aggOf(g, pid) * 8 : tech === 'asc_apex' ? 9 + pers.wonder * 3 : 10;
     const own = g.map.tiles.filter(t => G.terrOwner(g, t) === pid && t.city < 0);
     const cnt = pred => own.filter(pred).length;
     const myC = g.cities.filter(c => c.owner === pid);
@@ -550,6 +593,7 @@
           else if (['mill', 'sawmill', 'forge'].includes(a.id)) { const d = SL.BUILDINGS[a.id]; v = U.neighbors(x, y, w, g.map.h).filter(([q, r]) => G.T(g, q, r).imp === d.near).length * d.per * 2.6; }
           else if (a.id === 'market' || a.id === 'customs') v = U.neighbors(x, y, w, g.map.h).filter(([q, r]) => G.T(g, q, r).imp).length * 1.8 * (0.7 + 0.3 * pers.trade);
           else if (a.id === 'shrine') v = (f.trait === 'sanctified' ? 4 : 1.2) * pers.faith;
+          else if (a.id.startsWith('mon:')) v = (a.id === 'mon:apex' ? 16 : 9) * (0.7 + 0.3 * pers.wonder) + (c && c.pop + SL.MONUMENT_POP >= G.cityNeed(g, c) ? 2 : 0);
           else if (a.id === 'clear') { if (ok === 'forests') continue; v = 0.5; }
           else if (a.id === 'grow' && ok === 'forests') v = 3.5;
           else if (a.id === 'wall') { // wall off the border where the enemy is pressing
@@ -632,6 +676,11 @@
       if (sk.plan && !st.ok && !enemyNear && p.stars + G.income(g, pid) * 2 >= SL.WONDER_COST && pers.wonder >= 1) saveFor = cand;
       break;
     }
+    // the doomsday weapon: strike the strongest enemy city in sight
+    if (G.doomCharge && G.doomCharge(g, pid) === 0 && p.stars >= SL.DOOM_COST) {
+      const tgt = g.cities.filter(c => c.owner >= 0 && c.owner !== pid && !G.doomOk(g, pid, c)).sort((a, b) => (b.level + (b.capital ? 2 : 0)) - (a.level + (a.capital ? 2 : 0)))[0];
+      if (tgt) cands.push({ kind: 'doom', city: tgt.id, id: 'doom', cost: SL.DOOM_COST, v: (22 + tgt.level * 4) * (0.6 + aggOf(g, pid)) });
+    }
     cands.sort((a, b) => b.v / Math.max(1, b.rank || b.cost) - a.v / Math.max(1, a.rank || a.cost));
     const saveRatio = saveFor ? saveFor.v / saveFor.cost : 0;
     for (const c of cands) {
@@ -645,6 +694,7 @@
       else if (c.kind === 'upgrade') ok = G.buyUpgrade(g, c.city, c.id);
       else if (c.kind === 'unit') { const u = G.unit(g, c.uid); ok = u && !!G.doUnitAction(g, u, c.id); }
       else if (c.kind === 'wonder') ok = G.buildWonder(g, c.city);
+      else if (c.kind === 'doom') ok = !!G.doomsday(g, pid, c.city);
       if (ok) return c;
     }
     return null;
@@ -848,8 +898,17 @@
       if (r) yield { type: 'diplo', kind, from: pid, to: q, ok: r.accepted };
       return r;
     };
+    const doc = docOf(g, pid), early = doc.strike && g.turn < doc.strike;
+    yield* plot(g, pid, offer);
+    // balance of power: gang up on whoever is running away with the game
+    const top = doc.coalition ? runaway(g, pid) : null;
+    if (top != null && G.met(g, pid, top) && G.relState(g, pid, top) !== 'war' && G.relState(g, pid, top) !== 'ally' && !G.treacherous(g, pid) && nearest(g, pid, top) <= 9 && G.rand(g) < doc.coalition * 0.25) {
+      const allies = g.players.filter(o => o.alive && o.id !== pid && o.id !== top && G.relState(g, o.id, top) === 'war').length;
+      if ((allies || ratio(g, pid, top) > 0.75) && G.declareWar(g, pid, top)) { G.msg(g, `${me.name} joins the stand against ${g.players[top].name}'s rise.`, pid); yield { type: 'diplo', kind: 'war', from: pid, to: top }; }
+    }
     for (const q of g.players) {
       if (q.id === pid || !q.alive || q.team === me.team || !G.met(g, pid, q.id)) continue;
+      if (asked.scheme && asked.scheme.q === q.id) continue; // the mark of a plot: only the plot deals with them
       const st = G.relState(g, pid, q.id), rt = ratio(g, pid, q.id), near = nearest(g, pid, q.id);
       const since = g.turn - (asked[q.id] || -99), relS = G.relation(g, pid, q.id).score, att = relS / 6, mem = memScore(g, pid, q.id);
       // trespassers on our land: a provocation every personality answers in its own way
@@ -892,6 +951,7 @@
         } else if (st === 'peace') { // betrayal: an oathkeeper never, a schemer whenever it pays
           pw = age > 4 && near <= 6 && rt > 1.3 && !busy ? (0.04 + Math.max(0, pers.war) * 0.12 + (spurned ? 0.15 : 0) + grudge) * Math.max(0, 1.6 - pers.honour * 1.6) : 0;
         }
+        if (early) pw *= 0.3; // still building up: the war can wait
         if (pw > 0 && G.rand(g) < pw) {
           if (G.declareWar(g, pid, q.id)) { yield { type: 'diplo', kind: 'war', from: pid, to: q.id }; continue; }
         }
@@ -957,6 +1017,54 @@
         if (G.rand(g) < 0.25 && G.declareWar(g, pid, t.id)) { G.remember(g, a.id, pid, 'helped', null, 3); yield { type: 'diplo', kind: 'war', from: pid, to: t.id }; }
       }
     }
+  }
+
+  // ---- plots: a false friendship while the army gathers, then the knife ----
+  // stages: lull (gifts and treaties to lower the mark's guard), mass (troops gather on our side of the border), strike
+  function* plot(g, pid, offer) {
+    const me = g.players[pid], mem = me.aimem, pers = persOf(g, pid);
+    let sch = mem.scheme;
+    if (sch) {
+      const q = g.players[sch.q], age = g.turn - sch.t;
+      if (!q || !q.alive || G.relState(g, pid, sch.q) === 'war' && sch.stage !== 'strike' || age > 18) { mem.scheme = null; mem.schemeEnd = g.turn; return; }
+      if (sch.stage === 'lull') {
+        // keep the mark sweet: a gift, open borders, even an alliance
+        if (age >= 1 && G.rand(g) < 0.35 && me.stars >= 14 && !sch.gifted) { if (G.tribute(g, pid, sch.q, 4 + (me.stars >= 30 ? 4 : 0))) { sch.gifted = true; yield { type: 'diplo', kind: 'tribute', from: pid, to: sch.q }; } }
+        else if (G.relState(g, pid, sch.q) === 'peace' && !G.bordersOpen(g, pid, sch.q) && G.rand(g) < 0.3) yield* offer(sch.q, 'borders', 0, 0);
+        else if (G.relState(g, pid, sch.q) === 'peace' && G.canPropose(g, pid, sch.q, 'ally').ok && G.rand(g) < 0.25) yield* offer(sch.q, 'ally', 0, 0); // a false alliance
+        if (age >= 3) sch.stage = 'mass';
+      } else if (sch.stage === 'mass') {
+        const ready = sch.need && sch.force >= sch.need * 1.1;
+        if (ready || age >= 13) {
+          if (G.declareWar(g, pid, sch.q)) {
+            sch.stage = 'strike'; mem.scheme = null; mem.schemeEnd = g.turn;
+            G.msg(g, `${me.name}'s friendship was a mask: ${SL.Leader ? SL.Leader.leaderName(me.faction) : me.name} breaks faith with ${q.name} and strikes!`, pid);
+            G.event(g, { type: 'betrayal', a: pid, b: sch.q });
+            yield { type: 'diplo', kind: 'war', from: pid, to: sch.q };
+          } else { mem.scheme = null; mem.schemeEnd = g.turn; }
+        }
+      }
+      return;
+    }
+    const chance = canScheme(g, pid);
+    if (!chance || g.turn < 8 || g.turn - (mem.schemeEnd || -99) < 16 || G.treacherous(g, pid) || G.rand(g) > chance) return;
+    if (g.players.some(o => o.alive && o.id !== pid && G.relState(g, pid, o.id) === 'war' && nearest(g, pid, o.id) <= 6 && ratio(g, pid, o.id) < 1.3)) return; // not while fighting for its life
+    // the mark: a near rival worth catching off guard, with cities worth taking
+    let best = null, bv = -1e9;
+    for (const q of g.players) {
+      if (!q.alive || q.id === pid || q.team === me.team || !G.met(g, pid, q.id)) continue;
+      const st = G.relState(g, pid, q.id), near = nearest(g, pid, q.id), rt = ratio(g, pid, q.id);
+      if (near > 7 || rt < 0.65 || st === 'ally') continue;
+      const v = g.cities.filter(c => c.owner === q.id).reduce((a, c) => a + c.level, 0) - near * 0.8 + (rt > 1.3 ? -2 : 0) + (q.human ? 1 : 0) + (G.relation(g, pid, q.id).score < 0 ? 1 : 0);
+      if (v > bv) { bv = v; best = q; }
+    }
+    if (!best) return;
+    const st = G.relState(g, pid, best.id);
+    if (st === 'war') { // a false peace: sue for peace now, to strike again when ready
+      const r = yield* offer(best.id, 'peace', Math.min(6, Math.floor(me.stars / 3)), 0);
+      if (!r || !r.accepted) return;
+    } else if (me.stars >= 10 && G.tribute(g, pid, best.id, 5)) yield { type: 'diplo', kind: 'tribute', from: pid, to: best.id };
+    mem.scheme = { q: best.id, t: g.turn, stage: 'lull' };
   }
 
   AI.runTurn = function (g, pid) { const it = AI.turn(g, pid); let n = 0; while (!it.next().done && n++ < 2000); };

@@ -114,6 +114,7 @@
     cv.setPointerCapture(e.pointerId);
     pts.set(e.pointerId, [e.clientX, e.clientY]);
     downPos = [e.clientX, e.clientY]; moved = false; panBtn = e.button !== 0; downBtn = e.button;
+    if (main.mode === 'game') { view.recHits = true; view.pressAt = performance.now(); } // note what is drawn, so the tap picks it
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: view.cam.z }; editorPaint = false; }
     else if (main.mode === 'editor') editorPaint = SL.Editor.pointerDown(e.clientX, e.clientY, e.button);
   });
@@ -137,6 +138,7 @@
     pts.delete(e.pointerId);
     if (pts.size < 2) pinch0 = null;
     if (editorPaint) { SL.Editor.pointerUp(); editorPaint = false; return; }
+    if (pts.size === 0) view.recHits = false;
     if (!moved && pts.size === 0 && !panBtn && main.mode === 'game') SL.GameUI.onTap(e.clientX, e.clientY);
     else if (!moved && pts.size === 0 && downBtn === 2 && main.mode === 'game') SL.GameUI.cancel(); // right-click, or a two-finger tap on a touchpad
   };

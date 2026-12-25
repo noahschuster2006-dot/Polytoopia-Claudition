@@ -245,7 +245,7 @@
     const sk = SL.getSkin(fid, idx); let n = def.name;
     if (sk.names) {
       const cls = def.baseType || type;
-      if (def.champion) n = def.name;
+      if (def.champion || def.skinUnit != null) n = def.name;
       else if (sk.homage && def.unique && !def.super && SL.HOMAGE[fid].names[cls]) n = SL.HOMAGE[fid].names[cls];
       else if (def.unique || def.super) n = sk.tag ? sk.tag + ' ' + def.name : def.name;
       else if (sk.names[cls]) n = sk.names[cls];

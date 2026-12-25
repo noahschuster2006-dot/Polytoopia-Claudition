@@ -460,8 +460,8 @@
     u.cost = st.cost != null ? st.cost : SL.priceUnit(base, u); // an explicit price wins over the formula
     return u;
   }
-  SL.buildFactions = function () {
-    for (const r of F) {
+  SL.buildFactions = function (rows, list) {
+    for (const r of rows || F) {
       const f = {
         id: r.id, name: r.n, cat: r.cat, lore: r.lore,
         primary: r.c[0], secondary: r.c[1], skinTone: r.c[2], head: r.head, city: r.city, mount: r.mount,
@@ -477,7 +477,7 @@
       SL.UNITS[f.uniqueB.id] = f.uniqueB;
       SL.UNITS[f.superUnit.id] = f.superUnit;
       SL.FACTIONS[f.id] = f;
-      SL.FACTION_LIST.push(f);
+      (list || SL.FACTION_LIST).push(f);
     }
   };
   SL.buildFactions();

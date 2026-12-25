@@ -4,13 +4,16 @@
   const U = SL.U, A = SL.Art, G = SL.G;
   const cl = U.clamp;
   const E = {
+    in: k => k * k,
     out: k => 1 - (1 - k) * (1 - k),
     inOut: k => k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2,
     back: k => { const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); },
     elastic: k => k <= 0 ? 0 : k >= 1 ? 1 : Math.pow(2, -10 * k) * Math.sin((k * 10 - 0.75) * (2 * Math.PI) / 3) + 1,
   };
   const BIG_SHOTS = new Set(['rock', 'shell', 'bombshell', 'ball']);
-  const ARC = { arrow: 22, dart: 8, bullet: 3, stone: 18, rock: 46, ball: 14, shell: 70, bombshell: 40, javelin: 18, magic: 10, zap: 0, fire: 4, thorn: 12, web: 16 };
+  // shots that are spells: the caster gathers power first, and the hit leaves a mark
+  const SPELLS = new Set(['magic', 'zap', 'fire', 'thorn', 'web']);
+  const ARC = { arrow: 22, dart: 8, bullet: 3, laser: 0, stone: 18, rock: 46, ball: 14, shell: 70, bombshell: 40, javelin: 18, magic: 10, zap: 0, fire: 4, thorn: 12, web: 16 };
 
   class View {
     constructor(canvas) {
@@ -42,6 +45,7 @@
       this.vig = null;
     }
     setGame(g, viewer) {
+      A.WATER = g.verse && SL.VERSES && SL.VERSES[g.verse] ? SL.VERSES[g.verse].water : null; // each Other-Verse world has its own seas
       this.g = g; this.viewer = viewer; this.anims = []; this.ghosts = []; this.particles = []; this.offsets = {}; this.poses = {};
       this.projectiles = []; this.ufx = new Map(); this.cfx = new Map(); this.impFx = new Map(); this.reveal = new Map(); this.tfx = new Map(); this.birds = []; this.snap = null; this._bl = null; this.shore = null;
       this.clouds = [0, 1, 2].map(i => ({ x: Math.random(), y: Math.random(), r: 90 + Math.random() * 80, v: 6 + Math.random() * 5 }));
@@ -97,7 +101,58 @@
         const top = kx + Math.abs(iy - cy) / hh <= 1, side = !water && iy > cy && iy <= cy + d + hh * (1 - kx);
         if ((top || side) && x + y > bd) { bd = x + y; best = [x, y]; } // the one drawn last is in front
       }
-      return best || flat;
+      // mountains, trees, villages, camps and ruins stand up over the tiles behind them and are drawn
+      // after all the ground: a point on one of them picks its tile (the front-most if they overlap)
+      let tall = null, td = -1e9;
+      for (let dy = -1; dy <= 3; dy++) for (let dx = -1; dx <= 3; dx++) {
+        const x = flat[0] + dx, y = flat[1] + dy, t = G.T(g, x, y);
+        if (!t || x + y <= td) continue;
+        if (this.viewer != null && this.viewer >= 0 && !G.explored(g, this.viewer, x, y)) continue;
+        const prof = this.tallProfile(t, x, y);
+        if (!prof) continue;
+        const [cx, c0] = this.iso(x, y), cy = c0 + (G.isWater(t) ? wo : 0), col = Math.round(ix - cx) + prof.ox;
+        if (col < 0 || col >= prof.length || prof[col] < -50) continue;
+        if (iy >= cy - prof[col] - 1.5 && iy <= cy + hh * (1 - Math.min(1, Math.abs(ix - cx) / hw))) { td = x + y; tall = [x, y]; }
+      }
+      return tall || best || flat;
+    }
+    // the outline of what stands on a tile, measured once per kind from its drawing: for each column
+    // across the tile, how far above the tile's centre the drawing reaches (null for bare ground)
+    tallProfile(t, x, y) {
+      const seed = (x * 73856093 ^ y * 19349663) >>> 0;
+      let key = null, draw = null;
+      // drawn the way the map draws them: baked with the pop-out edge and thickness when 3D pieces are on
+      const pop = A.popEnabled, POPB = { OX: 36, OY: 46, W: 72, H: 60 }, POPO = { thick: 2, outline: 0.8, rim: 0.55 };
+      const baked = (fn, box) => pop ? (c, X, Y) => { const b = A.popBake(1, box || POPB, (q, bx, by) => fn(q, bx, by), POPO); c.drawImage(b, X - b._ox, Y - b._oy, b._w, b._h); } : (c, X, Y) => fn(c, X, Y);
+      if (t.t === 'mountain') {
+        key = 'm' + (seed % 2);
+        draw = pop ? (c, X, Y) => { const b = A.popSprite(1, { OX: 26, OY: 30, W: 52, H: 40 }, (q, bx, by) => A.drawMountain(q, bx, by, 1, '#888', seed, true), { thick: 3, outline: 0.8, rim: 0.6, solid: 0 }); c.drawImage(b, X - b._ox, Y - b._oy, b._w, b._h); }
+          : (c, X, Y) => A.drawMountain(c, X, Y, 1, '#888', seed, true);
+      } else if (t.t === 'forest') {
+        const tree = this.biomeLook(t.biome).tree;
+        key = 'f' + tree + (seed % 2) + ((seed >> 0) % 3) + ((seed >> 1) % 3) + ((seed >> 2) % 3) + ((seed >> 3) % 3);
+        const spr = pop ? (k, col, sz) => A.popSprite(1, { OX: 20, OY: 44, W: 40, H: 50 }, (q, bx, by) => A.drawTree(q, bx, by, 0.85 + sz * 0.08, k, col), { thick: 2, outline: 0.7, rim: 0.55, solid: 6 }) : null;
+        draw = (c, X, Y) => A.drawForest(c, X, Y, 1, tree, '#4a7a3a', seed, null, spr);
+      }
+      if (t.village) { key = 'v'; draw = baked((c, X, Y) => A.drawVillage(c, X, Y, 1, 0)); }
+      else if (t.camp) { const ck = SL.campOf(t), tr = t.campTier | 0; key = 'c' + ck + tr; draw = baked((c, X, Y) => { A.drawCamp(c, X, Y, 1, 0, ck); A.drawCampTier(c, X, Y, 1, tr, 0); }, tr >= 3 ? { OX: 38, OY: 56, W: 76, H: 70 } : null); }
+      else if (t.mon) { const mf = SL.FACTIONS[t.monFid] ? t.monFid : 'valdren', ms = (SL.WONDERS[mf] || {}).shape || 'obelisk'; key = 'M' + t.mon + ms; draw = baked((c, X, Y) => A.drawMonument(c, X, Y, 1, t.mon, ms, '#888', '#aaa', 0), { OX: 36, OY: 74, W: 72, H: 86 }); }
+      else if (t.ruin) { const rk = A.ruinKind(x, y, G.isWater(t)); key = 'r' + rk; draw = baked((c, X, Y) => A.drawRuin(c, X, Y, 1, rk)); }
+      else if (t.imp && t.city < 0) { key = 'i' + t.imp; draw = baked((c, X, Y) => A.drawImprovement(c, X, Y, 1, t.imp, '#888', 0)); }
+      if (!key || typeof document === 'undefined') return null;
+      key += pop ? '' : '|flat';
+      this._prof = this._prof || new Map();
+      let p = this._prof.get(key);
+      if (p !== undefined) return p;
+      const W = 80, H = 90, ox = 40, oy = 66, c = document.createElement('canvas'); c.width = W; c.height = H;
+      const x2 = c.getContext('2d', { willReadFrequently: true });
+      try { draw(x2, ox, oy); } catch (e) { }
+      const d = x2.getImageData(0, 0, W, H).data;
+      p = new Float32Array(W).fill(-99);
+      for (let col = 0; col < W; col++) for (let row = 0; row < oy + 4; row++) if (d[(row * W + col) * 4 + 3] > 90) { p[col] = oy - row; break; }
+      p.ox = ox;
+      this._prof.set(key, p);
+      return p;
     }
     // the figure or town drawn under a point, front-most first (null if none)
     pickPiece(sx, sy) {
@@ -147,6 +202,8 @@
 
     skinOf(pid) { if (pid < 0) { const wi = (this.g && this.g.wildSkin) | 0; if (!this._wild || this._wildI !== wi) { this._wild = SL.wildSkin(wi); this._wildI = wi; } return this._wild; } const p = this.g.players[pid]; return SL.getSkin(p.faction, p.skin); }
     fid(pid) { return pid < 0 ? 'wilds' : this.g.players[pid].faction; }
+    // a champion's ascended form: winged, glowing, gilded
+    ascSkin(sk) { const m = this._asc || (this._asc = new Map()); let a = m.get(sk.name); if (!a) { a = Object.assign({}, sk, { name: sk.name + ' (Ascended)', aura: '#ffe680', fx: sk.fx || 'sparkle', legendary: true, deco: [...new Set([...(sk.deco || []), 'wings', 'glowEyes', 'gold'])] }); m.set(sk.name, a); } return a; }
     // seasonal recolouring of a biome: snow in winter, gold in autumn, fresh green in spring
     seasonLook(bl, fid, snowy) {
       const se = this.g && G.season(this.g); if (!se) return bl;
@@ -194,20 +251,21 @@
       const pa = { faction: this.fid(r.aSnap.owner) }, pd = { faction: this.fid(r.dSnap.owner) };
       const proj = ranged ? A.projectileFor(r.aSnap.type, pa.faction, this.skinOf(r.aSnap.owner), r.aSnap.boat) : null;
       this.uSound('voice', r.aSnap.type, r.aSnap.owner, r.aSnap.boat, r.ax, r.ay, 0.55); // a battle cry as the attack starts
-      const wind = r.converted ? 0.3 : ranged ? 0.22 : 0.2, strike = ranged ? 0 : 0.1;
+      const spell = ranged && SPELLS.has(proj);
+      const wind = r.converted ? 0.3 : spell ? 0.55 : ranged ? 0.22 : 0.2, strike = ranged ? 0 : 0.1;
       const flight = ranged ? (proj === 'zap' ? 0.07 : 0.14 + dist * 0.07 + (BIG_SHOTS.has(proj) ? 0.12 : 0)) : 0;
       const impact = wind + strike + flight;
       let retStart = null, retImpact = null, retRanged = false, retProj = null, retWind = 0.16, retFlight = 0;
       if (r.ret) {
         retRanged = dist > 1 || (r.drng || 1) > 1;
         retProj = retRanged ? A.projectileFor(r.dSnap.type, pd.faction, this.skinOf(r.dSnap.owner), r.dSnap.boat) : null;
-        retStart = impact + 0.18; retWind = retRanged ? 0.18 : 0.15;
+        retStart = impact + 0.18; retWind = retRanged ? (SPELLS.has(retProj) ? 0.4 : 0.18) : 0.15;
         retFlight = retRanged ? 0.14 + dist * 0.07 + (BIG_SHOTS.has(retProj) ? 0.12 : 0) : 0.08;
         retImpact = retStart + retWind + retFlight;
       }
       const pushAt = r.pushed ? (retImpact || impact) + 0.12 : null;
       const end = (retImpact || impact) + (r.killed || r.died ? 0.45 : 0.3) + (r.advanced ? 0.15 : 0) + (r.pushed ? 0.3 : 0);
-      const a = { type: 'attack', res: r, t0: now, dur: end * k, done, ranged, proj, dist, flight: flight * k,
+      const a = { type: 'attack', res: r, t0: now, dur: (end + (spell ? 0.35 : 0)) * k, done, ranged, proj, dist, flight: flight * k, spell, retSpell: SPELLS.has(retProj),
         wind: wind * k, impact: impact * k, retStart: retStart != null ? retStart * k : null, retImpact: retImpact != null ? retImpact * k : null,
         retWind: retWind * k, retFlight: retFlight * k, retRanged, retProj, fired: {}, aKey: r.attacker, dKey: r.target, pushAt: pushAt != null ? pushAt * k : null };
       for (const gh of this.ghosts) if (gh.t0 === now && !gh.key) {
@@ -243,6 +301,56 @@
       this.sparks(sx, sy - 10, '#ffd04a', big ? 10 : 6);
       this.add({ kind: 'ring', x: sx, y: sy, r0: 6, r1: big ? 50 : 34, w: 2.5, life: 0.4, color: 'rgba(255,220,150,0.9)' });
       this.shake = Math.max(this.shake, big ? 7 : 4);
+    }
+    // a spell's wind-up: a rune circle under the caster, motes drawn in to a glowing orb at the hands
+    castFx(sx, sy, color, dur, kind, dirx) {
+      if (!this.fxOn) { this.add({ kind: 'flash', x: sx, y: sy - 22, r: 10, life: dur, color }); return; }
+      const hx = sx + (dirx || 1) * 4, hy = sy - 25;
+      this.add({ kind: 'castcircle', x: sx, y: sy + 1, r: 14, life: dur + 0.25, color, ph: Math.random() * 6 });
+      this.add({ kind: 'orb', x: hx, y: hy, r: kind === 'fire' ? 6 : 5, life: dur + 0.05, color: kind === 'fire' ? '#ffb02e' : kind === 'thorn' ? '#8ae05a' : kind === 'web' ? '#f4f4f4' : color });
+      const n = kind === 'web' ? 6 : 12;
+      for (let i = 0; i < n; i++) { const an = Math.random() * Math.PI * 2, rr = 16 + Math.random() * 12; this.add({ kind: 'mote', x0: sx + Math.cos(an) * rr, y0: sy - 12 + Math.sin(an) * rr * 0.6, x: 0, y: 0, tx: hx, ty: hy, delay: Math.random() * dur * 0.45, life: dur * 0.95, color: kind === 'fire' ? (i % 2 ? '#ff8a1a' : '#ffd04a') : kind === 'thorn' ? '#9aff5a' : color }); }
+      if (kind === 'zap') for (let i = 0; i < 3; i++) this.add({ kind: 'arc', x: hx, y: hy, r: 9, delay: dur * (0.3 + i * 0.2), life: dur * (0.3 + i * 0.2) + 0.12, color: '#e8f6ff' });
+      if (this.sound) { const [pn, vl] = this.sndAt(sx, sy); SL.sfx('cast', pn, vl * 0.8); }
+    }
+    // what a spell leaves where it struck
+    afterFx(kind, sx, sy, color) {
+      this.add({ kind: 'glyph', x: sx, y: sy + 1, r: 15, life: 1.5, color, ph: Math.random() * 6 });
+      if (kind === 'fire') {
+        this.add({ kind: 'scorch', x: sx, y: sy + 1, r: 13, life: 2.4 });
+        for (let i = 0; i < 12; i++) this.add({ kind: 'ember', x: sx + (Math.random() - 0.5) * 20, y: sy - 4 - Math.random() * 8, vx: (Math.random() - 0.5) * 8, vy: -16 - Math.random() * 14, delay: Math.random() * 0.8, life: 1.4 + Math.random() * 0.6, color: Math.random() < 0.5 ? '#ff6a1a' : '#ffd04a', world: true });
+      } else if (kind === 'zap') {
+        for (let i = 0; i < 5; i++) this.add({ kind: 'arc', x: sx + (Math.random() - 0.5) * 14, y: sy - 8 - Math.random() * 14, r: 10, delay: i * 0.12, life: i * 0.12 + 0.12, color: '#e8f6ff' });
+        this.add({ kind: 'scorch', x: sx, y: sy + 1, r: 9, life: 1.4 });
+      } else if (kind === 'thorn') {
+        for (let i = 0; i < 6; i++) { const an = i / 6 * Math.PI * 2; this.add({ kind: 'vine', x: sx + Math.cos(an) * 9, y: sy + 1 + Math.sin(an) * 4.5, h: 8 + Math.random() * 6, lean: Math.cos(an) * 3, life: 1.3, color: '#4a8a2a' }); }
+      } else if (kind === 'web') {
+        this.add({ kind: 'webmark', x: sx, y: sy - 6, r: 13, life: 1.8, color: '#f4f4f4' });
+      } else {
+        this.add({ kind: 'ring', x: sx, y: sy - 2, r0: 6, r1: 26, w: 1.6, delay: 0.18, life: 0.75, color });
+        for (let i = 0; i < 10; i++) this.add({ kind: 'sparkle', x: sx + (Math.random() - 0.5) * 18, y: sy - 4 - Math.random() * 10, vy: -14 - Math.random() * 12, delay: 0.1 + Math.random() * 0.6, life: 1.3, color });
+      }
+    }
+    // the doomsday weapon falls on a city: a lock-on, the strike, a blast that flattens it
+    doomFx(x, y, style, color) {
+      const [sx, sy] = this.wp(x, y), sp = this.speed();
+      this.add({ kind: 'target', x: sx, y: sy, r: 30, life: 0.9 / sp, color: '#ff3a2a' });
+      this.add({ kind: 'dim', x: sx, y: sy, r: 260, life: 2.4 / sp, alpha: 0.45 });
+      if (style === 'beam') this.add({ kind: 'beam', x: sx, y: sy, delay: 0.7 / sp, life: 1.45 / sp, color: color || '#ff5a3a' });
+      else if (style === 'lightning' || style === 'void') this.add({ kind: style === 'void' ? 'voidfall' : 'stormfall', x: sx, y: sy, delay: 0.6 / sp, life: 1.3 / sp, color: color || (style === 'void' ? '#b05aff' : '#e8f6ff') });
+      else if (style === 'stomp') this.add({ kind: 'foot', x: sx, y: sy, delay: 0.55 / sp, life: 1.5 / sp });
+      else this.add({ kind: 'meteor', x: sx, y: sy, delay: 0.5 / sp, life: 1.05 / sp });
+      if (this.sound) SL.sfx('doom');
+      return new Promise(res => setTimeout(() => {
+        // the blast
+        for (let i = 0; i < 3; i++) this.add({ kind: 'ring', x: sx, y: sy, r0: 8, r1: 70 + i * 30, w: 4 - i, delay: i * 0.12, life: 0.7 + i * 0.15, color: i ? 'rgba(255,200,120,0.8)' : '#fff6d0' });
+        this.add({ kind: 'flash', x: sx, y: sy - 16, r: 70, life: 0.45, color: '#fff6d0' });
+        this.explosion(sx, sy, true); this.explosion(sx - 14, sy + 4, true); this.explosion(sx + 14, sy - 3, true);
+        for (let i = 0; i < 16; i++) this.add({ kind: 'smoke', x: sx + (Math.random() - 0.5) * 50, y: sy - 10 - Math.random() * 20, vx: (Math.random() - 0.5) * 16, vy: -10 - Math.random() * 14, life: 2.2 + Math.random(), color: 'rgba(60,54,50,0.6)', alpha: 0.7, grow: 10 });
+        this.add({ kind: 'scorch', x: sx, y: sy + 1, r: 30, life: 4 });
+        this.shake = Math.max(this.shake, 14);
+        res();
+      }, ((style === 'beam' ? 0.95 : style === 'stomp' ? 0.95 : 1.0) / sp) * 1000));
     }
     soul(sx, sy, color) { this.add({ kind: 'soul', x: sx, y: sy - 18, vy: -24, life: 1.3, color: color || '#e8f4ff', ph: Math.random() * 6 }); }
 
@@ -328,6 +436,9 @@
         if (e < a.wind) { const k = E.out(e / a.wind); L = -0.1 * k; arm = -1.8 * k; lean = -0.22 * k; sq = 0.06 * k; }
         else if (e < a.impact) { const k = (e - a.wind) / (a.impact - a.wind); L = -0.1 + 0.55 * E.inOut(k); arm = -1.8 + 3 * k; lean = -0.22 + 0.45 * k; hop = Math.sin(k * Math.PI) * 4; }
         else { const k = E.out(cl((e - a.impact) / (0.28 / sp), 0, 1)); L = 0.45 * (1 - k); arm = 1.2 * (1 - k); lean = 0.23 * (1 - k); sq = -0.08 * (1 - k); }
+      } else if (a.spell) { // arms up, rising on the gathered power, then thrown forward
+        if (e < a.wind) { const k = E.out(e / a.wind); arm = -2.3 * k; lean = -0.08 * k; hop = 3 * k + Math.sin(e * 30) * 0.4 * k; sq = -0.05 * k; }
+        else { const k = E.out(cl((e - a.wind) / (0.32 / sp), 0, 1)); arm = -2.3 + 3.3 * k - 1 * k * k; hop = 3 * (1 - k); lean = 0.16 * Math.sin(k * Math.PI); }
       } else {
         if (e < a.wind) { const k = E.out(e / a.wind); arm = -0.9 * k; lean = -0.12 * k; sq = 0.04 * k; }
         else { const k = E.out(cl((e - a.wind) / (0.3 / sp), 0, 1)); arm = -0.9 * (1 - k); L = -0.09 * Math.sin(k * Math.PI); lean = -0.12 * (1 - k) - 0.1 * Math.sin(k * Math.PI); }
@@ -368,6 +479,8 @@
       // ---- one-shot events ----
       const F = a.fired, sk = this.skinOf(r.aSnap.owner);
       const pcol = sk.pcol || sk.aura || U.shade(sk.secondary, 0.2);
+      if (a.spell && !F.cast) { F.cast = true; this.castFx(asx, asy, pcol, a.wind, a.proj, dirx); }
+      if (a.retSpell && !F.rcast && a.retStart != null && e >= a.retStart) { F.rcast = true; const sd0 = this.skinOf(r.dSnap.owner); this.castFx(dsx, dsy, sd0.pcol || sd0.aura || U.shade(sd0.secondary, 0.2), a.retWind, a.retProj, -dirx); }
       if (a.ranged && !F.rel && e >= a.wind) { F.rel = true; this.launch(a.proj, r.ax, r.ay, r.dx, r.dy, a.flight, pcol); }
       if (!F.imp && e >= a.impact) {
         F.imp = true;
@@ -377,7 +490,7 @@
           if (this.sound && SL.unitSound) { const [pn, vl] = this.sndAt(dsx, dsy); SL.unitSound('voice', 'spirit', pn, vl); }
         } else {
           this.burst(r.dx, r.dy, '#ff5040', '-' + r.dmg);
-          if (a.ranged) this.impactFx(a.proj, dsx, dsy, pcol, dirx);
+          if (a.ranged) { this.impactFx(a.proj, dsx, dsy, pcol, dirx); if (a.spell) this.afterFx(a.proj, dsx, dsy, pcol); }
           else { this.add({ kind: 'slash', x: dsx, y: dsy - 14, life: 0.25, color: sk.hit || '#ffffff', dir: dirx || 1 }); this.sparks(dsx, dsy - 12, sk.hit ? U.shade(sk.hit, 0.25) : '#fff2c0', 6, dirx); if (this.sound && SL.sfxMelee) { const [pn, vl] = this.sndAt(dsx, dsy); SL.sfxMelee(r.aSnap.type, this.fid(r.aSnap.owner), r.dmg, pn, vl); } }
           this.uSound(r.killed ? 'death' : 'hurt', r.dSnap.type, r.dSnap.owner, r.dSnap.boat, r.dx, r.dy, r.killed ? 1 : 0.7);
           this.shake = Math.max(this.shake, Math.min(6, 1 + r.dmg * 0.45));
@@ -392,7 +505,7 @@
       }
       if (a.retImpact != null && !F.rimp && e >= a.retImpact) {
         F.rimp = true; this.burst(r.ax, r.ay, '#ffb040', '-' + r.ret);
-        if (a.retRanged) this.impactFx(a.retProj, asx, asy, '#ffffff', -dirx);
+        if (a.retRanged) { this.impactFx(a.retProj, asx, asy, '#ffffff', -dirx); if (a.retSpell) { const sd1 = this.skinOf(r.dSnap.owner); this.afterFx(a.retProj, asx, asy, sd1.pcol || sd1.aura || '#d0e8ff'); } }
         else { const sdk = this.skinOf(r.dSnap.owner); this.add({ kind: 'slash', x: asx, y: asy - 14, life: 0.25, color: sdk.hit || '#ffe0b0', dir: -dirx || -1 }); this.sparks(asx, asy - 12, sdk.hit ? U.shade(sdk.hit, 0.25) : '#fff2c0', 5, -dirx); if (this.sound && SL.sfxMelee) { const [pn, vl] = this.sndAt(asx, asy); SL.sfxMelee(r.dSnap.type, this.fid(r.dSnap.owner), r.ret, pn, vl); } }
         this.uSound(r.died ? 'death' : 'hurt', r.aSnap.type, r.aSnap.owner, r.aSnap.boat, r.ax, r.ay, r.died ? 1 : 0.7);
         this.shake = Math.max(this.shake, Math.min(5, 1 + r.ret * 0.4));
@@ -732,7 +845,7 @@
         v = v * 40 + (tl.terr >= 0 ? G.terrOwner(g, tl) + 2 : 0);
         v = v * 4 + (tl.road ? 1 : 0) + (tl.city >= 0 ? 2 : 0);
         v = v * 4 + (ex ? (ex[i] ? 1 : 0) : (viewer === -1 ? 0 : 1)) + (live ? (live[i] ? 2 : 0) : 2);
-        v = v * 4 + (tl.t !== 'water' && tl.t !== 'ocean' && G.snowy(g, tl) ? 1 : 0) + (tl.t === 'forest' || tl.t === 'mountain' || (tl.res && !tl.imp) || tl.imp || tl.village || tl.camp || tl.ruin || tl.city >= 0 || tl.wall != null ? 2 : 0);
+        v = v * 4 + (tl.t !== 'water' && tl.t !== 'ocean' && G.snowy(g, tl) ? 1 : 0) + (tl.t === 'forest' || tl.t === 'mountain' || (tl.res && !tl.imp) || tl.imp || tl.village || tl.camp || tl.ruin || tl.mon || tl.city >= 0 || tl.wall != null ? 2 : 0);
         hsh = (Math.imul(hsh, 31) + v) | 0;
       }
       if (g.storms) for (const st of g.storms) hsh = (Math.imul(hsh, 31) + st.x * 977 + st.y * 131 + ((st.r || 0) * 7 | 0)) | 0;
@@ -815,7 +928,7 @@
     }
     sprite(kind, col, seed) {
       const sc = this.spriteScale;
-      const key = kind + '|' + col + '|' + (kind === 'land' ? seed % 7 : 0);
+      const key = kind + '|' + col + '|' + (kind === 'land' ? seed % 7 : (A.WATER ? A.WATER[0] : 0));
       let c = this.sprites.get(key);
       if (!c) { const old = this.bakeOk(key); if (old) return old; }
       if (!c) {
@@ -877,7 +990,27 @@
       if (!c) { c = A.popSprite(this.spriteScale, { OX: 26, OY: 30, W: 52, H: 40 }, (b, x, y) => A.drawMountain(b, x, y, 1, col, seed, true), { thick: 3, outline: 0.8, rim: 0.6, solid: 0 }); this.sprites.set(key, c); }
       return c;
     }
-    stamp(ctx, c, cx, cy) { ctx.drawImage(c, cx - c._ox, cy - c._oy, c._w, c._h); }
+    stamp(ctx, c, cx, cy) { if (A._rec) A._rec(ctx, c, cx, cy, 1); ctx.drawImage(c, cx - c._ox, cy - c._oy, c._w, c._h); }
+    // What was drawn under a point, from the stamps of the last frame drawn while a press was down:
+    // the front-most opaque pixel wins, so a click picks the town, figure, peak or tree the player sees.
+    // Returns { piece: [x, y] of a unit or town or null, tile: [x, y] of tile content or null }, or null
+    // when no such frame matches the current camera.
+    pickDrawn(sx, sy) {
+      const H = this.hits;
+      if (!H || H.cam !== this.cam.x + '|' + this.cam.y + '|' + this.cam.z || H.at < (this.pressAt || 0) || performance.now() - H.at > 4000) return null;
+      const px = sx * this.dpr, py = sy * this.dpr;
+      for (let k = H.list.length - 1; k >= 0; k--) {
+        const r = H.list[k], m = r.inv, lx = m.a * px + m.c * py + m.e, ly = m.b * px + m.d * py + m.f;
+        if (lx < r.x0 || ly < r.y0 || lx >= r.x0 + r.w || ly >= r.y0 + r.h) continue;
+        const c = r.c, ix = Math.floor((lx - r.x0) / r.w * c.width), iy = Math.floor((ly - r.y0) / r.h * c.height);
+        let a = 255;
+        try { a = c.getContext('2d').getImageData(ix, iy, 1, 1).data[3]; } catch (e) { }
+        if (a < 60) continue;
+        const [kind, x, y] = r.tag;
+        return kind === 'tile' ? { piece: null, tile: [x, y] } : { piece: [x, y], tile: null };
+      }
+      return { piece: null, tile: null };
+    }
 
     // =================== rendering ===================
     render(now) {
@@ -909,6 +1042,7 @@
       this.lite = !!(SL.Mobile && SL.Mobile.lite && SL.Mobile.lite());
       this.bakeBudget = this.lite ? 14 : 24; this.bakeUntil = performance.now() + (this.lite ? 5 : 7); // new baked frames allowed per rendered frame, and at most ~7 ms of baking (the rest reuse a neighbour)
       const POPO = { thick: 2, outline: 0.8, rim: 0.55 };
+      const MONB = { OX: 36, OY: 74, W: 72, H: 86 }, CAMPB = { OX: 38, OY: 56, W: 76, H: 70 };
       const popDraw = (fn, x, y, box, key) => {
         if (!A.popEnabled && !key) { fn(ctx, x, y, t); return; }
         if (key) A.stampPop(ctx, this.popCached(key, box || POPB, (b, ox, oy, tq) => fn(b, ox, oy, tq), POPO, t, 2.4, 8), x, y, 1);
@@ -1081,8 +1215,12 @@
       ctx.globalAlpha = 1;
 
       // ---- pass 3: everything that stands up, back to front ----
+      // while a press is down, note each stamp with what it belongs to, so the tap picks what is drawn
+      const rec = this.recHits ? [] : null;
+      if (rec) A._rec = (c2, cv, gx, gy, sc) => { if (c2 === ctx && this._hitTag) { const m = ctx.getTransform().invertSelf(); rec.push({ tag: this._hitTag, inv: m, c: cv, x0: gx - cv._ox * sc, y0: gy - cv._oy * sc, w: cv._w * sc, h: cv._h * sc }); } };
       eachTile(vx0, vx1, vy0, vy1, (x, y, i, tile, cx, cy) => {
           if (!visibleTile(x, y)) return;
+          if (rec) this._hitTag = ['tile', x, y];
           const seed = (x * 73856093 ^ y * 19349663) >>> 0;
           const lf = lifts && lifts.get(i), bio = (lf && lf[0]) || tile.biome, lift = lf ? lf[1] : 0;
           const bl = this.seasonLook(this.biomeLook(bio), bio, G.snowy(g, tile));
@@ -1124,10 +1262,12 @@
             if (k < 1) ctx.restore();
           }
           if (tile.village) popDraw((b, x, y, tq) => A.drawVillage(b, x, y, s, tq), cx, gy, null, 'vil');
-          if (tile.camp) { const ck = SL.campOf(tile); popDraw((b, x, y, tq) => A.drawCamp(b, x, y, s, tq, ck), cx, gy, null, 'camp|' + ck); if (this.fxOn && Math.random() < 0.08) this.add({ kind: 'ember', x: cx + (Math.random() - 0.5) * 4, y: gy - 4, vy: -14, life: 0.9, color: Math.random() < 0.5 ? '#ff8a1a' : '#ffd04a', world: true }); }
+          if (tile.camp) { const ck = SL.campOf(tile), tr = tile.campTier | 0; popDraw((b, x, y, tq) => { A.drawCamp(b, x, y, s, tq, ck); A.drawCampTier(b, x, y, s, tr, tq); }, cx, gy, tr >= 3 ? CAMPB : null, 'camp|' + ck + '|' + tr); if (this.fxOn && Math.random() < 0.08) this.add({ kind: 'ember', x: cx + (Math.random() - 0.5) * 4, y: gy - 4, vy: -14, life: 0.9, color: Math.random() < 0.5 ? '#ff8a1a' : '#ffd04a', world: true }); }
           if (tile.ruin) { const rk = A.ruinKind(x, y, G.isWater(tile)); popDraw((b, xx, yy) => A.drawRuin(b, xx, yy, s, rk), cx, gy, null, 'ruin|' + rk); if ((t * 0.5 + seed % 11) % 3 < 0.05 && Math.random() < 0.3) this.add({ kind: 'sparkle', x: cx + (Math.random() - 0.5) * 20, y: gy - 10, vy: -8, life: 0.9, color: '#ffe680' }); }
+          if (tile.mon) { const mf = SL.FACTIONS[tile.monFid] ? tile.monFid : 'valdren', mk = SL.getSkin(mf, tile.monSkin | 0), ms = (SL.WONDERS[mf] || {}).shape || 'obelisk'; popDraw((b, xx, yy, tq) => A.drawMonument(b, xx, yy, 1, tile.mon, ms, mk.primary, mk.secondary, tq), cx, gy, MONB, 'mon|' + tile.mon + '|' + mf + '|' + (tile.monSkin | 0)); if (this.fxOn && Math.random() < (tile.mon === 'apex' ? 0.12 : 0.03)) this.add({ kind: 'sparkle', x: cx + (Math.random() - 0.5) * 18, y: gy - 20 - Math.random() * (tile.mon === 'apex' ? 40 : 20), vy: -6, life: 1, color: '#ffe680' }); }
           if (tile.city >= 0) {
             const c = G.city(g, tile.city);
+            if (rec) this._hitTag = ['city', x, y];
             const f = c.owner >= 0 ? SL.FACTIONS[g.players[c.owner].faction] : null;
             const sk = c.owner >= 0 ? this.skinOf(c.owner) : null;
             const fx = this.cfx.get(c.id);
@@ -1168,7 +1308,8 @@
           if (marks) for (const m of marks) this.drawSeenMarker(ctx, m, cx, gy + (water ? 0 : 0), t);
           if (water && g.storms && g.storms.some(st => st.x === x && st.y === y)) stormSpots.push([cx, gy]);
           const list = unitsBy[i];
-          if (list) for (const u of list) this.drawUnitAt(ctx, u, t);
+          if (list) for (const u of list) { if (rec) this._hitTag = this.offsets[u.id] ? null : ['unit', u.x, u.y]; this.drawUnitAt(ctx, u, t); }
+          if (rec) this._hitTag = null;
           if (atkSet.has(i)) {
             ctx.save(); ctx.translate(cx, gy - 2); ctx.strokeStyle = '#ff3a2a'; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.75 + Math.sin(t * 6) * 0.2;
             const rr = 1 + Math.sin(t * 6) * 0.06;
@@ -1183,6 +1324,7 @@
             else { ctx.save(); ctx.globalAlpha = 1 - E.out(cl(k, 0, 1)); ctx.translate(cx, cy - k * 10); const sc = 1 + cl(k, 0, 1) * 0.35; ctx.scale(sc, sc); A.drawCloud(ctx, 0, 0, s, seed, t); ctx.restore(); }
           }
       });
+      if (rec) { A._rec = null; this._hitTag = null; this.hits = { list: rec, cam: this.cam.x + '|' + this.cam.y + '|' + this.cam.z, at: performance.now() }; }
       this.fishSpots = fish; this.smokeSpots = smoke; this.stormSpots = stormSpots;
       for (const [sx, sy] of stormSpots) A.drawStorm(ctx, sx, sy, 1, t, (sx * 7 + sy * 3) | 0);
       for (const [fx, fy, fc] of fcSpots) this.drawForecast(ctx, fx, fy, fc, t);
@@ -1252,7 +1394,9 @@
       let [cx, cy] = this.iso(x, y);
       const tile = G.T(g, u.x, u.y);
       if (G.isWater(tile) && !o) cy += A.DEPTH * 0.75;
-      const p = u.owner >= 0 ? g.players[u.owner] : { faction: 'wilds', human: false }, sk = this.skinOf(u.owner);
+      const p = u.owner >= 0 ? g.players[u.owner] : { faction: 'wilds', human: false };
+      const asc = u.owner >= 0 && p.techs && p.techs.asc_champion && SL.UNITS[u.type].champion;
+      const sk = u.inv ? SL.invaderSkin(u.inv) : asc ? this.ascSkin(this.skinOf(u.owner)) : this.skinOf(u.owner);
       const spent = u.owner === g.current && p.human && u.moved && u.attacked;
       const f = this.uf(u.id);
       if (o) f.flip = o.flip;
@@ -1266,6 +1410,7 @@
       let troops = null;
       if (this.realArmy && !u.boat && A.popEnabled) troops = this.drawFormation(ctx, cx, cy, u, uo, ready ? '#fff6c8' : null, still);
       else this.drawPiece(ctx, cx, cy, uo, ready ? '#fff6c8' : null, still);
+      if (asc) { const k = 0.6 + 0.4 * Math.sin(t * 2 + u.id); ctx.save(); ctx.globalAlpha = 0.5 + 0.3 * k; ctx.strokeStyle = '#ffe680'; ctx.shadowColor = '#ffd040'; ctx.shadowBlur = 8; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(cx, cy - 44 - k, 7, 2.4, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 0.18 * k; A.circ(ctx, cx, cy - 18, 22, '#fff2b0', 10); ctx.restore(); if (this.fxOn && Math.random() < 0.12) this.add({ kind: 'sparkle', x: cx + (Math.random() - 0.5) * 18, y: cy - 10 - Math.random() * 26, vy: -14, life: 0.9, color: '#ffe680' }); }
       if (SL.UNITS[u.type].champion && !troops) { const k = 0.6 + 0.4 * Math.sin(t * 2.4 + u.id); ctx.save(); ctx.globalAlpha = 0.85; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe04a'; ctx.shadowColor = '#ffb020'; ctx.shadowBlur = 4 + 4 * k; ctx.fillText('♛', cx, cy - 46 - k * 1.5); ctx.restore(); }
       if (u.burn > 0) { if (this.fxOn && Math.random() < 0.25) this.add({ kind: 'ember', x: cx + (Math.random() - 0.5) * 16, y: cy - 6 - Math.random() * 18, vy: -22, life: 0.6, color: Math.random() < 0.5 ? '#ff6a1a' : '#ffd04a', world: true }); ctx.globalAlpha = 0.85; A.circ(ctx, cx - 9, cy - 32 + Math.sin(t * 6) * 1.2, 2.4, '#ff7a1a', 6); ctx.globalAlpha = 1; }
       if (u.pinned > 0) { ctx.save(); ctx.globalAlpha = 0.7; ctx.strokeStyle = '#e8e0c8'; ctx.lineWidth = 1.1; for (let q = 0; q < 3; q++) { ctx.beginPath(); ctx.ellipse(cx, cy - 2 - q * 2.2, 11 - q * 1.5, 4.5 - q * 0.6, 0, 0, Math.PI * 2); ctx.stroke(); } ctx.restore(); }
@@ -1278,12 +1423,13 @@
       if (!(f.hold > t)) f.hs += (u.hp - f.hs) * Math.min(1, this.dt * 7);
       const hp = Math.max(0, Math.round(f.hs)), pulse = Math.abs(f.hs - u.hp) > 0.3 ? 1.25 : 1;
       const bx = cx - 13, by = cy + 2;
-      const bc = this.ownerColor(u.owner), gl = u.owner >= 0 && SL.cbGlyph ? SL.cbGlyph(u.owner) || '' : '';
-      const hb = this.miniSprite('hb|' + hp + '|' + bc + '|' + (u.owner < 0 ? 1 : 0) + '|' + gl + '|' + pulse, 22, 30, 11, 19, x => {
+      const bc = u.inv ? SL.INVADERS[u.inv].primary : this.ownerColor(u.owner), gl = u.owner >= 0 && SL.cbGlyph ? SL.cbGlyph(u.owner) || '' : '';
+      const mark = u.inv ? SL.INVADERS[u.inv].icon : SL.UNITS[u.type].boss ? '👑' : '☠';
+      const hb = this.miniSprite('hb|' + hp + '|' + bc + '|' + (u.owner < 0 ? 1 : 0) + '|' + gl + '|' + pulse + '|' + (u.owner < 0 ? mark : ''), 22, 30, 11, 19, x => {
         A.circ(x, 0, 0, 6.5 * pulse, u.owner < 0 ? '#2a1a10' : '#ffffff', 10); A.circ(x, 0, 0, 5.3 * pulse, bc, 10);
         x.font = 'bold 7px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
         x.fillStyle = U.hex2rgb(bc).reduce((a, b) => a + b, 0) > 420 ? '#111' : '#fff'; x.fillText(hp, 0, 0.5);
-        if (u.owner < 0) { x.font = 'bold 8px sans-serif'; x.fillStyle = '#e8d8b0'; x.fillText('☠', 0, -9); }
+        if (u.owner < 0) { x.font = 'bold 8px sans-serif'; x.fillStyle = '#e8d8b0'; x.fillText(mark, 0, -9); }
         else if (gl) { x.font = 'bold 7px sans-serif'; x.fillStyle = '#fff'; x.strokeStyle = '#000'; x.lineWidth = 2; x.strokeText(gl, 0, -9); x.fillText(gl, 0, -9); }
       });
       ctx.drawImage(hb, bx - hb._ox, by - hb._oy, hb._w, hb._h);
@@ -1420,6 +1566,7 @@
           case 'arrow': A.line(ctx, [-9, 0, 5, 0], '#7a5230', 1.4); A.poly(ctx, [5, -2, 9, 0, 5, 2], '#d0d8e0'); A.poly(ctx, [-9, 0, -12, -2.5, -8, 0, -12, 2.5], '#f4f4f4'); break;
           case 'dart': A.line(ctx, [-4, 0, 4, 0], '#5a8a3a', 1); A.poly(ctx, [4, -1, 6, 0, 4, 1], '#9aff5a'); break;
           case 'javelin': A.line(ctx, [-12, 0, 8, 0], '#8a5a2a', 1.6); A.poly(ctx, [8, -2, 13, 0, 8, 2], '#d0d8e0'); break;
+          case 'laser': { const lc = pr.color || '#ff3a2a'; ctx.save(); ctx.shadowColor = lc; ctx.shadowBlur = 8; A.line(ctx, [-12, 0, 2, 0], lc, 2.6); A.line(ctx, [-11, 0, 1, 0], '#ffffff', 0.9); ctx.restore(); break; }
           case 'bullet': ctx.globalAlpha = 0.6; A.line(ctx, [-10, 0, 0, 0], '#fff2b0', 1.2); ctx.globalAlpha = 1; A.circ(ctx, 0, 0, 1.4, '#ffe080', 6); break;
           case 'stone': A.circ(ctx, 0, 0, 2.2, '#9a9088', 6); break;
           case 'rock': ctx.rotate(t * 9); A.poly(ctx, [-4, -3, 1, -5, 5, -1, 3, 4, -3, 4], '#8a8078'); A.poly(ctx, [1, -5, 5, -1, 0, 0], '#a8a098'); break;
@@ -1458,6 +1605,28 @@
         case 'confetti': ctx.save(); ctx.globalAlpha = Math.min(1, a * 2); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.color; ctx.fillRect(-2, -1, 4, 2); ctx.restore(); return;
         case 'plus': ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = p.color; ctx.fillRect(p.x - 2.5, p.y - 0.8, 5, 1.6); ctx.fillRect(p.x - 0.8, p.y - 2.5, 1.6, 5); ctx.restore(); return;
         case 'soul': { ctx.save(); ctx.globalAlpha = a * 0.85; const xx = p.x + Math.sin(age * 6 + p.ph) * 3; const gr = ctx.createRadialGradient(xx, p.y, 0, xx, p.y, 7); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.4, p.color); gr.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(xx, p.y, 7, 0, Math.PI * 2); ctx.fill(); ctx.restore(); return; }
+        case 'castcircle': case 'glyph': { // a rune circle on the ground, turning
+          const rr = p.r * (p.kind === 'castcircle' ? (0.6 + 0.4 * E.out(Math.min(1, age / 0.2))) : (1 + 0.15 * k)), al = p.kind === 'castcircle' ? Math.min(1, a * 3) : a * 0.85;
+          ctx.save(); ctx.globalAlpha = al * 0.9; ctx.translate(p.x, p.y); ctx.scale(1, 0.5); ctx.rotate(p.ph + age * (p.kind === 'castcircle' ? 2.4 : 0.8));
+          ctx.shadowColor = p.color; ctx.shadowBlur = 6; ctx.strokeStyle = p.color; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.arc(0, 0, rr, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, rr * 0.7, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); for (let q = 0; q < 6; q++) { const an = q / 6 * Math.PI * 2, an2 = an + Math.PI * 2 / 3; ctx.moveTo(Math.cos(an) * rr * 0.7, Math.sin(an) * rr * 0.7); ctx.lineTo(Math.cos(an2) * rr * 0.7, Math.sin(an2) * rr * 0.7); } ctx.stroke();
+          ctx.fillStyle = p.color; for (let q = 0; q < 8; q++) { const an = q / 8 * Math.PI * 2; ctx.fillRect(Math.cos(an) * rr * 0.85 - 1, Math.sin(an) * rr * 0.85 - 1, 2, 2); }
+          ctx.restore(); return;
+        }
+        case 'orb': { const gk = Math.min(1, age / Math.max(0.05, life * 0.85)), rr = p.r * (0.3 + gk), fl = 0.85 + Math.sin(age * 40) * 0.15;
+          ctx.save(); ctx.globalAlpha = Math.min(1, a * 4); const gr = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rr * 2.2 * fl); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.3, p.color); gr.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(p.x, p.y, rr * 2.2 * fl, 0, Math.PI * 2); ctx.fill(); ctx.restore(); return; }
+        case 'mote': { const q = E.in(k), xx = p.x0 + (p.tx - p.x0) * q, yy = p.y0 + (p.ty - p.y0) * q; ctx.save(); ctx.globalAlpha = Math.min(1, k * 4) * 0.9; A.circ(ctx, xx, yy, 1.3, p.color, 6); ctx.globalAlpha *= 0.35; A.circ(ctx, xx, yy, 3, p.color, 8); ctx.restore(); return; }
+        case 'arc': { ctx.save(); ctx.globalAlpha = 0.9; ctx.shadowColor = '#9ad8ff'; ctx.shadowBlur = 6; const pts = []; let an = Math.random() * Math.PI * 2; for (let q = 0; q < 5; q++) { pts.push(p.x + Math.cos(an) * p.r * (q / 4), p.y + Math.sin(an) * p.r * (q / 4) * 0.7 + (Math.random() - 0.5) * 4); an += (Math.random() - 0.5) * 1.2; } A.line(ctx, pts, p.color, 1.2); ctx.restore(); return; }
+        case 'scorch': { ctx.save(); ctx.globalAlpha = Math.min(1, a * 1.6) * 0.5; const gr = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r); gr.addColorStop(0, 'rgba(20,14,10,0.9)'); gr.addColorStop(0.7, 'rgba(40,26,16,0.5)'); gr.addColorStop(1, 'rgba(40,26,16,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r, p.r * 0.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); return; }
+        case 'vine': { const gk = k < 0.3 ? E.out(k / 0.3) : k > 0.75 ? (1 - k) / 0.25 : 1, hh = p.h * gk; ctx.save(); ctx.globalAlpha = 0.95; A.poly(ctx, [p.x - 1.6, p.y, p.x + p.lean * gk, p.y - hh, p.x + 1.6, p.y], p.color); A.poly(ctx, [p.x + p.lean * gk * 0.5, p.y - hh * 0.5, p.x + p.lean * gk * 0.5 + 3, p.y - hh * 0.6, p.x + p.lean * gk * 0.5, p.y - hh * 0.4], '#6ac04a'); ctx.restore(); return; }
+        case 'webmark': { ctx.save(); ctx.globalAlpha = a * 0.8; ctx.strokeStyle = p.color; ctx.lineWidth = 0.8; ctx.translate(p.x, p.y); for (let q = 0; q < 8; q++) { const an = q / 8 * Math.PI * 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(an) * p.r, Math.sin(an) * p.r * 0.7); ctx.stroke(); } for (const f of [0.35, 0.65, 0.95]) { ctx.beginPath(); for (let q = 0; q <= 8; q++) { const an = q / 8 * Math.PI * 2; ctx.lineTo(Math.cos(an) * p.r * f, Math.sin(an) * p.r * f * 0.7); } ctx.stroke(); } ctx.restore(); return; }
+        case 'target': { ctx.save(); ctx.globalAlpha = Math.min(1, a * 3); ctx.strokeStyle = p.color; ctx.lineWidth = 2; const rr = p.r * (1.6 - 0.6 * E.out(Math.min(1, k * 1.6))); ctx.beginPath(); ctx.ellipse(p.x, p.y, rr, rr * 0.5, 0, 0, Math.PI * 2); ctx.stroke(); for (let q = 0; q < 4; q++) { const an = q * Math.PI / 2 + age * 2; ctx.beginPath(); ctx.moveTo(p.x + Math.cos(an) * rr * 0.6, p.y + Math.sin(an) * rr * 0.3); ctx.lineTo(p.x + Math.cos(an) * rr * 1.15, p.y + Math.sin(an) * rr * 0.58); ctx.stroke(); } ctx.restore(); return; }
+        case 'dim': { ctx.save(); ctx.globalAlpha = (p.alpha || 0.4) * Math.sin(Math.PI * k); const gr = ctx.createRadialGradient(p.x, p.y, 20, p.x, p.y, p.r); gr.addColorStop(0, 'rgba(10,0,0,0)'); gr.addColorStop(1, 'rgba(10,0,10,1)'); ctx.fillStyle = gr; ctx.fillRect(p.x - p.r * 2, p.y - p.r * 2, p.r * 4, p.r * 4); ctx.restore(); return; }
+        case 'beam': { const w = 14 * Math.sin(Math.PI * Math.min(1, k * 1.2)) + 2; ctx.save(); ctx.globalAlpha = Math.min(1, a * 3); const gr = ctx.createLinearGradient(p.x - w, 0, p.x + w, 0); gr.addColorStop(0, 'rgba(255,80,40,0)'); gr.addColorStop(0.35, p.color); gr.addColorStop(0.5, '#fffbe8'); gr.addColorStop(0.65, p.color); gr.addColorStop(1, 'rgba(255,80,40,0)'); ctx.fillStyle = gr; ctx.fillRect(p.x - w, p.y - 600, w * 2, 600); ctx.globalAlpha *= 0.6; A.circ(ctx, p.x, p.y - 4, w * 1.6, '#fff2c0', 10); ctx.restore(); return; }
+        case 'meteor': { const q = Math.min(1, k / 0.85), mx = p.x + 160 * (1 - q), my = p.y - 260 * (1 - q) - 10; if (q >= 1) return; ctx.save(); const tl = ctx.createLinearGradient(mx, my, mx + 60, my - 100); tl.addColorStop(0, 'rgba(255,200,90,0.9)'); tl.addColorStop(1, 'rgba(255,90,30,0)'); ctx.strokeStyle = tl; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx + 60, my - 100); ctx.stroke(); A.circ(ctx, mx, my, 9, '#ff8a1a', 12); A.circ(ctx, mx, my, 5, '#fff2c0', 8); ctx.restore(); if (Math.random() < 0.7) this.add({ kind: 'fireball', x: mx, y: my, vx: (Math.random() - 0.5) * 20, vy: -10, drag: 2, life: 0.4, color: '#ffb02e' }); return; }
+        case 'stormfall': case 'voidfall': { ctx.save(); ctx.globalAlpha = Math.min(1, a * 3); ctx.shadowColor = p.color; ctx.shadowBlur = 12; for (let q = 0; q < 3; q++) { const pts = []; let xx = p.x + (Math.random() - 0.5) * 30; for (let yy = p.y - 320; yy <= p.y; yy += 32) { pts.push(xx, yy); xx += (Math.random() - 0.5) * 24; } pts.push(p.x, p.y); A.line(ctx, pts, q ? p.color : '#ffffff', q ? 2 : 3.5); } if (p.kind === 'voidfall') { ctx.globalAlpha *= 0.6; A.circ(ctx, p.x, p.y - 8, 22 * Math.sin(Math.PI * k), '#1a0a2a', 14); } ctx.restore(); return; }
+        case 'foot': { const q = k < 0.6 ? E.in(k / 0.6) : 1, fy = p.y - 220 * (1 - q); ctx.save(); ctx.globalAlpha = Math.min(1, a * 3) * 0.92; A.ell(ctx, p.x, p.y + 2, 34 * q, 15 * q, 'rgba(0,0,0,0.35)'); ctx.fillStyle = '#c8a07a'; ctx.beginPath(); ctx.ellipse(p.x, fy - 10, 30, 14, -0.15, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(p.x - 16, fy - 120, 32, 110); ctx.fillStyle = '#3a5a9a'; ctx.fillRect(p.x - 19, fy - 220, 38, 110); ctx.restore(); return; }
         case 'bolt': { ctx.save(); ctx.globalAlpha = a; const pts = [p.x, p.y]; let yy = p.y, xx = p.x; for (let q = 0; q < 5; q++) { xx += (Math.random() - 0.5) * 10; yy += 8; pts.push(xx, yy); } A.line(ctx, pts, '#f4faff', 1.8); ctx.restore(); return; }
         case 'firefly': { const b = 0.5 + 0.5 * Math.sin(age * 5 + p.ph); ctx.save(); const fa = Math.min(1, a * 3, k * 6) * b, fx = p.x + Math.sin(age * 1.7 + p.ph) * 6, fy = p.y + Math.cos(age * 1.3 + p.ph) * 3; ctx.globalAlpha = fa * 0.3; A.circ(ctx, fx, fy, 3.4, p.color, 8); ctx.globalAlpha = fa; A.circ(ctx, fx, fy, 1.3, p.color, 6); ctx.restore(); return; }
         case 'spore': case 'pollen': { ctx.save(); ctx.globalAlpha = Math.min(1, a * 3, k * 5) * (p.kind === 'spore' ? 0.8 : 0.6); A.circ(ctx, p.x + Math.sin(age * 1.4 + p.ph) * 5, p.y, p.kind === 'spore' ? 1.4 : 0.9, p.color, 6); ctx.restore(); return; }

@@ -102,7 +102,13 @@
   const pickLine = (a, seed) => a[U.hash(String(seed)) % a.length];
   const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] != null ? v[k] : k);
 
-  LD.leaderName = fid => { const f = SL.FACTIONS[fid]; return f.champion ? SL.UNITS[f.champion.id].name : f.name + ' Chief'; };
+  LD.leaderName = fid => {
+    const f = SL.FACTIONS[fid];
+    // a faction playing as its Other-Verse Variant is led by the Variant's leader
+    const g = SL.GameUI && SL.GameUI.game ? SL.GameUI.game() : null, pl = g && g.players.find(p => p.faction === fid);
+    if (pl && f.verse) { const sk = SL.getSkin(fid, pl.skin); if (sk && sk.leader) return sk.leader; }
+    return f.champion ? SL.UNITS[f.champion.id].name : f.name + ' Chief';
+  };
   // how a leader greets you follows its relationship meter; war and alliance colour it
   LD.mood = (g, pid, me) => {
     const st = G.relState(g, me, pid);

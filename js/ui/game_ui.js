@@ -127,7 +127,10 @@
   GUI.onTap = function (sx, sy) {
     if (!g || g.over || busy) return;
     // the tile drawn under the pointer, or the figure or town standing up over it
-    const terr = view.pickTile(sx, sy), piece = view.pickPiece(sx, sy);
+    // (from what was drawn on the last frame of the press when there is one: pixel-exact for towns,
+    // figures, peaks and trees; otherwise from their measured shapes)
+    const drawn = view.pickDrawn(sx, sy);
+    const terr = (drawn && drawn.tile) || view.pickTile(sx, sy), piece = drawn ? drawn.piece : view.pickPiece(sx, sy);
     let [x, y] = piece || terr;
     const me = cur();
     if (me.human && sel && sel.kind === 'unit') {
@@ -209,6 +212,9 @@
       u.promos.length ? [' · ', h('span', { class: 'gold' }, u.promos.map(k => SL.PROMOTIONS[k].name).join(', '))] : null,
       u.frozen ? h('span', { class: 'chip' }, '❄ Frozen') : null, u.poison ? h('span', { class: 'chip' }, '☠ Poisoned') : null));
     body.append(h('div', null, W.abChips(s.ab)));
+    const qk = u.owner >= 0 && SL.QUIRKS[p.faction];
+    if (qk && (def.champion || G.inGroup(def, u, qk[1]))) body.append(h('div', { class: 'gold', style: 'font-size:12px' }, '✧ ' + (def.champion ? qk[3] + ': ' + SL.quirkText(qk[4]) : qk[0] + ': ' + SL.quirkText(qk[2])) + (s.ascended ? ' · ✨ Ascended: ' + SL.ABILITIES[SL.ascPower(p.faction)].name : '')));
+    if (u.tier > 1) body.append(h('div', { class: 'dim', style: 'font-size:12px' }, 'Tier ' + u.tier + ' raider: tougher than most.'));
     if (own) {
       const acts = h('div', { class: 'actions' });
       for (const a of G.unitActions(g, u)) {
@@ -217,7 +223,8 @@
       const hint = !u.moved || !u.attacked ? (view.attacks.length ? 'Tap a red ring to attack. Labels show the damage you deal and (↩) the damage you take back.' : (view.moves && view.moves.size ? 'Tap a white dot to move. Orange dots are another faction\'s land: entering without an open-borders treaty may be taken as an act of war.' : '')) : 'This unit has finished its turn.';
       body.append(acts, h('div', { class: 'dim', style: 'font-size:12px' }, hint));
     } else if (u.owner < 0) {
-      body.append(h('div', { class: 'dim', style: 'font-size:12px' }, def.water ? 'A sea monster. ' : '', 'Monsters guard their lair and attack anything nearby. Slay it for ★' + (def.bounty || 2) + '.'));
+      if (u.inv) { const D = SL.INVADERS[u.inv]; body.append(h('div', { class: 'dim', style: 'font-size:12px' }, D.icon + ' ' + D.name + (def.boss ? ' — their leader. Slay it and the rest lose heart. ' : '. ') + D.way + ' Slay it for ★' + (def.bounty || 2) + '.')); }
+      else body.append(h('div', { class: 'dim', style: 'font-size:12px' }, def.water ? 'A sea monster that roams the seas. ' : '', def.boss ? 'A camp\'s Warlord: it commands the raiders around it. ' : '', u.tier > 1 ? 'Sent by a tier ' + u.tier + ' camp, so it is tougher. ' : '', 'Monsters guard their lair and attack anything nearby. Slay it for ★' + (def.bounty || 2) + '.'));
     } else if (sel && cur().human && g.units.some(o => o.owner === g.current)) {
       body.append(h('div', { class: 'dim', style: 'font-size:12px' }, SL.FACTIONS[p.faction].name + ' · ' + SL.TRAITS[SL.FACTIONS[p.faction].trait].name));
     }
@@ -240,6 +247,7 @@
     const blt = G.cityBuildings(c);
     if (blt.length) body.append(h('div', { class: 'bchips' }, ...blt.map(k => { const b = W.bDef(k); return h('span', { class: 'chip bchip' + (k.includes(':') ? ' fbchip' : ''), title: b.desc || '' }, (b.icon || '🏛') + ' ' + b.name); })));
     body.append(h('button', { class: 'act hubbtn', title: 'Open the city hub (or zoom all the way in on the city)', onclick: () => openHub(c) }, '🏛 City hub'));
+    if (mine && c.owner !== g.current && G.doomCharge(g, g.current) != null) { const why = G.doomOk(g, g.current, c); body.append(h('div', { class: 'actions' }, h('button', { class: 'act doombtn', disabled: !!why, title: why || 'Wipe ' + c.name + ' from the map.', onclick: () => doDoom(c) }, '☄️ ' + G.doomName(g, g.current), h('span', { class: 'c' }, '★' + SL.DOOM_COST)), why ? h('span', { class: 'dim', style: 'font-size:12px' }, why) : null)); }
     if (own) {
       if (c.pending.length) body.append(h('button', { class: 'btn gold small', onclick: () => rewardModal(c) }, c.pending[0] === 'S' ? '▲ Choose a specialisation' : '▲ Choose level ' + c.pending[0] + ' reward'));
       const canT = G.canTrainAt(g, c);
@@ -264,7 +272,7 @@
     const body = h('div', { class: 'body' });
     const owner = G.terrOwner(g, t);
     body.append(h('div', { class: 'title' }, TERR[t.t], t.res ? h('span', { class: 'chip' }, RES[t.res]) : null, t.imp ? h('span', { class: 'chip' }, SL.BUILDINGS[t.imp].name) : null, t.village ? h('span', { class: 'chip' }, 'Village') : null, t.ruin ? h('span', { class: 'chip' }, 'Ruins') : null, t.camp ? h('span', { class: 'chip wildchip' }, '⛺ ' + G.campInfo(t).name) : null, t.road ? h('span', { class: 'chip' }, 'Road') : null, G.snowy(g, t) ? h('span', { class: 'chip' }, '❄ Snow') : null, G.inStorm(g, x, y) ? h('span', { class: 'chip' }, '⛈ Storm') : null, owner >= 0 ? ownerTag(owner) : null));
-    if (t.camp) { const C = G.campInfo(t); body.append(h('div', { class: 'dim', style: 'font-size:13px' }, 'Raiders (' + [...new Set(C.raid.map(r => SL.UNITS[r[0]].name))].join(', ') + ') come out every 4 turns. Move a unit onto it and raze it for ★' + C.bounty + ({ stars: ' plus a hidden stash', pop: ' and freed captives', tech: ' and stolen lore' }[C.loot] || '') + '.')); }
+    if (t.camp) { const C = G.campInfo(t); body.append(h('div', { class: 'dim', style: 'font-size:13px' }, 'Tier ' + (t.campTier || 1) + ' ' + SL.CAMP_TIERS[(t.campTier || 1) - 1] + ((t.campTier || 1) < 5 ? ' (grows in ' + (SL.CAMP_TIER_TURNS - ((g.turn - (t.campBorn || 0)) % SL.CAMP_TIER_TURNS)) + ' turns; at tier 5 its Warlord rides out)' : ' (maxed out: its Warlord leads the raids)') + '. Raiders (' + [...new Set(C.raid.map(r => SL.UNITS[r[0]].name))].join(', ') + ') come out every ' + ((t.campTier || 1) >= 5 ? 2 : (t.campTier || 1) >= 3 ? 3 : 4) + ' turns. Move a unit onto it and raze it for ★' + C.bounty + ({ stars: ' plus a hidden stash', pop: ' and freed captives', tech: ' and stolen lore' }[C.loot] || '') + '.')); }
     if (G.snowy(g, t)) body.append(h('div', { class: 'dim', style: 'font-size:12px' }, 'Deep snow: units entering this tile stop (cold-climate factions are used to it).'));
     if (G.inStorm(g, x, y)) body.append(h('div', { class: 'dim', style: 'font-size:12px' }, 'A storm: boats entering stop, and boats inside move 1 less.'));
     body.append(h('div', { class: 'dim', style: 'font-size:12px' }, f.name + ' lands'));
@@ -410,7 +418,21 @@
     const u = G.train(g, c.id, type);
     if (u) { SL.sfx('coin'); if (hubShown != null) { W.closeModal(); hubShown = null; } afterAction(); select('unit', c.x, c.y); }
   }
+  function doDoom(c) { W.confirm('Unleash the ' + G.doomName(g, g.current) + ' on ' + c.name + '? The city and everything in it will be destroyed.', () => goDoom(c)); }
+  async function goDoom(c) {
+    const style = G.doomStyle(g, g.current), x = c.x, y = c.y, pid = g.current;
+    busy = true; deselect(); view.centerOn(x, y);
+    const fx = view.doomFx(x, y, style, SL.getSkin(g.players[pid].faction, g.players[pid].skin).aura);
+    await sleep(820 / view.speed());
+    const r = G.doomsday(g, pid, c.id);
+    await fx;
+    g.events = g.events.filter(e => e.type !== 'doomsday');
+    busy = false;
+    if (r) { banner('☄️ ' + r.weapon, '#ff6a3a'); W.toast(r.name + ' is gone.'); }
+    afterAction();
+  }
   function doTile(x, y, id) {
+    if (id && id.startsWith('mon:')) { if (G.doTileAction(g, g.current, x, y, id)) { SL.sfx('wonder'); view.ring(x, y, '#ffe04a', 4, true); view.sparkles(x, y, '#ffe680', 26); view.confetti(x, y); afterAction(); select('tile', x, y); } return; }
     if (G.doTileAction(g, g.current, x, y, id)) { SL.sfx('coin'); view.burst(x, y, '#7ee06a', id === 'harvest' ? '+pop' : '✓'); afterAction(); select('tile', x, y); }
   }
   function afterAction() {
@@ -442,6 +464,14 @@
       else if (e.type === 'offer' && e.offer.to === humanView && cur().human && g.current === humanView) setTimeout(showOffers, 300);
       else if (e.type === 'wonder' && e.owner !== humanView) { const c = G.city(g, e.city); if (G.explored(g, humanView, c.x, c.y)) W.toast('✦ ' + g.players[e.owner].name + ' completed the ' + SL.WONDERS[c.wonder].name + '.'); }
       else if (e.type === 'season' && g.players[humanView]) { const se = SL.SEASONS.find(x => x.id === e.season); banner(se.icon + ' ' + se.name, '#fff'); SL.sfx('season'); if (se.id === 'winter') W.toast('❄ Winter: snow slows movement on cold lands, forests and mountains.'); }
+      else if (e.type === 'monumentOk' && e.pid === humanView) { const m = SL.MONUMENT[e.id]; SL.sfx('unlock'); banner(m.icon + ' Wonder unlocked!', '#ffe04a'); W.toast(m.icon + ' ' + m.deed + ': done! Raise the ' + G.monName(g, humanView, e.id) + ' on a free tile in your land (+' + SL.MONUMENT_POP + ' pop).'); }
+      else if (e.type === 'monument' && e.pid !== humanView && G.explored(g, humanView, e.x, e.y)) W.toast('✦ ' + g.players[e.pid].name + ' raised the ' + G.monName(g, e.pid, e.id) + '.');
+      else if (e.type === 'ascend' && e.pid === humanView) { SL.sfx('wonder'); banner('✨ ' + SL.TECHS[e.tech].name, '#ffe680'); const ch = G.championOf(g, humanView); if (ch && e.tech === 'asc_champion') { view.ring(ch.x, ch.y, '#ffe680', 4, true); view.sparkles(ch.x, ch.y, '#fff2b0', 30); } }
+      else if (e.type === 'ascend' && g.players[e.pid] && G.met(g, humanView, e.pid)) W.toast('✨ ' + g.players[e.pid].name + ' reached Ascension: ' + SL.TECHS[e.tech].name + '.');
+      else if (e.type === 'doomsday') { if (G.explored(g, humanView, e.x, e.y)) { view.doomFx(e.x, e.y, e.style); } W.toast('☄️ ' + g.players[e.pid].name + ' unleashed the ' + G.doomName(g, e.pid) + '!'); }
+      else if (e.type === 'razed' && e.owner === humanView && e.why !== 'doomsday') W.toast('🔥 ' + e.name + ' was razed to the ground!');
+      else if (e.type === 'betrayal' && e.b === humanView) { banner('🗡 Betrayed!', '#ff5a5a'); setTimeout(() => W.toast('🗡 ' + g.players[e.a].name + '\'s friendship was a mask. Their army was gathering on your border all along.'), 600); }
+      else if (e.type === 'invBroken') { if (view.canSee(e.x, e.y)) { view.ring(e.x, e.y, '#ffe04a', 4, true); view.burst(e.x, e.y, '#ffe04a', 'Leader slain!'); } }
       if (GUI.onEvent) GUI.onEvent(e, g);
     }
   }
@@ -516,10 +546,11 @@
     const unlocks = id => { const T = SL.TECHS[id], key = T.replaces || id; return roster.filter(t => SL.UNITS[t].tech === key || SL.UNITS[t].tech === id).map(t => SL.UNITS[t]); };
     const order = [0, 1, 2, 3, 4].sort((a, b) => (tr.fav.has(b) ? 1 : 0) - (tr.fav.has(a) ? 1 : 0) || (a === tr.weak) - (b === tr.weak) || a - b);
     const tree = h('div', { class: 'techtree' });
-    const learnedN = Object.keys(me.techs).length, visible = SL.techsFor(me.faction).length;
+    const learnedN = Object.keys(me.techs).filter(id => !SL.TECHS[id].endgame).length, visible = G.treeTechs(g, me.id).length;
+    const stn = SL.skinTree && SL.skinTree(me.faction, me.skin | 0), skinNm = stn ? SL.getSkin(me.faction, me.skin | 0).name : null;
     for (const bi of order) {
       const b = SL.BRANCHES[bi];
-      const tag = tr.fav.has(bi) ? h('span', { class: 'btag fav' }, '▲ Favoured −20%') : bi === tr.weak ? h('span', { class: 'btag weak' }, '▼ Weak +25%') : null;
+      const tag = [tr.fav.has(bi) ? h('span', { class: 'btag fav' }, '▲ Favoured −20%') : bi === tr.weak ? h('span', { class: 'btag weak' }, '▼ Weak +25%') : null, stn && stn.fav === bi ? h('span', { class: 'btag fav', title: 'Your ' + skinNm + ' skin' }, '✦ Skin −15%') : null];
       const col = h('div', { class: 'branch' + (tr.fav.has(bi) ? ' favb' : '') }, h('h3', { style: 'background:linear-gradient(180deg,' + U.rgba(b.color, 0.75) + ',' + U.rgba(b.color, 0.35) + ')' }, h('span', { class: 'bicon' }, b.icon), ' ', tr.branchNames[bi], tag));
       for (let tier = 1; tier <= SL.TECH_TIERS; tier++) {
         const ids = SL.techsFor(me.faction).filter(id => SL.TECHS[id].branch === bi && SL.TECHS[id].tier === tier);
@@ -527,7 +558,7 @@
         const row = h('div', { class: 'trow' }, h('span', { class: 'tier' }, ['I', 'II', 'III', 'IV', 'V'][tier - 1]));
         for (const id of ids) {
           const t = SL.TECHS[id], owned = me.techs[id], why = G.techBlocked(g, me.id, id), avail = !owned && G.canResearch(g, me.id, id), cost = G.techCost(g, me.id, id);
-          const name = SL.techName(me.faction, id), units = unlocks(id);
+          const name = (stn && !t.faction && stn.names[id]) || SL.techName(me.faction, id), units = unlocks(id);
           const cls = 'tech ' + (owned ? 'owned' : why ? 'barred' : avail ? 'avail' : 'locked') + (t.faction ? ' excl' : '');
           row.append(h('button', { class: cls, disabled: !avail || !mine, title: why === 'locked' ? 'The ' + f.name + ' never walk this path.' : '',
             onclick: () => { if (G.research(g, me.id, id)) { SL.sfx('research'); W.closeModal(); W.toast('🔬 Learned ' + name); refresh(); reselect(); } else W.toast('Not enough stars'); } },
@@ -542,7 +573,28 @@
     }
     W.modal(h('div', { class: 'mbox panel wide techbox' }, h('h2', null, f.name + ' Research'),
       h('div', { class: 'techhead' }, h('span', { class: 'pill' }, '★ ' + me.stars), h('span', { class: 'pill' }, '🔬 ' + learnedN + ' / ' + visible + ' learned'), h('span', { class: 'dim' }, 'Costs rise with each city you own.')),
-      tree, h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn', onclick: W.closeModal }, 'Close'))));
+      tree, ascRow(me, mine), h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn', onclick: W.closeModal }, 'Close'))));
+  }
+  // research past the end of the tree
+  function ascRow(me, mine) {
+    const tt = G.treeTechs(g, me.id), have = tt.filter(id => me.techs[id]).length, open = G.treeDone(g, me.id);
+    const row = h('div', { class: 'ascrow' + (open ? ' open' : '') }, h('h3', null, '✨ Ascension ', h('span', { class: 'dim' }, open ? '— your tree is complete: reach beyond it' : '— learn all ' + tt.length + ' technologies to open (' + have + '/' + tt.length + ')')));
+    const grid = h('div', { class: 'trow' });
+    for (const a of SL.ASCENSION) {
+      const id = a.id, owned = me.techs[id], avail = !owned && G.canResearch(g, me.id, id), cost = G.techCost(g, me.id, id);
+      const label = id === 'asc_doomsday' ? G.doomName(g, me.id) : id === 'asc_apex' ? G.monName(g, me.id, 'apex') : a.name;
+      grid.append(h('button', { class: 'tech asc ' + (owned ? 'owned' : avail ? 'avail' : 'locked'), disabled: !avail || !mine,
+        onclick: () => { if (G.research(g, me.id, id)) { SL.sfx('research'); W.closeModal(); drainEvents(true); W.toast('✨ ' + label); refresh(); reselect(); } else W.toast('Not enough stars'); } },
+        owned ? h('span', { class: 'cost ok' }, '✔') : open ? h('span', { class: 'cost' }, '★' + cost) : h('span', { class: 'cost' }, '🔒'),
+        h('b', null, a.icon + ' ' + label), h('span', { class: 'dim' }, a.desc + (id === 'asc_champion' ? ' New power: ' + SL.ABILITIES[SL.ascPower(me.faction)].name + '.' : ''))));
+    }
+    row.append(grid);
+    // the task wonders and how far along each deed is
+    const ms = G.monumentState(g, me.id), mrow = h('div', { class: 'monrow' });
+    for (const st of ms) mrow.append(h('div', { class: 'mon ' + (st.built != null ? 'built' : st.ok ? 'ok' : '') , title: st.m.deed },
+      h('b', null, st.m.icon + ' ' + G.monName(g, me.id, st.m.id)), h('span', { class: 'dim' }, st.m.deed),
+      st.built != null ? h('span', { class: 'gold' }, '✔ Built') : st.ok ? h('span', { class: 'gold' }, 'Unlocked: build it on a free tile') : h('div', { class: 'bar' }, h('i', { style: 'width:' + Math.round(st.done / st.goal * 100) + '%' })), st.built == null && !st.ok ? h('span', { class: 'dim' }, st.done + ' / ' + st.goal) : null));
+    return h('div', null, row, h('h3', { class: 'monhead' }, '🏛 Wonders of Deeds ', h('span', { class: 'dim' }, '— each gives +' + SL.MONUMENT_POP + ' population and renown')), mrow);
   }
   function openStats() {
     const rows = g.players.map(p => ({ p, s: G.score(g, p.id), c: g.cities.filter(c => c.owner === p.id).length, u: g.units.filter(u => u.owner === p.id).length })).sort((a, b) => b.s - a.s);
@@ -581,7 +633,7 @@
   function restart() {
     if (g.tag && SL.Modes && SL.Modes.restart(g)) return;
     const players = g.players.map(p => ({ faction: p.faction, skin: p.skin, human: p.human, name: p.human && g.players.filter(q => q.human).length > 1 ? p.name : undefined }));
-    const ng = G.newGame({ mode: g.mode, size: g.size, mapType: g.mapType || 'continents', difficulty: g.difficulty, players, turnLimit: g.turnLimit, winRule: g.winRule, wilds: g.flags.wilds, weather: g.flags.weather, diplomacy: g.flags.diplomacy, fog: g.flags.fog });
+    const ng = G.newGame({ mode: g.mode, size: g.size, mapType: g.mapType || 'continents', difficulty: g.difficulty, players, turnLimit: g.turnLimit, winRule: g.winRule, invasions: g.flags.invasions || 0, verse: g.verse, wilds: g.flags.wilds, weather: g.flags.weather, diplomacy: g.flags.diplomacy, fog: g.flags.fog });
     GUI.start(ng);
   }
 
@@ -634,6 +686,16 @@
     for (let r = it.next(); !r.done; r = it.next()) {
       const ev = r.value; n++;
       if (ev.type === 'spawn') { if (visible(ev.x, ev.y)) await sleep(120); }
+      else if (ev.type === 'campUp') { if (visible(ev.x, ev.y)) { view.ring(ev.x, ev.y, '#ff8a3a', 3, ev.tier >= 5); view.burst(ev.x, ev.y, '#ffb02e', ev.tier >= 5 ? 'Warlord!' : 'Tier ' + ev.tier); SL.sfx(ev.tier >= 5 ? 'horn' : 'alarm'); await sleep(350); } }
+      else if (ev.type === 'invWarn') { const D = SL.INVADERS[ev.kind]; SL.sfx('horn'); banner(D.icon + ' ' + D.short + ' sighted!', '#ff8a5a'); W.toast('⚠ A fleet of ' + D.name + ' will land from the ' + ev.side + ' in ' + ev.turns + ' turns. ' + D.way); await sleep(500); }
+      else if (ev.type === 'invArrive') { const D = SL.INVADERS[ev.kind]; SL.sfx('war'); banner(D.icon + ' ' + D.name + '!', '#ff5a3a'); if (G.explored(g, humanView, ev.x, ev.y)) { view.centerOn(ev.x, ev.y); for (const id of ev.units) { const u = G.unit(g, id); if (u) view.ring(u.x, u.y, '#ff5a3a', 2); } } W.toast(D.icon + ' ' + D.arrive); await sleep(700); }
+      else if (ev.type === 'invGone') { const D = SL.INVADERS[ev.kind]; W.toast(ev.beaten ? '🏆 The ' + D.name + ' are beaten!' : D.icon + ' ' + D.leave); }
+      else if (ev.type === 'sack' || ev.type === 'burn' || ev.type === 'plunder' || ev.type === 'bombard') {
+        const D = SL.INVADERS[ev.kind], lbl = ev.type === 'sack' ? 'Sacked!' : ev.type === 'burn' ? (ev.razed ? 'Razed!' : 'Burned!') : ev.type === 'bombard' ? 'Shelled!' : 'Plundered!';
+        const tx = ev.tx != null ? ev.tx : ev.x, ty = ev.ty != null ? ev.ty : ev.y;
+        if (visible(tx, ty)) { if (ev.type === 'bombard') { view.launch('ball', ev.x, ev.y, tx, ty, 0.35, '#222'); await sleep(330); } view.burst(tx, ty, '#ff6a3a', lbl + (ev.loot ? ' −' + ev.loot + '★' : '')); view.explosion(...view.wp(tx, ty), ev.type === 'burn'); view.wSound('pillage', tx, ty); await sleep(320); }
+        if (ev.owner === humanView) W.toast(D.icon + ' ' + (ev.type === 'plunder' ? 'The ' + D.short + ' destroyed your ' + ev.what + '!' : ev.type === 'bombard' ? 'Pirate guns shell ' + (G.city(g, ev.city) || { name: 'a city' }).name + '!' : ev.razed ? ev.razed + ' was razed!' : (G.city(g, ev.city) || { name: 'A city' }).name + ' was ' + lbl.toLowerCase().replace('!', '') + '!'));
+      }
       else if (ev.type === 'pillage') { if (visible(ev.x, ev.y)) { view.burst(ev.x, ev.y, '#ff6a3a', 'Pillaged!'); view.wSound('pillage', ev.x, ev.y); await sleep(300); } if (G.city(g, ev.city).owner === humanView) W.toast('🔥 Marauders pillage ' + G.city(g, ev.city).name + '!'); }
       else if (!SL.settings.fastAI) await animateAI(ev);
       else if (n % 12 === 0) await nextFrame();
@@ -720,10 +782,23 @@
     if (pend) setTimeout(() => rewardModal(pend), 400);
     else if ((g.offers || []).some(o => o.to === p.id)) setTimeout(showOffers, 500);
     else setTimeout(flushTalk, 600);
+    const tb = G.tributeDue && G.tributeDue(g, p.id);
+    if (tb) setTimeout(() => tributeModal(tb), 800);
     if (GUI.onHumanTurn) GUI.onHumanTurn(g, p);
     if (g.turnLimit && g.turn === g.turnLimit) setTimeout(() => W.toast('⏳ Final turn!'), 900);
   }
 
+  // the Horde's envoys at the gate
+  function tributeModal(tb) {
+    const me = g.players[humanView], D = SL.INVADERS[tb.kind];
+    const answer = yes => { W.closeModal(); if (G.payTribute(g, humanView, yes)) { SL.sfx(yes ? 'coin' : 'war'); W.toast(yes ? D.icon + ' You paid ' + tb.amount + '★. The Horde will pass you by.' : D.icon + ' You refused. The Horde will come for you.'); } refresh(); };
+    W.modal(h('div', { class: 'mbox panel', style: 'text-align:center' }, h('h2', null, D.icon + ' The Khan\'s envoys'),
+      W.unitPreview('inv_khan', 'wilds', 0, 120, 110, { live: true }),
+      h('p', null, '"Pay ' + tb.amount + '★ and the Horde rides past your lands. Refuse, and we burn them."'),
+      h('div', { class: 'row', style: 'justify-content:center' },
+        h('button', { class: 'btn', onclick: () => answer(false) }, 'Refuse'),
+        h('button', { class: 'btn primary', disabled: me.stars < tb.amount, onclick: () => answer(true) }, 'Pay ★' + tb.amount))));
+  }
   // ---------------- diplomacy ----------------
   function relChip(st, pid) {
     const r = pid != null ? G.rel(g, humanView, pid) : null;

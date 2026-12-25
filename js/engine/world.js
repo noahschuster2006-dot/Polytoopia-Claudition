@@ -40,7 +40,7 @@
     koralai: 'seafarer', ilvak: 'seafarer', atlantar: 'seafarer', merrowyn: 'seafarer',
     lumeri: 'hermit', tsurai: 'hermit', brakka: 'hermit', hexmire: 'hermit', sylvanari: 'hermit', oakenkin: 'hermit',
   };
-  SL.personaOf = fid => SL.FACTION_PERSONA[fid] || 'builder';
+  SL.personaOf = fid => SL.FACTION_PERSONA[fid] || (SL.FACTIONS[fid] && SL.FACTIONS[fid].persona) || 'builder';
   SL.pickPersona = f => SL.personaOf(f.id);
 
   // ================= wonders =================
@@ -568,15 +568,27 @@
       const x = ci % w, y = (ci / w) | 0, C = SL.CAMPS[g.map.tiles[ci].camp];
       if (!G.unitAt(g, x, y)) { const u = G.spawn(g, C.guard[(G.rand(g) * C.guard.length) | 0], -1, x, y, null); u.lair = ci; }
     }
-    // a few sea serpents patrol the deep
-    const oceans = g.map.tiles.map((t, i) => t.t === 'ocean' ? i : -1).filter(i => i >= 0 && far(i % w, (i / w) | 0, 4));
-    const nSea = Math.min(4, Math.floor(oceans.length / 55));
-    for (let k = 0; k < nSea; k++) {
-      const i = oceans[(G.rand(g) * oceans.length) | 0];
-      if (G.unitAt(g, i % w, (i / w) | 0)) continue;
-      const u = G.spawn(g, G.pickSeaMonster(g), -1, i % w, (i / w) | 0, null); u.lair = i; u.leash = 4;
+    // every camp starts at tier 1 and grows every SL.CAMP_TIER_TURNS rounds
+    for (const ci of camps) { const t = g.map.tiles[ci]; t.campTier = t.campTier || 1; t.campBorn = t.campBorn != null ? t.campBorn : g.turn; }
+    // sea monsters roam the open water from the first day: more seas, more monsters
+    const wet = g.map.tiles.map((t, i) => G.isWater(t) ? i : -1).filter(i => i >= 0 && far(i % w, (i / w) | 0, 3));
+    const deep = wet.filter(i => g.map.tiles[i].t === 'ocean');
+    const nSea = wet.length < 10 ? 0 : U.clamp(Math.round(wet.length / 26), 1, 7);
+    for (let k = 0, tries = 0; k < nSea && tries < 40; tries++) {
+      const pool = deep.length > k * 6 ? deep : wet, i = pool[(G.rand(g) * pool.length) | 0];
+      if (G.unitAt(g, i % w, (i / w) | 0) || g.units.some(o => o.owner < 0 && SL.UNITS[o.type].sea && U.dist(o.x, o.y, i % w, (i / w) | 0) < 3)) continue;
+      const u = G.spawn(g, G.pickSeaMonster(g), -1, i % w, (i / w) | 0, null); u.roamer = true; k++;
     }
   };
+  // the water a sea monster can wander to: a random sea tile a few steps away
+  function roamGoal(g, u) {
+    const w = g.map.w, h = g.map.h, opts = [];
+    for (let y = Math.max(0, u.y - 7); y <= Math.min(h - 1, u.y + 7); y++) for (let x = Math.max(0, u.x - 7); x <= Math.min(w - 1, u.x + 7); x++) {
+      const d = U.dist(x, y, u.x, u.y); if (d < 3) continue;
+      const t = G.T(g, x, y); if (G.isWater(t) && !g.cities.some(c => U.dist(c.x, c.y, x, y) <= 1)) opts.push(y * w + x);
+    }
+    return opts.length ? opts[(G.rand(g) * opts.length) | 0] : null;
+  }
   G.pickSeaMonster = function (g) {
     const pool = SL.SEA_MONSTERS.filter(m => g.turn >= m[2]), tot = pool.reduce((a, m) => a + m[1], 0);
     let r = G.rand(g) * tot; for (const m of pool) { r -= m[1]; if (r <= 0) return m[0]; } return pool[0][0];
@@ -584,13 +596,14 @@
   // now and then something new rises from the deep, far from any city
   function seaRise(g) {
     const w = g.map.w, sea = g.units.filter(u => u.owner < 0 && SL.UNITS[u.type].sea).length;
-    const oceans = g.map.tiles.map((t, i) => t.t === 'ocean' ? i : -1).filter(i => i >= 0);
-    const cap = Math.min(5, Math.floor(oceans.length / 50));
-    if (sea >= cap || !oceans.length) return null;
-    for (let k = 0; k < 12; k++) {
-      const i = oceans[(G.rand(g) * oceans.length) | 0], x = i % w, y = (i / w) | 0;
-      if (G.unitAt(g, x, y) || g.cities.some(c => U.dist(c.x, c.y, x, y) <= 3) || g.units.some(u => u.owner >= 0 && U.dist(u.x, u.y, x, y) <= 2)) continue;
-      const u = G.spawn(g, G.pickSeaMonster(g), -1, x, y, null); u.lair = i; u.leash = 4;
+    const wet = g.map.tiles.map((t, i) => G.isWater(t) ? i : -1).filter(i => i >= 0);
+    const deep = wet.filter(i => g.map.tiles[i].t === 'ocean');
+    const cap = wet.length < 10 ? 0 : U.clamp(Math.round(wet.length / 22), 1, 9);
+    if (sea >= cap) return null;
+    for (let k = 0; k < 14; k++) {
+      const pool = deep.length && k < 8 ? deep : wet, i = pool[(G.rand(g) * pool.length) | 0], x = i % w, y = (i / w) | 0;
+      if (G.unitAt(g, x, y) || g.cities.some(c => U.dist(c.x, c.y, x, y) <= 2) || g.units.some(u => u.owner >= 0 && U.dist(u.x, u.y, x, y) <= 2)) continue;
+      const u = G.spawn(g, G.pickSeaMonster(g), -1, x, y, null); u.roamer = true;
       return u;
     }
     return null;
@@ -619,19 +632,36 @@
     const REC = G.REC;
     g.wildsDue = false;
     const w = g.map.w;
-    // camps call raiders every few rounds while they have room
-    if (g.turn > 2 && g.turn % 4 === 0 && !g.tameWilds) {
+    // camps grow every SL.CAMP_TIER_TURNS rounds; a tier-5 camp calls its Warlord and is maxed out
+    if (g.flags.wilds && !g.tameWilds) for (let i = 0; i < g.map.tiles.length; i++) {
+      const t = g.map.tiles[i]; if (!t.camp) continue;
+      if (t.campBorn == null) { t.campBorn = g.turn; t.campTier = 1; }
+      const tier = Math.min(5, 1 + Math.floor((g.turn - t.campBorn) / SL.CAMP_TIER_TURNS));
+      if (tier <= (t.campTier || 1)) continue;
+      t.campTier = tier;
+      const x = i % w, y = (i / w) | 0, C = G.campInfo(t);
+      for (const p of g.players) if (p.alive && G.explored(g, p.id, x, y)) G.msg(g, `${C.name} grows to tier ${tier}${tier >= 5 ? ': its Warlord takes the field!' : '.'}`, p.id);
+      yield { type: 'campUp', x, y, tier };
+      if (tier >= 5 && !t.campBoss) {
+        const pos = G.unitAt(g, x, y) ? G.freeNear(g, x, y) : [x, y];
+        if (pos) { t.campBoss = true; REC.mute++; const b = G.spawn(g, SL.campBoss(SL.campOf(t)), -1, pos[0], pos[1], null); REC.mute--; b.lair = i; b.tier = 5; b.raider = true; b.boss = true; yield { type: 'spawn', uid: b.id, x: pos[0], y: pos[1], boss: true }; }
+      }
+    }
+    // camps call raiders every few rounds while they have room: bigger camps more often, more of them, stronger
+    if (g.flags.wilds && g.turn > 2 && !g.tameWilds) {
       for (let i = 0; i < g.map.tiles.length; i++) {
         if (!g.map.tiles[i].camp) continue;
-        const C = G.campInfo(g.map.tiles[i]);
+        const C = G.campInfo(g.map.tiles[i]), tier = g.map.tiles[i].campTier || 1;
+        if (g.turn % (tier >= 5 ? 2 : tier >= 3 ? 3 : 4) !== 0) continue;
         const x = i % w, y = (i / w) | 0;
-        if (g.units.filter(u => u.owner < 0 && u.lair === i).length >= 2) continue;
+        if (g.units.filter(u => u.owner < 0 && u.lair === i && !u.boss).length >= 2 + Math.floor(tier / 2)) continue;
         const pos = G.unitAt(g, x, y) ? G.freeNear(g, x, y) : [x, y];
         if (!pos) continue;
-        const pool = C.raid.filter(r => g.turn >= r[1]);
-        // later arrivals are favoured once they unlock
+        // a grown camp can call raiders before their time
+        const pool = C.raid.filter(r => g.turn + (tier - 1) * 6 >= r[1]);
+        // later arrivals are favoured once they unlock, the more so the bigger the camp
         let type = pool[0][0];
-        for (let k = pool.length - 1; k >= 0; k--) if (k === 0 || G.rand(g) < 0.35) { type = pool[k][0]; break; }
+        for (let k = pool.length - 1; k >= 0; k--) if (k === 0 || G.rand(g) < 0.3 + tier * 0.08) { type = pool[k][0]; break; }
         let at = pos;
         if (SL.UNITS[type].water) { // sea raiders rise from water next to the camp, or a land raider comes instead
           at = null;
@@ -639,12 +669,14 @@
           if (!at) { type = pool[0][0]; at = pos; if (SL.UNITS[type].water) continue; }
         }
         REC.mute++; const nu = G.spawn(g, type, -1, at[0], at[1], null); REC.mute--;
-        nu.lair = i; nu.raider = true;
+        nu.lair = i; nu.raider = true; nu.tier = tier; nu.hp = G.stats(g, nu).maxHp;
         yield { type: 'spawn', uid: nu.id, x: at[0], y: at[1] };
       }
     }
-    if (g.turn > 4 && g.turn % 5 === 0 && !g.tameWilds) { G.REC.mute++; const nu = seaRise(g); G.REC.mute--; if (nu) yield { type: 'spawn', uid: nu.id, x: nu.x, y: nu.y }; }
-    const list = g.units.filter(u => u.owner < 0).map(u => u.id);
+    if (g.flags.wilds && g.turn > 3 && g.turn % 3 === 0 && !g.tameWilds) { G.REC.mute++; const nu = seaRise(g); G.REC.mute--; if (nu) yield { type: 'spawn', uid: nu.id, x: nu.x, y: nu.y }; }
+    // invaders (js/engine/endgame.js) land and plunder on their own plan
+    if (G.invasionRound) yield* G.invasionRound(g);
+    const list = g.units.filter(u => u.owner < 0 && !u.inv).map(u => u.id);
     for (const id of list) {
       const u = G.unit(g, id);
       if (!u || g.over) continue;
@@ -652,8 +684,14 @@
       if (u.idle) u.hp = Math.min(s0.maxHp, u.hp + 2);
       if (s0.ab.has('regen')) u.hp = Math.min(s0.maxHp, u.hp + 2);
       u.moved = u.attacked = false; u.frozen = 0;
+      // a roaming sea monster's lair is wherever it is heading
+      if (u.roamer || (SL.UNITS[u.type].sea && u.lair == null)) {
+        u.roamer = true;
+        if (u.roam == null || U.dist(u.x, u.y, u.roam % w, (u.roam / w) | 0) <= 1 || G.rand(g) < 0.08) u.roam = roamGoal(g, u);
+        u.lair = u.roam != null ? u.roam : u.y * w + u.x; u.leash = 9;
+      }
       const lx = u.lair != null ? u.lair % w : u.x, ly = u.lair != null ? (u.lair / w) | 0 : u.y;
-      const leash = u.leash != null ? u.leash : u.raider ? 6 : 3;
+      const leash = u.leash != null ? u.leash : u.raider ? 6 + (u.tier || 1) : 3;
       let acted = false;
       // 1. strike anything in reach
       let tg = wildTargets(g, u, s0).sort((a, b) => a.hp - b.hp)[0];
@@ -671,6 +709,7 @@
         const c = g.cities.filter(c => c.owner >= 0 && U.dist(c.x, c.y, lx, ly) <= leash).sort((a, b) => U.dist(a.x, a.y, uu.x, uu.y) - U.dist(b.x, b.y, uu.x, uu.y))[0];
         if (c) goal = [c.x, c.y];
       }
+      if (!goal && uu.roamer && uu.roam != null) goal = [uu.roam % w, (uu.roam / w) | 0];
       if (!goal && U.dist(uu.x, uu.y, lx, ly) > 1) goal = [lx, ly];
       if (!goal && G.rand(g) < 0.35) goal = [lx + ((G.rand(g) * 5) | 0) - 2, ly + ((G.rand(g) * 5) | 0) - 2];
       if (!goal) { uu.idle = true; continue; }
@@ -745,7 +784,7 @@
     doTileAction: (pid, x, y, id) => [pid, x, y, id], buyUpgrade: (cid, k) => [cid, k], chooseReward: (cid, k) => [cid, k], promote: (u, p) => [u.id, p],
     doUnitAction: (u, id, arg) => [u.id, id, arg == null ? null : arg], capture: u => [u.id], endTurn: () => [], buildWonder: cid => [cid],
     propose: (a, b, k, gv, ak, ex) => [a, b, k, gv || 0, ak || 0, ex || null], respond: (id, yes) => [id, !!yes], declareWar: (a, b) => [a, b], tribute: (a, b, n) => [a, b, n],
-    demand: (a, b, n) => [a, b, n],
+    demand: (a, b, n) => [a, b, n], doomsday: (pid, cid) => [pid, cid], payTribute: (pid, yes) => [pid, !!yes],
   };
   for (const name in ENC) {
     const f = G[name];

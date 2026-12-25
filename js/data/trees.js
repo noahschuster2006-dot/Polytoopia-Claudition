@@ -282,7 +282,7 @@
     prismari: [['mining', 'Shard Lances', { grant: [['spearman', 'pierce']], cls: { spearman: { atk: 0.5 } } }, 'Spearmen +0.5 attack and ignore defence bonuses.'], ['mysticism', 'Refraction', { grant: [['sig', 'splash']] }, 'Signature units splash damage onto neighbours.']],
     burrowmere: [['farming', 'Burrow Pantries', { cityPop: 1, heal: 1 }, 'Every city gains 1 population now; units heal 1 extra.'], ['tracking', 'Pebble Slings', { cls: { ranged: { atk: 0.5 } }, grant: [['ranged', 'sneak']] }, 'Ranged units +0.5 attack and ignore zones of control.']],
   };
-  SL.EXCLUSIVE2 = EX2;
+  SL.EXCLUSIVE2 = EX2; SL.EXCLUSIVE = EX;
   // drastic differences: some techs are simply not open to some factions
   function locksFor(f) {
     const L = new Set();

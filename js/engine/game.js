@@ -129,6 +129,13 @@
   G.cityName = function (g, owner) {
     const f = owner >= 0 ? G.F(g, owner) : null;
     const r = () => G.rand(g);
+    // an Other-Verse faction names its towns after the places of its story (its Variant's, when it plays as one)
+    if (f && f.cities) {
+      const sk = SL.getSkin(f.id, g.players[owner].skin), list = (sk && sk.vrow && sk.vrow.cities) ? sk.vrow.cities.concat(f.cities) : f.cities;
+      const free = list.find(n => !g.cities.some(c => c.name === n));
+      if (free) return free;
+      for (const pre of ['New ', 'Fort ', 'Outer ', 'Lower ']) { const n2 = list.map(n => pre + n).find(n => !g.cities.some(c => c.name === n)); if (n2) return n2; }
+    }
     const syl = f ? SL.NAME_SYL[f.cat] : SL.NAME_SYL.tribe;
     const seedS = f ? f.name.slice(0, 2) : '';
     for (let k = 0; k < 20; k++) {
@@ -1231,7 +1238,7 @@
     G.startTurn(g, n);
     // the Wilds act once per round, right after the first player's turn begins.
     // The UI defers this to animate it; everything else (AI sims, replays) runs it here.
-    if (newRound && g.flags && g.flags.wilds) { g.wildsDue = true; if (!(opt && opt.deferWilds)) G.runWilds(g); }
+    if (newRound && g.flags && (g.flags.wilds || g.flags.invasions)) { g.wildsDue = true; if (!(opt && opt.deferWilds)) G.runWilds(g); }
   };
   G.score = function (g, pid) {
     const p = g.players[pid];

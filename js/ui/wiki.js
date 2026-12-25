@@ -662,7 +662,8 @@
     const f = SL.FACTIONS[fid];
     if (!f) return art(H2('Unknown faction'));
     const T = SL.treeFor(fid), tr = SL.TRAITS[f.trait], wd = SL.WONDERS[fid], wb = wd && SL.WONDER_BONUS[wd.bonus];
-    const idx = SL.FACTION_LIST.indexOf(f), prev = SL.FACTION_LIST[(idx + SL.FACTION_LIST.length - 1) % SL.FACTION_LIST.length], next = SL.FACTION_LIST[(idx + 1) % SL.FACTION_LIST.length];
+    const FL = f.verse ? SL.verseFactions(f.verse) : SL.FACTION_LIST;
+    const idx = FL.indexOf(f), prev = FL[(idx + FL.length - 1) % FL.length], next = FL[(idx + 1) % FL.length];
     const style = [];
     style.push(f.ai.agg >= 0.7 ? 'aggressive' : f.ai.agg <= 0.3 ? 'peaceful' : 'measured');
     if (f.ai.naval >= 0.7) style.push('seafaring'); else if (f.ai.naval <= 0.25) style.push('land-bound');
@@ -679,7 +680,8 @@
         badge(fid, 110),
         h('div', { class: 'grow' }, H2(f.name, 'top'), h('div', { class: 'row' }, link(famName(f.cat), 'families', null, 'fam-' + f.cat), tr ? chip(tr.name, 'gold') : null, chip('Starts with ' + SL.techName(fid, f.tech))), P(h('i', null, f.lore))),
         h('div', { class: 'wk-city' }, lazy(150, 120, () => W.cityPreview(fid, 0, 150, 120, 3)))),
-      h('div', { class: 'wk-fnav' }, link('‹ ' + prev.name, 'faction', prev.id), link('All factions', 'factions'), link(next.name + ' ›', 'faction', next.id)),
+      h('div', { class: 'wk-fnav' }, link('‹ ' + prev.name, 'faction', prev.id), f.verse ? link(SL.VERSES[f.verse].name, 'verse-' + f.verse) : link('All factions', 'factions'), link(next.name + ' ›', 'faction', next.id)),
+      f.verse ? [H3('Other-Verse'), table(['', ''], [['World', link(SL.VERSES[f.verse].icon + ' ' + SL.VERSES[f.verse].name, 'verse-' + f.verse)], ['Leader', [B(f.champion.name), ' — ', (SL.CH_ROWS[fid] || [])[5] || '']], ['Variant (first win)', [B(f.variant.n), ', led by ' + f.variant.leader + ': ' + f.variant.lore]], ['Doomsday weapon', SL.DOOM_NAME[fid] || '—']], { cls: 'wk-facts' })] : null,
       H3('At a glance'),
       table(['', ''], [
         ['Family', link(famName(f.cat), 'families', null, 'fam-' + f.cat)],
@@ -715,7 +717,7 @@
       wd ? [H3('Wonder', 'wonder'), h('div', { class: 'wk-ucard' }, lazy(120, 100, () => W.canvas(120, 100, ctx => { const s = 100 / 50; SL.Art.drawLandBlock(ctx, 60, 62, s, f.biome.ground, 2); SL.Art.drawWonder(ctx, 60, 62, s, wd.shape, f.primary, f.secondary, 0); })),
         h('div', null, B(wd.name), P(wb ? B(wb.name + ': ') : null, wb ? wb.desc : ''), h('div', { class: 'dim wk-small' }, 'Build it once, in any level ' + SL.WONDER_LEVEL + '+ city, for ' + star(SL.WONDER_COST) + '. +' + SL.WONDER_SCORE + ' score. See ', link('Wonders', 'wonders'), '.')))] : null,
       H3('Skins', 'skins'),
-      h('div', { class: 'wk-skins' }, [...Array(SL.SKIN_COUNT).keys()].map(i => {
+      h('div', { class: 'wk-skins' }, SL.skinIdxFor(fid).map(i => {
         const sk = SL.getSkin(fid, i), have = P0 && P0.isUnlocked(fid, i);
         return h('div', { class: 'wk-skin r-' + sk.rarity + (have ? ' have' : '') }, portrait(uA.id, fid, i, 84), h('b', null, sk.name), h('span', { class: 'wk-rar' }, sk.rarity), h('span', { class: 'wk-small' }, SL.skinBlurb(fid, i)), h('span', { class: 'dim wk-small' }, P0 ? P0.skinRule(i) : ''), have ? h('span', { class: 'good wk-small' }, '✓ Unlocked') : null);
       })));
@@ -766,6 +768,8 @@
       UL([
         'The Wilds move once per round, right after the first player\'s turn begins. They fight every faction.',
         'Marauder camps sit next to ruins. From turn 4, every 4 turns each camp sends out a raider while it has fewer than 2 out.',
+        'Camps grow every ' + SL.CAMP_TIER_TURNS + ' turns, up to tier 5 (' + SL.CAMP_TIERS.join(', ') + '). Each tier sends tougher, more frequent raiders. At tier 5 the camp is maxed out and its Warlord rides out to lead them.',
+        'Sea monsters roam all waters, shallow and deep, wandering from place to place instead of waiting in one spot.',
         'Later raiders appear as the game goes on: tougher monsters join each camp after a certain turn (see below).',
         'Raiders pillage buildings in your territory, so keep an army near camps.',
         'Sea monsters prowl the deep ocean: serpents, giant jellyfish and giant crabs from the start, then sirens, krakens, ghost ships and finally the Leviathan as the game goes on. Every 5 rounds a new one may rise from the deep, far from any city, while the sea has room.',
@@ -779,6 +783,70 @@
       P('Slaying 8 monsters in one match earns the Monster Hunter achievement.'),
       table(['', 'Monster', ...STAT_HEAD.slice(0, 5), 'Bounty', 'Abilities'], mons.map(k => { const u = SL.UNITS[k]; return [portrait(k, 'wilds', 0, 52), { v: u.name, c: unitLink(k) }, ...statCells(u).slice(0, 5), { v: u.bounty || 2, c: star(u.bounty || 2) }, h('div', null, abChips(u.ab), u.water ? chip('Sea') : null)]; }), { sort: true }));
   });
+
+  // ================= endgame =================
+  page('invasions', 'Endgame', '⚓', 'Invasions', () => art(
+    H2('Invasions'),
+    lead('Late in a match a fleet of raiders lands at one edge of the map and plunders everything it can. Choose 0 to 3 invasions per game in Game setup (they are always off in Other-Verse).'),
+    UL([
+      'You are warned 2 turns before a fleet lands. It comes from the side of the map with the most sea.',
+      'The invaders fight every faction. Their raids burn buildings, steal stars and shrink cities.',
+      'Slay their leader and the rest lose heart and sail home the next turn. Otherwise they stay 12 turns.',
+      'Bigger, later waves bring more ships. Every invader slain pays a bounty.',
+    ]),
+    H3('The four hordes'),
+    table(['', 'Horde', 'Ship', 'How they raid', 'Leader'], SL.INVASION_KINDS.map(k => { const D = SL.INVADERS[k]; return [portrait(D.leader, 'wilds', 0, 52), B(D.icon + ' ' + D.name), SL.BOATS[D.ship].name, D.way, unitLink(D.leader)]; })),
+    H3('Invader units'),
+    table(['', 'Unit', ...STAT_HEAD.slice(0, 5), 'Abilities'], [...new Set(SL.INVASION_KINDS.flatMap(k => [...SL.INVADERS[k].units, SL.INVADERS[k].leader]))].map(k => { const u = SL.UNITS[k]; return [portrait(k, 'wilds', 0, 52), { v: u.name, c: unitLink(k) }, ...statCells(u).slice(0, 5), h('div', null, W.abChips(new Set(u.ab)))]; }))));
+
+  page('ascension', 'Endgame', '✨', 'Ascension research', () => art(
+    H2('Ascension'),
+    lead('When you have learned every technology in your faction\'s tree, four Ascension technologies open beyond it. Each costs ' + star(SL.ASC_COST) + ' plus 3★ for every city you hold.'),
+    table(['Research', 'What it does'], SL.ASCENSION.map(a => [B(a.icon + ' ' + a.name), a.desc])),
+    H3('The doomsday weapon'),
+    UL([
+      'Fire it from an enemy city\'s panel: it costs ' + star(SL.DOOM_COST) + ' and destroys the city, the units in it, and wounds units next to it.',
+      'It needs ' + SL.DOOM_RECHARGE + ' turns to recharge, and only works on factions you are at war with when Diplomacy is on.',
+      'Every faction has its own: a meteor, an orbital beam, a lightning storm, a void rift or a giant\'s foot.',
+    ]),
+    H3('Ascended Leaders'),
+    P('Ascending your Champion gives them wings, a halo and a golden glow, +8 health, +1 attack, +1 move and a new power that fits their kind:'),
+    table(['Leader kind', 'New power'], Object.entries(SL.ASC_POWER).map(([c, ab]) => [c, B(SL.ABILITIES[ab] ? SL.ABILITIES[ab].name : ab)]))));
+
+  page('deeds', 'Endgame', '🏛', 'Wonders of Deeds', () => art(
+    H2('Wonders of Deeds'),
+    lead('Besides its own wonder, every faction can raise a Wonder of Deeds for each great task it completes. The tasks are the same for everyone, but each faction builds its wonders in its own style.'),
+    UL(['Complete a task and the wonder unlocks. Build it on a free field or forest tile inside your borders for ' + star(SL.MONUMENT_COST) + '.', 'Each gives +' + SL.MONUMENT_POP + ' population to the city that owns the land, and +' + SL.MONUMENT_SCORE + ' score.', 'The research panel shows how far along every task is.']),
+    table(['Wonder', 'Task'], SL.MONUMENTS.map(m => [B(m.icon + ' ' + m.name), m.deed]))));
+
+  page('quirks', 'Endgame', '✧', 'Faction quirks', () => art(
+    H2('Faction quirks'),
+    lead('Every faction has two quirks of its own: one for a group of its units and one for its Leader.'),
+    table(['Faction', 'Unit quirk', 'Who', 'Effect', 'Leader quirk', 'Effect'], SL.FACTION_LIST.filter(f => SL.QUIRKS[f.id]).map(f => { const q = SL.QUIRKS[f.id]; return [{ v: f.name, c: link(f.name, 'faction', f.id) }, B(q[0]), SL.QUIRK_GROUP[q[1]], SL.quirkText(q[2]), B(q[3]), SL.quirkText(q[4])]; }))));
+
+  page('legarmies', 'Endgame', '🎭', 'Legendary armies', () => art(
+    H2('Legendary armies'),
+    lead('The two Legendary skins of every faction (skins 6 and 10) do more than change its look: each swaps three of its units for new ones that fit the skin, and renames one branch of its research, which costs 15% less.'),
+    table(['Faction', 'Skin', 'New units', 'Favoured research'], SL.FACTION_LIST.flatMap(f => SL.LEGENDARY_IDX.map(i => { const k = SL.skinKit(f.id, i), tr = SL.skinTree(f.id, i); return [{ v: f.name, c: link(f.name, 'faction', f.id) }, SL.getSkin(f.id, i).name, h('div', null, join(Object.values(k).map(unitLink))), SL.BRANCHES[tr.fav].name]; })))));
+
+  // ---------------- Other-Verse ----------------
+  page('otherverse', 'Other-Verse', '🌌', 'The Other-Verse', () => art(
+    H2('The Other-Verse'),
+    lead('A separate game mode of themed worlds from favourite stories. Each world has its own factions, Leaders, heroes, research names, cities and maps, and only its own factions meet there.'),
+    UL([
+      'Pick 🌌 Other-Verse on the main menu, then a world, then one of its factions. Your opponents come from the same world.',
+      'Every Leader is a famous figure of the story, with its own health, attack, defence and abilities. Each faction also has its own signature unit, building unit and super unit, played by other heroes of the story.',
+      'Endgame invasions are always off in the Other-Verse. Everything else works as in a normal game: Wonders of Deeds, Ascension research, doomsday weapons, marauder camps and the Wilds.',
+      'Skins: win once with a faction to earn its Variant, a reskin into a rival power of the same story (for example Gondor becomes Númenor and Rohan becomes the Dunlendings). Win again to earn its Legendary skin, which brings three troops of its own and renames part of its research.',
+      'Each world has its own seas: deep space in the Star Wars galaxy, toxic green in the 41st millennium and paddling-pool blue in the backyard.',
+    ]),
+    table(['World', 'Factions', 'Default map'], SL.VERSE_ORDER.map(v => [link(SL.VERSES[v].icon + ' ' + SL.VERSES[v].name, 'verse-' + v), join(SL.verseFactions(v).map(f => flink(f.id))), SL.MAP_TYPES[SL.VERSES[v].mapType].name]))));
+  for (const vid of (SL.VERSE_ORDER || [])) {
+    const V = SL.VERSES[vid];
+    page('verse-' + vid, 'Other-Verse', V.icon, V.name, () => art(
+      H2(V.icon + ' ' + V.name), lead(V.blurb),
+      table(['', 'Faction', 'Leader', 'Signature', 'Building unit', 'Super unit', 'Variant', 'Personality'], SL.verseFactions(vid).map(f => [portrait(f.champion.id, f.id, 0, 52), flink(f.id), unitLink(f.champion.id), unitLink(f.uniqueB.id), f.fbUnit ? unitLink(f.fbUnit.id) : '—', unitLink(f.superUnit.id), f.variant.n + ' (' + f.variant.leader + ')', (SL.PERSONAS[SL.personaOf(f.id)] || {}).name || '']))));
+  }
 
   page('seasons', 'World', '❄', 'Seasons & weather', () => art(
     H2('Seasons & weather'),
@@ -874,6 +942,11 @@
       'AI leaders are guarded by one or two sturdy units, avoid fights that could kill them and pull back when threatened. Your own leader goes wherever you send it.',
       'AI units judge danger before moving: they weigh the damage every enemy within reach could do to them on the tile they are about to stand on.',
     ]),
+    H3('War doctrines', 'doctrines'),
+    P('Every personality makes war its own way, drawn from real commanders, real wars and real strategy games:'),
+    table(['Personality', 'Doctrine', 'Inspired by', 'How it fights'], Object.entries(SL.AI.DOCTRINE).filter(([k]) => !['rusher', 'turtle', 'balanced'].includes(k)).map(([k, d]) => [k[0].toUpperCase() + k.slice(1), B(d.name), d.from, d.desc])),
+    H3('Plots and false friends', 'plots'),
+    P('Schemers, and now and then a dark faction without honour, may plot against a neighbour: they make peace, send gifts, offer open borders or even an alliance, while their army quietly gathers on their side of the border. When it is strong enough they break faith and strike. It is rare, so do not distrust every friend, but watch for troops massing on your border.'),
     H3('Difficulty'),
     table(['Level', 'How the AI plays'], Object.values(G.DIFFICULTY).map(d => [B(d.name), d.desc])),
     P('AI opponents never get extra stars. Winning on Crazy earns the Against All Odds achievement and a Legendary skin.')));
@@ -983,6 +1056,7 @@
       }
     } finally { indexing = false; }
     for (const f of SL.FACTION_LIST) { const tr = SL.TRAITS[f.trait]; add(f.name, 'Faction · ' + famName(f.cat), 'faction', f.id, null, f.lore + ' ' + (tr ? tr.name : ''), 4); }
+    for (const f of SL.VERSE_LIST || []) { add(f.name, 'Other-Verse · ' + SL.VERSES[f.verse].name, 'faction', f.id, null, f.lore + ' ' + f.champion.name + ' ' + f.variant.n, 4); add(f.champion.name, 'Leader · ' + f.name, 'faction', f.id, null, '', 3); }
     for (const id in SL.UNITS) {
       const u = SL.UNITS[id], f = u.faction && SL.FACTIONS[u.faction], bc = baseClassOf(u);
       add(u.name, u.wild ? 'Monster' : u.super ? 'Super unit' + (f ? ' · ' + f.name : '') : f ? (u.unique ? 'Unique unit' : 'Unit') + ' · ' + f.name : 'Unit class', 'unit', id, null, bc && !u.super ? SL.UNITS[bc].name : '', u.faction ? (u.unique || u.super ? 3 : 0) : 3);
