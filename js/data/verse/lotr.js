@@ -41,7 +41,7 @@
       B: { n: 'Boromir of Gondor', look: lk('lo_boromir', 'lo_boromir', 'lo_sword', W(C('#3a2a1e', '#5a1e1a', '#3a2a1a'), { partsN: 'lo_shield_boromir', partsB: 'lo_cape_fur' })), ab: ['rally', 'martyr'], d: 'Boromir, Captain of the White Tower. He blows the Horn of Gondor and fights on long after he should fall.' },
       S: { look: lk('lo_gandalf_w', null, 'lo_staff_white', W(ROBE('#f4f4f0'), { mount: 'steed_white', big: true })), ab: ['inspire', 'shove'], d: 'Gandalf the White on Shadowfax, lord of all horses. His light drives back the darkness.' },
       FB: { n: 'Tower Guard', look: lk('lo_citadel', 'lo_tower', 'lo_spear', W(TOWER, GSH, { big: true })), ab: ['guard', 'unyielding'], d: 'The Tower Guard of Ecthelion, the last wall before the Citadel.' },
-      CH: { look: lk('lo_aragorn_king', 'lo_king', 'lo_anduril', W(C('#141418', '#2a2c32', '#2a2420'), { hero: true, noCape: 1, partsB: 'lo_cape_black' })), ab: ['raise'], d: 'Aragorn, Isildur\'s heir, bearing Andúril, Flame of the West. He calls on the Army of the Dead.' },
+      CH: { look: lk('lo_aragorn', 'lo_elessar', 'lo_anduril', W(C('#22201e', '#80848c', '#4a3220', '#3a281a'), { hero: true, noCape: 1, noSash: 1, bootH: 4.2, skinCol: '#dcb594', partsB: 'lo_cape_strider' })), ab: ['raise'], d: 'Aragorn, son of Arathorn, Isildur\'s heir: once the Ranger Strider, now King Elessar, leading the West to the Black Gate with Andúril, the sword that was broken, reforged. He calls on the Army of the Dead.' },
     },
     variant: {
       warrior: { look: lk('lo_numenor', 'lo_numenor', 'lo_sword', W(NUM, NSH)) },
@@ -94,7 +94,7 @@
       warbeast: { look: lk('lo_troll', 'lo_troll_arm', 'lo_trollclub', TROLL), ab: ['shove'], d: 'An armoured siege troll, chained and driven at the gates.' },
       crossbowman: { look: lk('lo_harad', 'lo_harad', 'lo_bow', W(HAR, { partsN: 'lo_shield_harad' })), d: 'A Haradrim archer in red and black from the far South.' },
       ballista: { look: model('grond', { big: true }), ab: ['siege'], d: 'Grond, the Hammer of the Underworld: a wolf-headed ram with fire in its jaws.' },
-      sapper: { look: lk('lo_orc_bare', 'lo_orc', 'bomb', ORC), d: 'An orc sapper with a crude charge.' },
+      sapper: { look: lk('lo_orc_bare', 'lo_orc', 'bomb', W(ORC, { partsB: 'lo_pack_bomb' })), d: 'An orc sapper with a crude charge.' },
       assassin: { look: lk('lo_nazgul', 'lo_nazgul', 'lo_morgulblade', NAZ), ab: ['terror'], d: 'A Nazgûl, a hooded shade with a Morgul-blade.' },
       glider: { look: lk('lo_nazgul', 'lo_nazgul', 'lo_morgulblade', W(NAZ, { mount: 'fellbeast' })), ab: ['terror'], d: 'A Nazgûl on a fell beast, screaming over the battlefield.' },
       B: { look: model('mumak', { big: true }), ab: ['trample'], d: 'A Mûmak of Harad: a living siege tower with Haradrim archers in its howdah.' },
