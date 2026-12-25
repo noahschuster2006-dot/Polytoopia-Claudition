@@ -219,6 +219,12 @@
     return SL.ABILITIES[fx] ? SL.ABILITIES[fx].name : fx;
   };
   SL.QUIRK_GROUP = { all: 'every unit', melee: 'melee units', ranged: 'ranged units', mounted: 'mounted units', naval: 'boats', flyer: 'flyers', machine: 'engines and constructs', sig: 'signature units' };
+  // who a unit quirk applies to, in words: a group, or one troop type by the faction's own name for it ("Hoplites")
+  SL.quirkWho = function (fid, grp) {
+    if (SL.QUIRK_GROUP[grp]) return SL.QUIRK_GROUP[grp];
+    const t = SL.kitUnit ? SL.kitUnit(fid, grp) : grp, n = (SL.UNITS[t] && SL.UNITS[t].name) || grp;
+    return /shaman$/i.test(n) ? n + 's' : /man$/.test(n) ? n.replace(/man$/, 'men') : /ero$/.test(n) ? n.slice(0, -1) + 'i' : /(s|Chosen|folk|kin)$/.test(n) ? n : /[^aeiou]y$/.test(n) ? n.slice(0, -1) + 'ies' : n + 's';
+  };
 
   // ---------------- the Legendary skins: new units and a nudged tech tree ----------------
   // per skin theme: three classes it replaces with units of its own [class, name, stat mods, abilities, look], and its tree

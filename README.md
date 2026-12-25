@@ -1,4 +1,4 @@
-# Shardlands — v1.0 Complete Edition
+# Shardlands — v1.0.1 Complete Edition
 
 An original turn-based, low-poly 4X strategy game for the browser. Explore a fog-covered isometric world, expand from villages into cities, research techs and fight for control of land and sea.
 
@@ -26,6 +26,21 @@ The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`. Players can open 
 - **Short screens.** Menus, the top bar and the info panel rearrange for 1366×768 and 1280×800 screens with the browser bar showing.
 - **Performance mode.** On by itself on a Chromebook or any computer with four cores or 4 GB of memory or less, and switchable in Settings. While nothing moves, the map redraws 30 times a second instead of 60; mist, weather and the city hub's picture are lighter; pieces bake half the breathing steps; high-DPI screens start at one canvas pixel per screen point; and the endless pulsing glows hold still. Input brings back full speed straight away.
 - **Faster drawing for everyone.** The ground (blocks, water, borders, roads, clouds over unexplored land) is drawn once into a cached layer and reused while the camera pans within its margin; ripples, foam and glints are batched into a few draw calls; name tags, health badges and shadows are baked sprites; the sight map is worked out once a frame; and the next menu demo plays its opening turns a few milliseconds at a time. On a simulated budget Chromebook a crowded late game draws about twice as fast as before.
+
+## Bug-fix pass (v1.0.1)
+
+A full sweep of the game: engine fuzzing over 300+ simulated matches, every unit, skin, city and building drawn and checked, and every menu, faction page, leader screen, wiki page and in-game panel opened in a browser.
+
+- **Faction showcase.** The pop-up no longer breaks for the Durgrim, Faelight, Oakenkin, Prismari and Burrowmere.
+- **Research panel.** The tree no longer collapses to nothing on 1366×768 screens; the tree and the Ascension row scroll together.
+- **Banners.** Turn, invasion and event banners queue one after another instead of piling on top of each other.
+- **Turn counter.** It no longer reads 7/6 on the last turn of a timed match, and the end screen agrees.
+- **Sea monsters.** A sea monster won over by a mystic now stays in the water instead of walking ashore.
+- **Saves.** A loaded game now plays on exactly as it would have without the save (the AI weighed trades against an old war plan the save did not keep).
+- **Variant leaders.** Other-Verse variant leaders now look and fight like themselves (Professor X, Ronan, Laufey, Yondu, Red Skull, Kylo Ren, Yoda, Saruman, Thranduil, Cawl and others) instead of wearing the base leader's outfit.
+- **Projectiles.** Clockwork walkers, flame troopers, boulder hurlers, net throwers, lasso riders, mirror bearers, siege beasts, sea horrors and cannon crews now fire something that matches their weapon.
+- **Text.** No more "the The Avengers" in messages, trade lines, research text or leader dialogue; quirk lines name the troop they affect instead of "undefined"; faction pages no longer show a stray "null"; the skin count reads 10.
+- **Starting a match** closes any dialog that was still open.
 
 ## The final update (v1.0 Complete Edition)
 

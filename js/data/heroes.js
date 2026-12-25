@@ -164,7 +164,7 @@
         while (req && T.locked.has(req)) req = SL.TECHS[req].req;
         const R = SL.TECHS[req] || SL.TECHS[f.tech];
         const tid = f.id + '_fb';
-        SL.TECHS[tid] = { name: tname, tier: Math.min(5, R.tier + 1), branch: R.branch, req: req || f.tech, desc: '✦ Build the ' + bname + ' in a city to train ' + uname + 's there.', faction: f.id, building: 'fb:' + f.id };
+        SL.TECHS[tid] = { name: tname, tier: Math.min(5, R.tier + 1), branch: R.branch, req: req || f.tech, desc: SL.U.tidy('✦ Build the ' + bname + ' in a city to train ' + (/,|s$|Company$|Squad$/.test(uname) ? uname : uname + 's') + ' there.'), faction: f.id, building: 'fb:' + f.id };
         T.names[tid] = tname; T.cost[tid] = T.cost[req] || 1; T.exclusives.push(tid);
         const base = SL.UNITS[bt];
         const u = Object.assign({}, base, st, { id: f.id + '_fbu', name: uname, ab: abApply(base.ab, ch), look: Object.assign({}, base.look, look), faction: f.id, baseType: bt, unique: true, fbUnit: true, tech: tid, role });

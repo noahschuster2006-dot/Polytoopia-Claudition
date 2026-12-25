@@ -11,6 +11,9 @@
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  // faction names that begin with "The" inside a sentence: "the The Avengers" -> "the Avengers",
+  // "little The Avengers" -> "little Avengers", "peace with The Avengers" -> "peace with the Avengers"
+  U.tidy = s => typeof s !== 'string' ? s : s.replace(/\b(the|The) The (?=\S)/g, '$1 ').replace(/\blittle The /g, 'little ').replace(/([a-z,] )The (?=[A-Z])/g, '$1the ');
   U.makeRng = function (seed) { const h = { rs: seed >>> 0 || 1 }; return () => U.next(h); };
   U.randInt = (r, a, b) => a + Math.floor(r() * (b - a + 1));
   U.pick = (r, arr) => arr[Math.floor(r() * arr.length)];

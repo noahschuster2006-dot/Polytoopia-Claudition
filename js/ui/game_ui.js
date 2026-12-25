@@ -12,7 +12,7 @@
   const sleep = ms => new Promise(r => setTimeout(r, ms / (SL.settings.animSpeed || 1)));
 
   GUI.start = function (game, opts) {
-    talkQ = [];
+    talkQ = []; bannerQ.length = 0; W.closeModal(); // nothing from a menu stays open over a new match
     for (const k in shown) delete shown[k];
     g = G.migrate(game); lastOpts = opts || null;
     SL.main.setMode('game');
@@ -85,7 +85,7 @@
     const me = cur().human ? cur() : g.players[humanView];
     setStat('h-score', G.score(g, me.id), v => v.toLocaleString());
     const lim = g.turnLimit, inc = G.income(g, me.id);
-    setStat('h-turn', g.turn, v => lim ? v + '/' + lim : v);
+    setStat('h-turn', lim ? Math.min(g.turn, lim) : g.turn, v => lim ? v + '/' + lim : v); // the last turn is still turn N/N when the match ends
     setStat('h-stars', me.stars, v => v + ' <span style="font-size:12px;color:#cfe">(+' + inc + ')</span>', true);
     { const st = document.getElementById('h-stars'), links = G.tradeLinks(g, me.id), rs = [...links.keys()].reduce((a, id) => a + G.routeStars(g, G.city(g, id)), 0), bt = G.borderTrade(g, me.id);
       if (st) st.title = 'Income +' + inc + '★ a turn' + (rs ? '\nTrade routes: +' + rs + '★ (' + links.size + (links.size === 1 ? ' city' : ' cities') + ' joined to your capital)' : '\nNo trade routes yet: join cities to your capital by road, or by port once you know Sailing.') + (bt ? '\nBorder trade: +' + bt + '★ (open-borders treaties)' : ''); }
@@ -121,7 +121,19 @@
     requestAnimationFrame(tick);
   }
   function setWait(text) { const w = document.getElementById('h-wait'); if (!w) return; if (text) { w.textContent = text; w.classList.remove('hidden'); } else w.classList.add('hidden'); }
-  function banner(text, color) { const b = h('div', { class: 'turnbanner', style: color ? 'color:' + color : '' }, text); hud.append(b); setTimeout(() => b.remove(), 1700); }
+  // big centre banners play one after another (a turn banner and an invasion banner must not overlap)
+  const bannerQ = []; let bannerOn = false;
+  function banner(text, color) {
+    if (bannerQ.some(q => q[0] === text)) return;
+    bannerQ.push([text, color]); if (!bannerOn) nextBanner();
+  }
+  function nextBanner() {
+    const q = bannerQ.shift(); if (!q || !hud || !g) { bannerOn = false; bannerQ.length = 0; return; }
+    bannerOn = true;
+    const b = h('div', { class: 'turnbanner', style: q[1] ? 'color:' + q[1] : '' }, q[0]); hud.append(b);
+    const hold = bannerQ.length ? 1150 : 1700; // hurry when more are waiting
+    setTimeout(() => { b.remove(); nextBanner(); }, hold);
+  }
 
   // ---------------- selection ----------------
   GUI.onTap = function (sx, sy) {
@@ -560,11 +572,11 @@
           const t = SL.TECHS[id], owned = me.techs[id], why = G.techBlocked(g, me.id, id), avail = !owned && G.canResearch(g, me.id, id), cost = G.techCost(g, me.id, id);
           const name = (stn && !t.faction && stn.names[id]) || SL.techName(me.faction, id), units = unlocks(id);
           const cls = 'tech ' + (owned ? 'owned' : why ? 'barred' : avail ? 'avail' : 'locked') + (t.faction ? ' excl' : '');
-          row.append(h('button', { class: cls, disabled: !avail || !mine, title: why === 'locked' ? 'The ' + f.name + ' never walk this path.' : '',
+          row.append(h('button', { class: cls, disabled: !avail || !mine, title: why === 'locked' ? U.tidy('The ' + f.name + ' never walk this path.') : '',
             onclick: () => { if (G.research(g, me.id, id)) { SL.sfx('research'); W.closeModal(); W.toast('🔬 Learned ' + name); refresh(); reselect(); } else W.toast('Not enough stars'); } },
             owned ? h('span', { class: 'cost ok' }, '✔') : why ? h('span', { class: 'cost' }, '🔒') : h('span', { class: 'cost' }, '★' + cost),
             h('b', null, name), t.faction ? h('div', { class: 'excltag' }, '✦ ' + f.name + ' only') : null,
-            h('span', { class: 'dim' }, why === 'locked' ? 'Closed to the ' + f.name + '.' : t.desc),
+            h('span', { class: 'dim' }, why === 'locked' ? U.tidy('Closed to the ' + f.name + '.') : t.desc),
             units.length ? h('div', { class: 'tunits' }, units.map(u => h('span', { class: 'uchip' }, u.name))) : null));
         }
         col.append(row);
@@ -573,7 +585,7 @@
     }
     W.modal(h('div', { class: 'mbox panel wide techbox' }, h('h2', null, f.name + ' Research'),
       h('div', { class: 'techhead' }, h('span', { class: 'pill' }, '★ ' + me.stars), h('span', { class: 'pill' }, '🔬 ' + learnedN + ' / ' + visible + ' learned'), h('span', { class: 'dim' }, 'Costs rise with each city you own.')),
-      tree, ascRow(me, mine), h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn', onclick: W.closeModal }, 'Close'))));
+      h('div', { class: 'techscroll' }, tree, ascRow(me, mine)), h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn', onclick: W.closeModal }, 'Close'))));
   }
   // research past the end of the tree
   function ascRow(me, mine) {
@@ -946,7 +958,7 @@
     const rows = g.players.map(p => ({ p, s: G.score(g, p.id) })).sort((a, b) => b.s - a.s);
     W.modal(h('div', { class: 'mbox panel wide', style: 'text-align:center' },
       h('div', { class: 'logo', style: 'font-size:56px' }, won ? 'VICTORY' : 'DEFEAT'),
-      h('div', { class: 'dim' }, winner ? winner.name + ' wins ' + reason + ' on turn ' + g.turn : 'The Shardlands fall silent.'),
+      h('div', { class: 'dim' }, winner ? winner.name + ' wins ' + reason + ' on turn ' + (g.turnLimit ? Math.min(g.turn, g.turnLimit) : g.turn) : 'The Shardlands fall silent.'),
       h('table', { class: 'scoretable' }, rows.map(({ p, s }) => h('tr', { class: p === winner ? 'gold' : (p.alive ? '' : 'dim') }, h('td', null, W.unitPreview(SL.FACTIONS[p.faction].uniqueA.id, p.faction, p.skin, 40, 40, { bg: false })), h('td', null, p.name, p.human ? ' 👤' : ''), h('td', null, p.alive ? 'Alive' : 'Destroyed'), h('td', null, s.toLocaleString())))),
       feats.length ? h('div', { class: 'col featlist' }, h('h3', null, '🏅 Achievements earned'), h('div', { class: 'row', style: 'justify-content:center' }, feats.map(f => h('span', { class: 'chip feat', title: f.desc }, f.icon + ' ' + f.name + (f.first ? ' · new!' : ''))))) : null,
       unlocks.length ? h('div', { class: 'col' }, h('h2', { class: 'r-Legendary' }, '🎁 Skin Pack' + (unlocks.length > 1 ? 's' : '') + ' Unlocked!'),

@@ -643,7 +643,7 @@
     const seg = W.seg([['all', 'All']].concat(Object.entries(SL.CATEGORIES).map(([k, n]) => [k, n])), filt, v => { filt = v; fill(); });
     fill();
     return art(H2('All factions'),
-      lead(SL.FACTION_LIST.length + ' factions in four families. Each has a trait that bends the rules, a starting tech, a home biome, three unique units, three exclusive techs, a wonder and 11 skins.'),
+      lead(SL.FACTION_LIST.length + ' factions in four families. Each has a trait that bends the rules, a starting tech, a home biome, three unique units, three exclusive techs, a wonder and 10 skins.'),
       h('div', { class: 'row' }, seg, h('input', { class: 'wk-filter', placeholder: 'Filter by name or trait…', oninput: e => { q = e.target.value.toLowerCase(); fill(); } })),
       grid);
   });
@@ -822,7 +822,7 @@
   page('quirks', 'Endgame', '✧', 'Faction quirks', () => art(
     H2('Faction quirks'),
     lead('Every faction has two quirks of its own: one for a group of its units and one for its Leader.'),
-    table(['Faction', 'Unit quirk', 'Who', 'Effect', 'Leader quirk', 'Effect'], SL.FACTION_LIST.filter(f => SL.QUIRKS[f.id]).map(f => { const q = SL.QUIRKS[f.id]; return [{ v: f.name, c: link(f.name, 'faction', f.id) }, B(q[0]), SL.QUIRK_GROUP[q[1]], SL.quirkText(q[2]), B(q[3]), SL.quirkText(q[4])]; }))));
+    table(['Faction', 'Unit quirk', 'Who', 'Effect', 'Leader quirk', 'Effect'], SL.FACTION_LIST.filter(f => SL.QUIRKS[f.id]).map(f => { const q = SL.QUIRKS[f.id]; return [{ v: f.name, c: link(f.name, 'faction', f.id) }, B(q[0]), SL.quirkWho(f.id, q[1]), SL.quirkText(q[2]), B(q[3]), SL.quirkText(q[4])]; }))));
 
   page('legarmies', 'Endgame', '🎭', 'Legendary armies', () => art(
     H2('Legendary armies'),

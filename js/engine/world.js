@@ -271,7 +271,7 @@
   G.relation = function (g, of, toward) {
     const P = g.players[of], Q = g.players[toward], reasons = [];
     if (!P || !Q || of === toward) return { score: 0, tier: SL.relTier(0), reasons };
-    const add = (text, v) => { v = Math.round(v); if (v) reasons.push({ text, v }); };
+    const add = (text, v) => { v = Math.round(v); if (v) reasons.push({ text: U.tidy(text), v }); };
     const pers = (SL.AI && SL.AI.PERSONA && SL.AI.PERSONA[P.persona]) || {}, grudge = pers.grudge || 1, kind = P.persona;
     // what they remember: each wrong or favour, weighed by how grave, how often and how long ago
     for (const m of (P.mem && P.mem[toward]) || []) {

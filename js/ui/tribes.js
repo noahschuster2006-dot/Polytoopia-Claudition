@@ -80,9 +80,10 @@
 
   // ---------- the showcase pop-up ----------
   const mounted = u => u && u.look && u.look.mount;
+  // the unit type shown big in the middle: a mounted unique unit, else the faction's knight or rider
   function heroOf(f) {
-    const kit = SL.UNITS[SL.kitUnit(f.id, 'rider')], kn = SL.UNITS[SL.kitUnit(f.id, 'knight')];
-    return [f.uniqueB, f.uniqueA, kn, kit].find(mounted) || f.uniqueA;
+    const ids = [f.uniqueB && f.uniqueB.id, f.uniqueA && f.uniqueA.id, SL.kitUnit(f.id, 'knight'), SL.kitUnit(f.id, 'rider')];
+    return ids.find(id => mounted(SL.UNITS[id])) || f.uniqueA.id;
   }
   function gem(x, cx, cy, r, c1, c2, t, ph) {
     const bob = Math.sin(t * 1.4 + ph) * r * 0.18, y = cy + bob, w = r * 0.62;
@@ -100,7 +101,7 @@
   T.showcase = function (fid, opts) {
     const f = SL.FACTIONS[fid], idx = SL.FACTION_LIST.indexOf(f);
     const skin = SL.getSkin(fid, 0), hero = heroOf(f);
-    const sideA = SL.kitUnit(fid, 'archer'), sideB = hero.id === f.uniqueA.id ? f.uniqueB.id : f.uniqueA.id;
+    const sideA = SL.kitUnit(fid, 'archer'), sideB = hero === f.uniqueA.id ? f.uniqueB.id : f.uniqueA.id;
     const c1 = skin.primary, c2 = skin.secondary, glow = U.mix(c1, '#ffffff', 0.35);
     const cv = h('canvas', { class: 'scfx' });
     const close = () => { el.remove(); };
@@ -152,7 +153,7 @@
       G.forEach(([gx, gy, gr], i) => gem(x, cx + gx * S, cy + gy * S, gr * S, i % 2 ? c2 : c1, i % 2 ? c1 : c2, t, i * 1.3));
       // the three figures are baked once per animation frame and stamped (they are big, solid 3D models)
       const heroPose = (tt) => { const pose = {}, cyc = tt % 4; if (cyc < 0.6) { const k = cyc / 0.6; pose.arm = k < 0.4 ? -1.8 * (k / 0.4) : -1.8 + 3 * Math.min(1, (k - 0.4) / 0.25) * (1 - Math.max(0, (k - 0.65) / 0.35)); pose.hop = Math.sin(k * Math.PI) * 3; } return pose; };
-      stampUnit(x, cx, cy + 16 * S + Math.sin(t * 1.4) * S * 0.8, S * 1.05, { type: hero.id, faction: fid, skin, noShadow: true }, t, 32, heroPose, d);
+      stampUnit(x, cx, cy + 16 * S + Math.sin(t * 1.4) * S * 0.8, S * 1.05, { type: hero, faction: fid, skin, noShadow: true }, t, 32, heroPose, d);
       stampUnit(x, w * 0.1 + 4 * S, ht * 0.97, S * 0.62, { type: sideA, faction: fid, skin, noShadow: true }, t + 1.1, 16, null, d);
       stampUnit(x, w * 0.9 - 4 * S, ht * 0.97, S * 0.62, { type: sideB, faction: fid, skin, flip: true, noShadow: true }, t + 2.3, 16, null, d);
       requestAnimationFrame(loop);

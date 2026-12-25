@@ -100,7 +100,7 @@
     later: ['Until we meet again.', 'Farewell, {me}.', 'Go well.'],
   };
   const pickLine = (a, seed) => a[U.hash(String(seed)) % a.length];
-  const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] != null ? v[k] : k);
+  const fill = (s, v) => U.tidy(s.replace(/\{(\w+)\}/g, (_, k) => v[k] != null ? v[k] : k));
 
   LD.leaderName = fid => {
     const f = SL.FACTIONS[fid];
@@ -172,7 +172,7 @@
       meterBox.innerHTML = ''; meterBox.append(LD.meter(g, pid, me));
       chips.append(...[api.relChip(st, pid), persona ? h('span', { class: 'chip', title: persona.desc }, persona.icon + ' ' + persona.name) : null, G.bordersOpen && G.bordersOpen(g, me, pid) ? h('span', { class: 'chip', title: 'Your units may pass through each other\'s land.' }, '🚪 Open borders') : null, G.treacherous(g, pid) ? h('span', { class: 'chip bad' }, 'Treacherous') : null].filter(Boolean));
     };
-    const btn = (label, fn, cls, dis, title) => h('button', { class: 'lead-opt' + (cls ? ' ' + cls : ''), disabled: !!dis, title: title || '', onclick: fn }, label);
+    const btn = (label, fn, cls, dis, title) => h('button', { class: 'lead-opt' + (cls ? ' ' + cls : ''), disabled: !!dis, title: title || '', onclick: fn }, U.tidy(label));
     const farewell = () => btn('“' + fill(pickLine(L.later, seed()), vars) + '”', close, 'bye');
 
     // the things you can say, Civ style: a main menu and a few sub-menus
@@ -273,7 +273,7 @@
         of.kind === 'tech' && of.at ? 'They want to learn ' + tn(pid, of.at) + '.' : null,
         of.kind === 'map' ? 'You both see everything the other has explored.' : null,
         of.kind === 'borders' ? 'Your units may enter each other\'s land at peace without giving offence.' : null,
-        of.kind === 'joinwar' && g.players[of.target] ? 'You declare war on the ' + g.players[of.target].name + '.' : null,
+        of.kind === 'joinwar' && g.players[of.target] ? U.tidy('You declare war on the ' + g.players[of.target].name + '.') : null,
         of.give ? 'They add ★' + of.give + '.' : null, of.ask ? 'They ask for ★' + of.ask + '.' : null].filter(Boolean).join(' ');
       const reply = yes => {
         const r = G.respond(g, of.id, yes);
@@ -295,7 +295,7 @@
       h('div', { class: 'lead-stage' }, stage(g, q, mood, 420, 480)),
       h('div', { class: 'lead-side' },
         h('div', { class: 'lead-name' }, vars.leader),
-        h('div', { class: 'lead-title' }, 'Leader of the ', h('b', null, q.name), ' · ', f.lore ? h('span', { class: 'dim' }, f.lore.split('.')[0] + '.') : null),
+        h('div', { class: 'lead-title' }, 'Leader of the ', h('b', null, q.name.replace(/^The /, '')), ' · ', f.lore ? h('span', { class: 'dim' }, f.lore.split('.')[0] + '.') : null),
         chips, meterBox, bubble, opts)), () => { api.onClose && api.onClose(); });
   };
 })(globalThis.SL = globalThis.SL || {});

@@ -28,6 +28,7 @@
   W.feed = null; W.onMore = null; // the game sets these: where news is recorded, and how to open the log
   const NOLOG = /^(Not |All units|Could not|Save|💾|Game loaded|Code|Copied|Import|Loaded|Map saved|Place |Slot |Add at least|Click a|Progress reset|🔒|⚔ Realistic Army|Demand sent|⏳)/;
   W.toast = function (text, opt) {
+    text = SL.U.tidy(text);
     const box = document.getElementById('toasts'); if (!box) return;
     if (W.feed && !(opt && opt.nolog) && !NOLOG.test(String(text))) W.feed(String(text));
     const live = () => [...box.querySelectorAll('.toast:not(.more)')];
@@ -50,6 +51,7 @@
     }
   };
   W.confirm = function (text, yes) {
+    text = SL.U.tidy(text);
     W.modal(h('div', { class: 'mbox panel' }, h('h2', null, text), h('div', { class: 'row', style: 'justify-content:center' },
       h('button', { class: 'btn', onclick: () => W.closeModal() }, 'Cancel'),
       h('button', { class: 'btn primary', onclick: () => { W.closeModal(); yes(); } }, 'Confirm'))));

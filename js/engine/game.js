@@ -113,7 +113,7 @@
   G.isLand = t => t && (t.t === 'field' || t.t === 'forest' || t.t === 'mountain');
   G.isWater = t => t && (t.t === 'water' || t.t === 'ocean');
   G.enemy = (g, a, b) => a !== b && g.players[a].team !== g.players[b].team;
-  G.msg = (g, text, pid) => { g.log.push({ turn: g.turn, text, pid, i: g.logN = (g.logN || 0) + 1 }); if (g.log.length > 200) g.log.shift(); };
+  G.msg = (g, text, pid) => { text = U.tidy(text); g.log.push({ turn: g.turn, text, pid, i: g.logN = (g.logN || 0) + 1 }); if (g.log.length > 200) g.log.shift(); };
   G.event = (g, e) => g.events.push(e);
 
   G.makeCity = function (g, x, y, owner, capital) {
@@ -265,7 +265,7 @@
   G.canBeInWater = function (g, u, t) {
     const s = G.stats(g, u);
     if (s.ab.has('fly') || u.boat) return true;
-    if (u.owner < 0 && SL.UNITS[u.type].water) return true; // sea monsters swim the deep too
+    if (SL.UNITS[u.type].water) return true; // sea monsters swim the deep too (even one a mystic has converted)
     if (t && t.t === 'ocean') return false;
     return s.ab.has('swim') || G.trait(g, u.owner) === 'amphibious';
   };
@@ -325,7 +325,7 @@
         }
         if (t.wall != null && t.wall !== u.owner && G.isLand(t)) stop = true; // a wall halts anyone but its builder
         if (!G.explored(g, u.owner, nx, ny)) stop = true;
-        if (u.owner < 0 && SL.UNITS[u.type].water && G.isLand(t)) continue;
+        if (SL.UNITS[u.type].water && G.isLand(t)) continue; // sea creatures never leave the water, whoever commands them
         if (rem < c - 1e-9) continue;
         let nrem = rem - c;
         if (stop) nrem = 0;

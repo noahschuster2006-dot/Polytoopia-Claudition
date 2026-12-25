@@ -128,7 +128,7 @@
   // the wonder as this faction would name it: the deed's name is shared, the people's own word leads
   const MON_WORD = { tribe: '', myth: 'Sacred ', evil: 'Dread ', fantasy: 'Fabled ', marvel: '', starwars: '', lotr: '', wh40k: '', toys: '' };
   G.monName = function (g, pid, id) {
-    if (id === 'apex') { const f = SL.FACTIONS[g.players[pid].faction]; return (SL.APEX_NAME && SL.APEX_NAME[f.id]) || ('Apex of the ' + f.name); }
+    if (id === 'apex') { const f = SL.FACTIONS[g.players[pid].faction]; return (SL.APEX_NAME && SL.APEX_NAME[f.id]) || U.tidy('Apex of the ' + f.name); }
     const m = SL.MONUMENT[id], f = pid != null && pid >= 0 ? SL.FACTIONS[g.players[pid].faction] : null;
     return (f && MON_WORD[f.cat] || '') + m.name;
   };

@@ -569,6 +569,21 @@
   SL.buildVerse();
 
   // ------------------------------------------------------------------ skins: the Variant and the Legendary
+  // a Variant's leader is a different person: these dress the leader's model as them (same stats, new look)
+  const VLEAD = {
+    avengers: { weapon: 'orb', shield: false, torso: 'jack', helm: 'bald', proj: 'magic' },
+    thanosrealm: { weapon: 'hammer', helm: 'hood', tint: '#2a3a6a', pelt: false, proj: 'zap' },
+    asgard: { weapon: 'spear', helm: 'icecrown', skinCol: '#5a8ad8', armor: false, big: true },
+    guardians: { weapon: 'bow', helm: 'crest', skinCol: '#3a6ad8', back: 'quiver' },
+    latveria: { weapon: 'blaster', helm: 'officercap', skinCol: '#c8302a', robe: false, cape: false, torso: 'jack' },
+    empire: { weapon: 'saber', saber: '#ff2a2a', helm: 'darkhelm', robe: true, cape: true, proj: 'zap' },
+    rebels: { weapon: 'saber', saber: '#3aff5a', helm: 'ears', skinCol: '#7ab04a', small: true, proj: 'magic' },
+    mordor: { weapon: 'staff', shield: false, helm: 'hood', beard: true, torso: 'robecoat', robe: true, big: false, tint: '#f0f0f0' },
+    lothlorien: { weapon: 'bow', helm: 'antlers', robe: false, armor: true, back: 'quiver' },
+    imperium: { weapon: 'hammer', helm: 'hood', tint: '#a02a2a', robe: true },
+    orks: { weapon: 'spear', helm: 'beak', tusks: false, pelt: false, skinCol: '#a08a6a' },
+    chaos: { weapon: 'staff', helm: 'skull', skinCol: '#b8c0c8' },
+  };
   const baseGetSkin = SL.getSkin, VCACHE = new Map();
   SL.getSkin = function (fid, idx) {
     const f = SL.FACTIONS[fid];
@@ -581,6 +596,7 @@
       const v = f.variant;
       Object.assign(sk, { name: v.n, rarity: 'Variant', primary: v.c[0], secondary: v.c[1], skinTone: v.c[2], head: v.head, variant: v.n, vrow: v, leader: v.leader, names: {}, theme: 'variant', tag: null,
         treeColor: U.mix(f.biome.treeColor, v.c[0], 0.25), ground: U.mix(f.biome.ground, v.c[1], 0.12) });
+      if (VLEAD[fid] && f.champion) sk.unitLook = { [f.champion.id]: VLEAD[fid] };
     }
     if (idx === 5) {
       const L = f.legendary;

@@ -60,7 +60,7 @@
         h('button', { class: 'btn', onclick: () => M.help() }, '❓ How to Play'),
         SL.Wiki ? h('button', { class: 'btn', title: 'Every rule, unit, tech and faction (W)', onclick: () => SL.Wiki.open() }, '📖 Game Wiki') : null,
       ),
-      h('div', { class: 'version' }, 'Shardlands v1.0 · Complete Edition · an original strategy game')));
+      h('div', { class: 'version' }, 'Shardlands v1.0.1 · Complete Edition · an original strategy game')));
   };
 
   function page(title, back, ...body) {
@@ -233,18 +233,18 @@
       left.append(W.skinScene(fid, skin, 300, 220), h('h2', null, f.name), factionSummary(f));
       const ucard = (u, note) => h('div', { class: 'ucard' }, W.unitPreview(u.id, fid, skin, 84, 84),
         h('div', { class: 'col', style: 'gap:2px' }, h('b', null, u.name, ' ', h('span', { class: 'dim', style: 'font-weight:400;font-size:12px' }, note)), W.unitStatLine(u), h('div', null, W.abChips(u.ab))));
-      right.append(h('h3', null, 'Unique units'),
+      right.append(...[h('h3', null, 'Unique units'),
         ucard(f.uniqueA, 'replaces ' + SL.UNITS[f.uniqueA.replaces].name),
         ucard(f.uniqueB, 'needs ' + SL.techName(f.id, f.uniqueB.tech)),
         ucard(f.superUnit, 'super unit · city level 5 reward'),
         f.champion ? ucard(f.champion, 'leader · oath: ' + SL.oathOf(fid).text) : null,
         SL.AI && SL.AI.DOCTRINE[SL.personaOf(fid)] ? h('div', { class: 'quirks' }, h('div', null, h('b', null, '⚔ War doctrine: ' + SL.AI.DOCTRINE[SL.personaOf(fid)].name), ' — ' + SL.AI.DOCTRINE[SL.personaOf(fid)].desc)) : null,
         SL.QUIRKS[fid] ? h('div', { class: 'quirks' }, h('h3', null, 'Quirks'),
-          h('div', null, h('b', null, SL.QUIRKS[fid][0]), ' — ' + SL.QUIRK_GROUP[SL.QUIRKS[fid][1]] + ': ' + SL.quirkText(SL.QUIRKS[fid][2])),
+          h('div', null, h('b', null, SL.QUIRKS[fid][0]), ' — ' + SL.quirkWho(fid, SL.QUIRKS[fid][1]) + ': ' + SL.quirkText(SL.QUIRKS[fid][2])),
           h('div', null, h('b', null, SL.QUIRKS[fid][3]), ' — the Leader: ' + SL.quirkText(SL.QUIRKS[fid][4]))) : null,
         h('h3', null, 'Full roster'),
         h('div', { class: 'row' }, SL.rosterFor(fid).map(t => h('div', { class: 'col', style: 'align-items:center;gap:0;width:76px', title: SL.UNITS[t].name }, W.unitPreview(t, fid, skin, 70, 64), h('span', { style: 'font-size:11px;text-align:center' }, SL.skinUnitName(t, fid, skin))))),
-        h('h3', null, 'Skin packs'));
+        h('h3', null, 'Skin packs')].filter(Boolean));
       const sk = h('div', { class: 'skins' });
       for (const i of SL.skinIdxFor(fid)) {
         const s = SL.getSkin(fid, i), un = P.isUnlocked(fid, i);
@@ -255,7 +255,7 @@
       const kit = SL.LEGENDARY_IDX.includes(skin) && SL.skinKit ? SL.skinKit(fid, skin) : null, stree = kit ? SL.skinTree(fid, skin) : null;
       const kitBox = kit ? h('div', { class: 'skinkit' }, h('b', null, '✦ Legendary army: '), 'this skin swaps in three units of its own and renames its ' + SL.BRANCHES[stree.fav].name + ' research (15% cheaper).',
         h('div', { class: 'row' }, Object.values(kit).map(u => h('div', { class: 'col', style: 'align-items:center;gap:0;width:96px', title: SL.UNITS[u].name + ' (replaces the ' + SL.UNITS[SL.UNITS[u].baseType].name + ')' }, W.unitPreview(u, fid, skin, 80, 72), h('span', { style: 'font-size:11px;text-align:center' }, SL.UNITS[u].name), h('span', { class: 'dim', style: 'font-size:10px' }, 'for ' + SL.UNITS[SL.UNITS[u].baseType].name))))) : null;
-      right.append(sk, h('div', { class: 'skinblurb' }, h('b', null, SL.getSkin(fid, skin).name + ': '), SL.skinBlurb(fid, skin)), kitBox, h('div', { class: 'dim', style: 'font-size:12px' }, 'Skins 1–4: win matches with ' + f.name + '. Skins 6–8: earn achievements while playing ' + f.name + '. Legendary: ' + P.legendaryRule + ' Legendary homage: ' + P.legendary2Rule + ' Previewing locked skins is always free.'),
+      right.append(...[sk, h('div', { class: 'skinblurb' }, h('b', null, SL.getSkin(fid, skin).name + ': '), SL.skinBlurb(fid, skin)), kitBox].filter(Boolean), h('div', { class: 'dim', style: 'font-size:12px' }, 'Skins 1–4: win matches with ' + f.name + '. Skins 6–8: earn achievements while playing ' + f.name + '. Legendary: ' + P.legendaryRule + ' Legendary homage: ' + P.legendary2Rule + ' Previewing locked skins is always free.'),
         h('h3', null, 'Wonder'), h('div', { class: 'row' }, W.canvas(90, 90, (ctx, w2, h2) => { SL.Art.drawWonder(ctx, w2 / 2, h2 * 0.85, 1.7, wd.shape, f.primary, f.secondary, performance.now() / 1000); }, true), h('div', { class: 'col', style: 'gap:2px' }, h('b', { class: 'gold' }, '✦ ' + wd.name), h('span', null, SL.WONDER_BONUS[wd.bonus].name + ': ' + SL.WONDER_BONUS[wd.bonus].desc), h('span', { class: 'dim', style: 'font-size:12px' }, 'Build once in a level ' + SL.WONDER_LEVEL + '+ city for ★' + SL.WONDER_COST + '. Worth +' + SL.WONDER_SCORE + ' score. Whoever holds the city enjoys the bonus.'))));
     };
     render();
@@ -274,7 +274,7 @@
         W.unitPreview(f.uniqueA.id, f.id, bestSkin(f.id), 140, 96),
         h('div', { class: 'nm' }, f.name), h('div', { class: 'bar' }, h('i', { style: `width:${n / SL.SKIN_COUNT * 100}%` })), h('div', { class: 'tr' }, n, '/' + SL.SKIN_COUNT + ' · ', h('span', { class: 'r-Legendary' }, f.legendary.name))));
     }
-    W.show(page('Skin Collection — ' + have + ' / ' + total, M.main, h('div', { class: 'dim' }, 'Every faction has 11 looks: the default, 8 themed skins and 2 Legendary skins with extra detail, glowing auras and particle effects. Win matches to earn skins for the faction you played; earn achievements to unlock the second set. Hard and Crazy wins also drop a bonus pack for a random faction. The Daily Spin on the main menu also gives one free skin from any faction every day.'), grid));
+    W.show(page('Skin Collection — ' + have + ' / ' + total, M.main, h('div', { class: 'dim' }, 'Every faction has 10 looks: the default, 7 themed skins and 2 Legendary skins with extra detail, glowing auras and particle effects. Win matches to earn skins for the faction you played; earn achievements to unlock the second set. Hard and Crazy wins also drop a bonus pack for a random faction. The Daily Spin on the main menu also gives one free skin from any faction every day.'), grid));
   };
 
   // ---------- records ----------

@@ -702,8 +702,9 @@
 
   AI.turn = function* (g, pid) {
     const smart = skillOf(g, pid).smart;
+    resetPlan(g, pid); // weigh this turn's deals against this turn's war plan (a loaded save has no older one)
     for (const ev of diplomacy(g, pid)) yield ev;
-    resetPlan(g, pid);
+    resetPlan(g, pid); // and plan again, now that wars may have begun or ended
     // city rewards
     for (const c of g.cities) if (c.owner === pid) while (c.pending.length) { const k = pickReward(g, c, pid); G.chooseReward(g, c.id, k); yield { type: 'reward', city: c.id, key: k }; }
     // units: capturers first, then ranged, then others

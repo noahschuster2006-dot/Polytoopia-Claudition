@@ -181,7 +181,7 @@
   A.resolve = function (type, fid, skin) {
     const def = SL.UNITS[type]; let f = SL.FACTIONS[fid];
     skin = skin || SL.getSkin(fid, 0);
-    const look = Object.assign({}, def.look || {});
+    const look = Object.assign({}, def.look || {}, (skin.unitLook && skin.unitLook[type]) || null); // a skin may redress one unit (a Variant's leader)
     const deco = new Set(skin.deco || []);
     // a themed skin dresses everyone in its own headgear, unless the people's heads are their own (beaks, ears, skulls...)
     if (skin.head && !SPECIES.has(f.head) && f.head !== skin.head) f = Object.assign(Object.create(f), { head: skin.head });
@@ -1178,7 +1178,8 @@
   // what a unit shoots, for projectile animations
   const PERSONAL = new Set(['arrow', 'dart', 'bullet', 'stone', 'javelin', 'magic', 'zap', 'thorn']), SIEGE = new Set(['rock', 'ball', 'shell', 'bombshell']);
   A.projectileFor = function (type, fid, skin, boat) {
-    const d0 = SL.UNITS[type]; if (d0 && d0.proj && !boat) return d0.proj;
+    const ul = skin && skin.unitLook && skin.unitLook[type]; if (ul && ul.proj && !boat) return ul.proj; // a redressed unit shoots its own way
+    const d0 = SL.UNITS[type]; if (d0 && d0.proj && !boat && !ul) return d0.proj;
     const k = baseProjectile(type, fid, skin, boat);
     if (!skin || boat) return k;
     if (skin.proj && PERSONAL.has(k)) return skin.proj;
@@ -1189,10 +1190,17 @@
     if (boat) return boat === 'mortar' ? 'shell' : boat === 'skiff' ? 'arrow' : 'ball';
     const L = A.resolve(type, fid, skin);
     if (L.body === 'machine' && L.weapon === 'ballista') return 'arrow';
-    if (L.body === 'machine') return L.kind === 'cannon' ? 'ball' : L.kind === 'mortar' ? 'shell' : 'rock';
+    if (L.body === 'machine') return L.kind === 'cannon' || L.weapon === 'cannon' ? 'ball' : L.kind === 'mortar' || L.weapon === 'mortar' ? 'shell' : 'rock';
     if (L.body === 'dragon') return 'fire';
-    if (L.body === 'spirit' || L.body === 'golem') return 'magic';
+    if (L.body === 'spirit' || L.body === 'golem' || L.body === 'serpent') return 'magic';
     const w = L.weapon;
+    if (w === 'catapult') return L.kind === 'tank' ? 'shell' : 'rock'; // siege beasts and engines lob rocks
+    if (L.body === 'construct') return 'zap'; // clockwork walkers crackle
+    if (w === 'flamer') return 'fire';
+    if (w === 'boulder' || w === 'pole') return w === 'boulder' ? 'rock' : 'stone';
+    if (w === 'net' || w === 'lasso') return 'web';
+    if (w === 'mirror' || w === 'hammer' || w === 'saber') return 'zap'; // sunlight, thunder, the Force
+    if (w === 'censer' || w === 'cauldron' || w === 'sword') return 'magic';
     if (w === 'bow' || w === 'crossbow') return 'arrow';
     if (w === 'blowgun') return 'dart';
     if (w === 'musket' || w === 'rifle') return 'bullet';
