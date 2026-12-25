@@ -1299,7 +1299,7 @@
         ctx.save(); ctx.translate(seat.saddleX, seat.saddleY + 9 + Math.sin(POSE.gaitPh * 2) * POSE.gaitAmp * 1.2); ctx.scale(0.85, 0.85);
         const wa = POSE.walkAmp; POSE.walkAmp = 0;
         humanoid(ctx, L, true); POSE.walkAmp = wa; ctx.restore();
-        if (vm && vm.front) A.vdraw(ctx, L, vm.front, 'all'); // the mount's parts in front of the rider (handlebars, cockpit glass)
+        if (vm && vm.front) { const k = vm.sc || 1; ctx.save(); if (k !== 1) ctx.scale(k, k); A.vdraw(ctx, L, vm.front, 'all'); ctx.restore(); } // the mount's parts in front of the rider (handlebars, cockpit glass), at the mount's scale
       } else {
         if (L.body === 'giant') { /* giant uses humanoid scaled */ }
         humanoid(ctx, L, false);
