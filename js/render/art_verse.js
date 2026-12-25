@@ -171,4 +171,33 @@
     if (k !== 1) ctx.restore();
     return { saddleX: m.seat[0] * k, saddleY: m.seat[1] * k };
   };
+  // a four-legged hunting beast for the worlds' wolves, wargs and hounds (shared so every world can kennel its own):
+  // o.s scale, o.c fur, o.c2 belly and muzzle, o.hunch (chest higher than the rump), o.leg height, o.snout length,
+  // o.ears 'point' | 'flop' | 'none', o.mane, o.tail 'bush' | 'thin', o.collar, o.spines, o.horns, o.eye, o.fang,
+  // o.coat (items worn over the body, drawn before the head), o.extra (items drawn last)
+  A.vhound = function (o) {
+    o = o || {}; const s = o.s || 1, c = o.c || '#6a6a70', c2 = o.c2 || c + '+1', S = v => v * s, sn = o.snout || 2.6;
+    const rh = S(o.leg || 5), fh = rh + S(o.hunch || 0), hf = 6.2 + (o.hunch || 0) * 0.2, nose = hf + 1.6 + sn;
+    const leg = (f, l, cc, h) => [['b', S(f), S(l), 0, S(1.6), S(1.5), h, cc], ['b', S(f + 0.3), S(l), 0, S(2), S(1.7), S(0.8), cc + '-1']];
+    const out = [['@L', [...leg(3.6, -1.7, c + '-1', fh), ...leg(-3.6, 1.7, c, rh)]], ['@R', [...leg(3.6, 1.7, c, fh), ...leg(-3.6, -1.7, c + '-1', rh)]]];
+    if (o.tail === 'bush') out.push(['l', S(-4.6), 0, rh + S(2.8), S(-8.4), 0, rh + S(1.2), c, S(1.8)], ['l', S(-7.4), 0, rh + S(1.5), S(-8.8), 0, rh + S(0.8), c2, S(1.2)]);
+    else if (o.tail !== 'none') out.push(['l', S(-4.6), 0, rh + S(3), S(-7.4), 0, rh + S(4.4), c, S(0.7)], ['l', S(-7.4), 0, rh + S(4.4), S(-8.6), 0, rh + S(3.4), c, S(0.6)]);
+    out.push(['b', S(-2.2), 0, rh, S(5.6), S(4.2), S(3.6), c], ['b', S(2.4), 0, fh - S(0.4), S(5), S(4.8), S(4.4), c], ['b', S(0.4), 0, rh - S(0.2), S(7), S(3.4), S(1), c2]);
+    if (o.coat) out.push(...o.coat);
+    out.push(['b', S(4.8), 0, fh + S(2.4), S(2.6), S(3.4), S(3.4), c], ['b', S(hf), 0, fh + S(4), S(3.2), S(3.6), S(3), c],
+      ['b', S(hf + 1.6 + sn / 2), 0, fh + S(4.1), S(sn), S(2.2), S(1.8), c2], ['F', S(nose), S(-0.6), S(0.6), fh + S(5.1), fh + S(5.9), '#1a1414'],
+      ['F', S(nose), S(-0.9), S(0.9), fh + S(4.1), fh + S(4.5), '#2a1414'],
+      ['*c', S(hf + 1.62), S(-1.1), fh + S(6.3), S(0.35), o.eye || '#e8c040'], ['*c', S(hf + 1.62), S(1.1), fh + S(6.3), S(0.35), o.eye || '#e8c040']);
+    if (o.fang) out.push(['l', S(nose - 0.4), S(-0.6), fh + S(4.2), S(nose - 0.4), S(-0.6), fh + S(3.4), '#efe6cf', S(0.4)], ['l', S(nose - 0.4), S(0.6), fh + S(4.2), S(nose - 0.4), S(0.6), fh + S(3.4), '#efe6cf', S(0.4)]);
+    if (o.mane) out.push(['b', S(3.8), 0, fh + S(1.6), S(3.6), S(5.2), S(4.6), o.mane], ['b', S(1.4), 0, fh + S(3.6), S(3), S(4), S(1.2), o.mane]);
+    if (o.collar) out.push(['b', S(4.9), 0, fh + S(3.4), S(2.8), S(3.6), S(0.9), o.collar], ['y', S(5.4), S(1.9), fh + S(3.6), S(0.5), S(0.5), S(0.7), o.collar + '+2']);
+    if (o.spines) for (const f of [-3.4, -1.8, -0.2, 1.4, 3]) out.push(['y', S(f), 0, (f > 0 ? fh + S(4) : rh + S(3.6)), S(1), S(1), S(1.8), o.spines]);
+    if (o.horns) out.push(...[-1, 1].flatMap(sg => [['l', S(hf), S(sg * 1.2), fh + S(7), S(hf - 1.6), S(sg * 2.4), fh + S(9.4), o.horns, S(0.9)], ['l', S(hf - 1.6), S(sg * 2.4), fh + S(9.4), S(hf - 0.6), S(sg * 2.8), fh + S(10.6), o.horns, S(0.6)]]));
+    if (o.ears === 'flop') out.push(['B', S(hf - 0.6), S(1.95), fh + S(5), S(1.3), S(0.4), S(2), c + '-1']);
+    else if (o.ears !== 'none') out.push(['Y', S(hf - 0.6), S(1.1), fh + S(7), S(1.1), S(0.9), S(1.8), c]);
+    if (o.extra) out.push(...o.extra);
+    return out;
+  };
+  // a pack of the same beast spread over the tile, the far one first: offs [[f, l], ...]
+  A.vpack = (items, offs) => offs.slice().sort((a, b) => a[1] - b[1]).map(([f, l]) => ['@', f, l, 0, items]);
 })(globalThis.SL = globalThis.SL || {});

@@ -27,6 +27,17 @@ The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`. Players can open 
 - **Performance mode.** On by itself on a Chromebook or any computer with four cores or 4 GB of memory or less, and switchable in Settings. While nothing moves, the map redraws 30 times a second instead of 60; mist, weather and the city hub's picture are lighter; pieces bake half the breathing steps; high-DPI screens start at one canvas pixel per screen point; and the endless pulsing glows hold still. Input brings back full speed straight away.
 - **Faster drawing for everyone.** The ground (blocks, water, borders, roads, clouds over unexplored land) is drawn once into a cached layer and reused while the camera pans within its margin; ripples, foam and glints are batched into a few draw calls; name tags, health badges and shadows are baked sprites; the sight map is worked out once a frame; and the next menu demo plays its opening turns a few milliseconds at a time. On a simulated budget Chromebook a crowded late game draws about twice as fast as before.
 
+## Other-Verse remake (v1.1)
+
+Every Other-Verse faction was rebuilt from reference images of the films, shows, games and tabletop armies it comes from: each unit's look, moveset and playstyle, and the same for its variant army.
+
+- **Marvel.** The Avengers, Thanos's forces, Asgard, the Guardians and Latveria, with Doctor Strange and Black Panther among the new designs. The Ravagers were rebuilt from the films: Yondu is the only blue one, and the rest of the crew are human.
+- **Middle-earth.** Gondor, Mordor, Erebor, Lothlórien and Rohan in their film armour; Aragorn has his long dark hair, short beard, White Tree surcoat over mail, and Andúril.
+- **Star Wars, the 41st Millennium and the Toy Soldiers** were all redesigned from references in the same way, including Captain Phasma, Anakin Skywalker, Grogu in his floating pram and the Razor Crest.
+- **Variants.** Each variant army has its own abilities, its own range for every troop and a description for every unit. Faction pages show the variant troops when the Variant skin is selected, and the wiki lists every faction's variant army.
+- **No base-game look-alikes.** No Other-Verse unit is drawn as a base-game beast any more: Fenris, Cosmo the Spacedog, the Frost Wyrm, Isengard's wargs, the Dunland wolfhounds, the Iron Hills war-goats, the Great Stag, the Great Elk, the Kalamandra, the Flesh Hounds of Khorne and the Clawed Fiend all have models of their own. The Tyranid Biovore (a knuckle-walker with a spore sac) and Exocrine (six legs and a living plasma cannon) were rebuilt so they no longer look like a hippo. The Frost Beast, the war boar, the Great Stag and the Great Elk were reworked so they cannot be mistaken for the base game's crystal beast, boar, stag and elk. The Deffkilla Wartrike rides a warbike instead of a boar.
+- **Fixes.** A unit won over by a mystic no longer keeps more health than its new owner allows. Sea monsters no longer walk ashore after a kill or get dragged onto land. Legendary troops that fire a special shot keep their own look.
+
 ## Bug-fix pass (v1.0.1)
 
 A full sweep of the game: engine fuzzing over 300+ simulated matches, every unit, skin, city and building drawn and checked, and every menu, faction page, leader screen, wiki page and in-game panel opened in a browser.

@@ -465,6 +465,7 @@
       res.converted = true; g.players[a.owner].stats.converts = (g.players[a.owner].stats.converts || 0) + 1;
       d.owner = a.owner; d.home = null; d.moved = d.attacked = true;
       if (G.trait(g, a.owner) === 'zealots') d.hp = G.stats(g, d).maxHp;
+      else d.hp = Math.min(d.hp, G.stats(g, d).maxHp); // the old owner's hp boosts stay behind
       G.msg(g, `${as.name} converted an enemy ${G.stats(g, d).name}!`, a.owner);
       return res;
     }
@@ -500,7 +501,7 @@
       // melee advance
       const t = G.T(g, dx, dy);
       if (as.rng === 1 && !G.unitAt(g, dx, dy) && !as.ab.has('stiff')) {
-        const ok = (a.boat ? G.isWater(t) : (G.isLand(t) || G.canBeInWater(g, a, t)));
+        const ok = (a.boat ? G.isWater(t) : (G.isLand(t) ? !SL.UNITS[a.type].water : G.canBeInWater(g, a, t))); // sea beasts stay in the water
         if (ok && (t.t !== 'mountain' || G.canClimb(g, a.owner))) { a.x = dx; a.y = dy; G.reveal(g, a.owner, dx, dy, G.stats(g, a).vision); res.advanced = true; }
       }
       if (as.ab.has('persist')) a.attacked = false;
@@ -516,7 +517,7 @@
     if (push) {
       const sx = Math.sign(d.x - a.x) * push, sy = Math.sign(d.y - a.y) * push, nx = d.x + sx, ny = d.y + sy, nt = G.T(g, nx, ny);
       const fits = nt && !G.unitAt(g, nx, ny) && !(nx === a.x && ny === a.y) &&
-        (d.boat ? G.isWater(nt) : (G.isLand(nt) ? (nt.t !== 'mountain' || d.owner < 0 || G.canClimb(g, d.owner)) : G.canBeInWater(g, d, nt)));
+        (d.boat ? G.isWater(nt) : (G.isLand(nt) ? (!SL.UNITS[d.type].sea && (nt.t !== 'mountain' || d.owner < 0 || G.canClimb(g, d.owner))) : G.canBeInWater(g, d, nt))); // sea beasts are never dragged ashore
       if (fits) { res.pushed = { id: d.id, fx: d.x, fy: d.y, x: nx, y: ny, hook: push < 0 }; d.x = nx; d.y = ny; }
     }
     return res;

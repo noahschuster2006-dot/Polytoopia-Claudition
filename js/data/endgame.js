@@ -308,7 +308,7 @@
       const base = SL.UNITS[SL.kitUnit(fid, e.cls)] || SL.UNITS[e.cls], id = fid + '_L' + idx + '_' + e.cls;
       const def = Object.assign({}, base, { id, name: e.name, baseType: e.cls, faction: fid, skinUnit: idx, unique: false, cost: (base.cost || 2) + 1,
         hp: base.hp + (e.mods.hp || 0), atk: base.atk + (e.mods.atk || 0), def: base.def + (e.mods.def || 0), mv: base.mv + (e.mods.mv || 0), rng: base.rng >= 2 ? base.rng + (e.mods.rng || 0) : base.rng,
-        ab: [...new Set([...(base.ab || []), ...e.ab])], look: Object.assign({}, base.look || {}, e.look.proj ? {} : e.look) });
+        ab: [...new Set([...(base.ab || []), ...e.ab])], look: Object.assign({}, base.look || {}, Object.fromEntries(Object.entries(e.look).filter(([k]) => k !== 'proj'))) });
       if (e.look.proj) def.proj = e.look.proj;
       SL.UNITS[id] = def; out[e.cls] = id;
     }

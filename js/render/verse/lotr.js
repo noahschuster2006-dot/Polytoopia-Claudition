@@ -254,8 +254,12 @@
   MT.ram = goat('#d8d0c0', '#a89870', '#2a4a8a');
   MT.warboar = { sc: 1.2, seat: [-0.6, -11], items: [['@L', [['b', 3, -1.8, 0, 1.6, 1.6, 4.4, '#4a3428'], ['b', -3.4, 1.8, 0, 1.6, 1.6, 4.4, '#4a3428']]], ['@R', [['b', 3, 1.8, 0, 1.6, 1.6, 4.4, '#5a4030'], ['b', -3.4, -1.8, 0, 1.6, 1.6, 4.4, '#5a4030']]],
     ['b', 0, 0, 4.2, 11, 6, 5.4, '#5a4030'], ['b', 6.4, 0, 5, 3, 4.4, 4, '#5a4030'], ['b', 8.2, 0, 5.4, 1, 2.4, 2, '#7a5a48'], ['l', 7.6, -1.6, 6, 9, -2.2, 8.4, '#efe6cf', 1], ['l', 7.6, 1.6, 6, 9, 2.2, 8.4, '#efe6cf', 1],
-    ['b', -0.6, 0, 8.4, 9, 6.6, 1.8, '#5e6268'], ['b', 6, 0, 8.6, 2.4, 4.6, 1, '#5e6268'], ['y', 0, 0, 10.2, 1.4, 1.4, 1.6, '#7a2a1a'], ['O', 2.22, 7.4, 7.6, 0.3, 0.3, '#111']] };
+    ['B', -0.6, 3.15, 4.4, 9, 0.3, 4, '#7a2a1a'], ['S', 3.32, -5.1, 3.9, 4.4, 5, '#c8a040'],
+    ['b', -0.6, 0, 8.4, 9, 6.6, 1.8, '#5e6268'], ...[-3.4, 0, 3.4].flatMap(f => [['y', f - 0.6, -2.2, 10.2, 0.7, 0.7, 1.3, '#a8aeb6'], ['y', f - 0.6, 2.2, 10.2, 0.7, 0.7, 1.3, '#a8aeb6']]),
+    ['b', 6.4, 0, 8.6, 3.2, 4.8, 1.2, '#5e6268'], ['F', 8.02, -1.8, 1.8, 6.4, 9, '#5e6268'], ['y', 7, 0, 9.8, 0.9, 0.9, 2, '#a8aeb6'], ['y', 0, 0, 10.2, 1.4, 1.4, 1.6, '#7a2a1a'], ['O', 2.22, 7.4, 7.6, 0.3, 0.3, '#111']] };
   MD.warboar = { sc: 1.35, items: MT.warboar.items };
+  // a herd of the Iron Hills' war-goats, two great beasts in red barding
+  MD.lo_goatherd = { sc: 1.15, big: true, items: A.vpack(MT.wargoat.items, [[3.4, -3.4], [-3.4, 3.4]]) };
   MD.dwarfballista = { sc: 1.3, items: [['b', 0, 0, 0, 8, 6, 1.4, '#4a3a2a'], ['C', 0, 0, 1.4, 1.6, 3, '#5e6268'], ['b', 1, 0, 4.4, 8, 2, 1.6, '#5a3a1a'], ['b', 3.6, 0, 5, 1, 9, 1, '#6e7278'], ['l', 3.6, -4.4, 5.6, -2, 0, 6, '#e8e4d8', 0.4], ['l', 3.6, 4.4, 5.6, -2, 0, 6, '#e8e4d8', 0.4], ['b', 5, 0, 6.2, 7, 0.8, 0.8, '#c8b890'], ['y', 8.6, 0, 6, 1.2, 1, 1.6, '#6e7278']] };
   MD.spinbolt = { sc: 1.3, items: MD.dwarfballista.items.concat([['C', 6, 0, 6.2, 1.4, 0.4, '#7a2a1a'], ['b', 6, 0, 6.4, 0.4, 3.2, 0.3, '#a8aeb6']]) };
   MD.dwarfcat = catapult('#5a3a1a', [['b', -2, 0, 2.2, 4, 5, 1.4, '#6e7278']]);
@@ -301,8 +305,19 @@
   const elkBody = steed('#8a6a42', '#5a4028', { saddle: '#5a1a2a' }).items.filter(it => !(it[0] === 'b' && it[3] === 18.2));
   MT.elk = { sc: 1, seat: [-1.2, -16], items: elkBody.concat(antlers('#d8c8a0', 1)) };
   MT.greatelk = { sc: 1.2, seat: [-1.2, -16], items: elkBody.map(it => it[6] === '#8a6a42' ? it.slice(0, 6).concat(['#9a7a50'], it.slice(7)) : it).concat(antlers('#e8dcb8', 1.3)) };
+  // the great stag of the Golden Wood and Thranduil's great elk, running free of rider and saddle
+  const unsaddled = items => items.filter(it => !(it[0] === 'b' && it[1] === -1.5 && it[3] === 12));
+  // both go to war in elven barding: the stag in the green and gold of the Galadhrim, the elk in Mirkwood's crimson and silver
+  const earless = items => items.filter(it => !(it[0] === 'b' && it[3] === 18.2));
+  const leafCrown = c => [['b', 9.6, 0, 18.2, 3.6, 3.8, 0.6, c], ...[-1.4, 0, 1.4].map(l => ['y', 11, l, 18.8, 0.7, 0.7, 1.2, c])];
+  MD.lo_stag = { sc: 1.25, big: true, items: unsaddled(earless(steed('#c8a462', '#e8d8b0', { cloth: '#3e5a3a', trim: '#c8a050', chanfron: '#c8a050' }).items)).concat(antlers('#f0e8d0', 1.15), leafCrown('#e8c870')) };
+  MD.lo_greatelk = { sc: 1.3, big: true, items: unsaddled(earless(steed('#9a7a50', '#5a4028', { cloth: '#5a1a2a', trim: '#c0c4cc', chanfron: '#c0c4cc' }).items)).concat(antlers('#e8dcb8', 1.35)) };
   MD.elfbolt = boltThrower('#d8d0b8', '#c8a050');
   MD.mirkbolt = boltThrower('#6a5a32', '#a89a4a');
+
+  // Isengard's wargs: hunched, hyena-backed brutes with heavy jaws, loosed in packs; the hill-tribes' shaggy wolfhounds
+  MD.lo_wargpack = { sc: 1.1, big: true, items: A.vpack(A.vhound({ s: 1.2, c: '#3e3630', c2: '#5e5040', hunch: 1.6, leg: 4.6, snout: 2, mane: '#2a2420', tail: 'thin', eye: '#e8a020', fang: true }), [[3.6, -3.6], [-3.6, 3.6]]) };
+  MD.lo_wolfhounds = { sc: 1.15, items: A.vpack(A.vhound({ s: 1, c: '#6a5a44', c2: '#8a7a60', hunch: 0.3, snout: 3.2, ears: 'flop', tail: 'thin', mane: '#5a4a36', collar: '#5a3a1a', fang: true }), [[3.2, -3.2], [-3.2, 3.2]]) };
 
   // ================= ROHAN / DUNLAND =================
   const rohanHelm = (c, plume, trim) => [...openHelm(c, { top: 26.2, nasal: true }), ['F', F - 0.18, -3.8, 3.8, 23.2, 23.8, trim || '#c8a040'], ['b', -0.4, 0, 26.2, 7.4, 7.4, 0.8, c], ['b', -1.6, 0, 27, 5, 1.2, 1.2, plume], ['b', -4.6, 0, 19.4, 1.2, 1.4, 8.4, plume], ['B', 2.2, 4.75, 17.6, 4.2, 0.3, 0.6, trim || '#c8a040']];
