@@ -13,7 +13,7 @@
   const BIG_SHOTS = new Set(['rock', 'shell', 'bombshell', 'ball']);
   // shots that are spells: the caster gathers power first, and the hit leaves a mark
   const SPELLS = new Set(['magic', 'zap', 'fire', 'thorn', 'web']);
-  const ARC = { arrow: 22, dart: 8, bullet: 3, laser: 0, stone: 18, rock: 46, ball: 14, shell: 70, bombshell: 40, javelin: 18, magic: 10, zap: 0, fire: 4, thorn: 12, web: 16 };
+  const ARC = { arrow: 22, axe: 20, dart: 8, bullet: 3, laser: 0, stone: 18, rock: 46, ball: 14, shell: 70, bombshell: 40, javelin: 18, magic: 10, zap: 0, fire: 4, thorn: 12, web: 16 };
 
   class View {
     constructor(canvas) {
@@ -1569,6 +1569,7 @@
           case 'laser': { const lc = pr.color || '#ff3a2a'; ctx.save(); ctx.shadowColor = lc; ctx.shadowBlur = 8; A.line(ctx, [-12, 0, 2, 0], lc, 2.6); A.line(ctx, [-11, 0, 1, 0], '#ffffff', 0.9); ctx.restore(); break; }
           case 'bullet': ctx.globalAlpha = 0.6; A.line(ctx, [-10, 0, 0, 0], '#fff2b0', 1.2); ctx.globalAlpha = 1; A.circ(ctx, 0, 0, 1.4, '#ffe080', 6); break;
           case 'stone': A.circ(ctx, 0, 0, 2.2, '#9a9088', 6); break;
+          case 'axe': ctx.rotate(t * 14); A.line(ctx, [-5, 0, 5, 0], '#7a5230', 1.6); A.poly(ctx, [2, -1, 6, -4.5, 7, 0, 6, 4.5, 2, 1], '#c8d0d8'); break; // a thrown axe, spinning end over end
           case 'rock': ctx.rotate(t * 9); A.poly(ctx, [-4, -3, 1, -5, 5, -1, 3, 4, -3, 4], '#8a8078'); A.poly(ctx, [1, -5, 5, -1, 0, 0], '#a8a098'); break;
           case 'ball': case 'shell': A.circ(ctx, 0, 0, pr.kind === 'shell' ? 3.6 : 3, '#22222a', 8); A.circ(ctx, -1, -1, 1, '#6a6a7a', 4); break;
           case 'bombshell': A.circ(ctx, 0, 0, 3.4, '#22222a', 8); A.circ(ctx, -3, -3, 1.4 + Math.random(), '#ffd04a', 4); break;

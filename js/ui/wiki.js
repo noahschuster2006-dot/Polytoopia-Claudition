@@ -705,6 +705,12 @@
         const u = SL.UNITS[id], sig = uB && id === uB.id, bc = u.replaces || baseClassOf(u) || id, base = SL.UNITS[bc];
         return [portrait(id, fid, 0, 48), sig ? { v: '~', c: h('span', { class: 'gold' }, 'Signature') } : { v: base.name, c: unitLink(bc) }, { v: u.name, c: [unitLink(id), u.unique ? ' ★' : ''] }, ...statCells(u, sig || base === u ? null : base), { v: u.tech || '', c: techLink(u.tech, fid) }, h('div', null, abChips(u.ab))];
       }), { sort: true }),
+      f.verse && SL.VARIANT_MAP[fid] ? [H3('Variant army — ' + f.variant.n, 'variant'), P(h('i', null, f.variant.lore), ' Led by ', B(f.variant.leader), '. Every troop is recast as the other side of the story: its own look, moves and abilities.'),
+        table(['', 'Class', 'Unit', ...STAT_HEAD, 'Abilities'], [...new Set([...roster, uS && uS.id, f.fbUnit && f.fbUnit.id, f.champion && f.champion.id].filter(Boolean))].filter(id => SL.VARIANT_MAP[fid][id]).map(id => {
+          const v = SL.UNITS[SL.VARIANT_MAP[fid][id]], u = SL.UNITS[id], bc = u.replaces || baseClassOf(u) || id;
+          return [portrait(v.id, fid, 1, 48), u.champion ? { v: 'Leader', c: h('span', { class: 'gold' }, 'Leader') } : u.super ? { v: 'Super', c: 'Super unit' } : u.fbUnit ? { v: 'Building', c: 'Building unit' } : { v: SL.UNITS[bc].name, c: unitLink(bc) },
+            { v: v.name, c: [B(v.name), v.desc ? h('div', { class: 'dim wk-small' }, v.desc) : null] }, ...statCells(v, null), h('div', null, abChips(v.ab))];
+        }), { sort: true })] : null,
       H3('Research'),
       table(['Branch', fname(fid) + ' name', 'Cost'], branchRow),
       H3('Exclusive technologies', 'exclusive'),

@@ -7,6 +7,7 @@
   'use strict';
   const VD = SL.VERSE_DESIGN = SL.VERSE_DESIGN || {};
   const VP = SL.VERSE_PROJ = SL.VERSE_PROJ || {};
+  Object.assign(VP, { ty_aagun: 'bullet' }); // ranged vehicles and throwers by model or weapon
   Object.assign(VP, { ty_m16: 'bullet', ty_bayonet: 'bullet', ty_sniper: 'bullet', ty_m60: 'bullet', ty_thompson: 'bullet', ty_pistol: 'bullet', ty_silencer: 'bullet',
     ty_bazooka: 'shell', ty_m79: 'bombshell', ty_flamer: 'fire', ty_pulse: 'laser', ty_raygun: 'laser', ty_freezeray: 'zap' });
   // a plastic soldier: arms, legs and boots all in the moulding, no class gear (the design is the whole look)

@@ -231,8 +231,10 @@
     const render = () => {
       left.innerHTML = ''; right.innerHTML = '';
       left.append(W.skinScene(fid, skin, 300, 220), h('h2', null, f.name), factionSummary(f));
-      const ucard = (u, note) => h('div', { class: 'ucard' }, W.unitPreview(u.id, fid, skin, 84, 84),
-        h('div', { class: 'col', style: 'gap:2px' }, h('b', null, u.name, ' ', h('span', { class: 'dim', style: 'font-weight:400;font-size:12px' }, note)), W.unitStatLine(u), h('div', null, W.abChips(u.ab))));
+      const vu = u => (f.verse && skin === 1 && SL.VARIANT_MAP[fid] && SL.UNITS[SL.VARIANT_MAP[fid][u.id]]) || u; // the Variant's own troop when its skin is picked
+      const ucard = (u0, note) => { const u = vu(u0); return h('div', { class: 'ucard' }, W.unitPreview(u.id, fid, skin, 84, 84),
+        h('div', { class: 'col', style: 'gap:2px' }, h('b', null, u.name, ' ', h('span', { class: 'dim', style: 'font-weight:400;font-size:12px' }, note)), W.unitStatLine(u), h('div', null, W.abChips(u.ab)),
+          f.verse && u.desc ? h('div', { class: 'dim', style: 'font-size:12px' }, u.desc) : null)); };
       right.append(...[h('h3', null, 'Unique units'),
         ucard(f.uniqueA, 'replaces ' + SL.UNITS[f.uniqueA.replaces].name),
         ucard(f.uniqueB, 'needs ' + SL.techName(f.id, f.uniqueB.tech)),

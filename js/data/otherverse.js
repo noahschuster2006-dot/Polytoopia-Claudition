@@ -569,29 +569,30 @@
   };
   // ------------------------------------------------------------------ designs from the source stories (js/data/verse/*.js)
   // every troop's look, moveset and name, and a full army for the Variant: { base: { class | A | B | S | FB | CH: design }, variant: { ... } }
-  // a design: { n: name, look: the whole look, ab: abilities added, abx: abilities removed, m: stat changes, proj, d: a line about it }
+  // a design: { n: name, look: the whole look, ab: abilities added, abx: abilities removed, m: stat changes, rng: a set range, proj, d: a line about it }
   SL.VARIANT_MAP = {};
   const DKEYS = f => Object.assign({}, f.kit, { A: f.uniqueA && f.uniqueA.id, B: f.uniqueB && f.uniqueB.id, S: f.superUnit && f.superUnit.id, FB: f.fbUnit && f.fbUnit.id, CH: f.champion && f.champion.id });
   function dress(def, d) {
     if (d.n) def.name = d.n;
     if (d.look) def.look = Object.assign({}, d.look);
-    const pj = d.proj || (d.look && (d.look.proj || (SL.VERSE_PROJ || {})[d.look.weapon]));
+    const VPJ = SL.VERSE_PROJ || {}, pj = d.proj || (d.look && (d.look.proj || VPJ[d.look.weapon] || (d.look.body === 'vmodel' && VPJ[d.look.kind]))); // by weapon, or by the model for a vehicle
     if (pj) { def.proj = pj; if (def.look) def.look.proj = pj; }
     if (d.ab || d.abx) def.ab = [...new Set([...(def.ab || []).filter(a => !(d.abx || []).includes(a)), ...(d.ab || [])])];
     if (d.m) for (const k in d.m) if (k === 'rng') { if (def.rng >= 2 || d.m.rng >= 2) def.rng = Math.max(1, def.rng + d.m.rng); } else def[k] = Math.max(k === 'mv' ? 1 : k === 'def' ? 0 : 1, +((def[k] || 0) + d.m[k]).toFixed(2));
+    if (d.rng) def.rng = d.rng; // a set range, for a hero whose weapon is not the class's (an archer on an eagle's class)
     if (d.d) def.desc = d.d;
   }
   function applyDesign(f) {
     const D = SL.VERSE_DESIGN && SL.VERSE_DESIGN[f.id]; if (!D) return;
-    const keys = DKEYS(f);
-    for (const k in D.base || {}) { const def = SL.UNITS[keys[k]]; if (def && !(k === 'warrior' && D.base.A && keys.A === keys.warrior)) dress(def, D.base[k]); }
+    const keys = DKEYS(f), own = {}; // each troop's own abilities before its design: the Variant starts from these, not from the other side's moveset
+    for (const k in D.base || {}) { const def = SL.UNITS[keys[k]]; if (def && !(k === 'warrior' && D.base.A && keys.A === keys.warrior)) { if (!own[def.id]) own[def.id] = (def.ab || []).slice(); dress(def, D.base[k]); } }
     // the Variant's own army: a copy of every unit, dressed as the other side of the story
     const map = SL.VARIANT_MAP[f.id] = {}, v = f.variant;
     for (const k0 in keys) {
       const bid = keys[k0], b = SL.UNITS[bid]; if (!b || map[bid]) continue;
       const k = bid === keys.A ? 'A' : k0; // the basic trooper is both the warrior class and unique unit A: design it as A
       const vd = (D.variant || {})[k] || (D.variant || {})[k0], id = bid + '_V';
-      const def = Object.assign({}, b, { id, vvar: f.id, look: Object.assign({}, b.look), ab: (b.ab || []).slice() });
+      const def = Object.assign({}, b, { id, vvar: f.id, look: Object.assign({}, b.look), ab: (own[bid] || b.ab || []).slice() });
       def.name = k === 'CH' ? v.leader : k === 'S' ? v.s : k === 'FB' ? v.fb : k === 'A' ? v.a : k === 'B' ? v.b : (v.units && v.units[k]) || (VEPI[f.id] ? VEPI[f.id] + ' ' + (SL.UNITS[k] ? SL.UNITS[k].name : b.name) : b.name);
       if (vd) dress(def, vd);
       SL.UNITS[id] = def; map[bid] = id;
