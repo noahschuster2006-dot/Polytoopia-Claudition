@@ -563,9 +563,40 @@
       const fb = SL.TECHS[f.tech] ? SL.TECHS[f.tech].branch : null; if (fb != null) T.branchNames[fb] = r.kit[0] + ' ' + T.branchNames[fb];
       // a hero's shot (Force lightning, repulsors...) comes from its look
       for (const u of [f.champion, f.fbUnit, f.uniqueA, f.uniqueB, f.superUnit]) if (u && u.look && u.look.proj) { u.proj = u.look.proj; }
+      applyDesign(f);
       f.leaderName = f.champion ? f.champion.name : f.name;
     }
   };
+  // ------------------------------------------------------------------ designs from the source stories (js/data/verse/*.js)
+  // every troop's look, moveset and name, and a full army for the Variant: { base: { class | A | B | S | FB | CH: design }, variant: { ... } }
+  // a design: { n: name, look: the whole look, ab: abilities added, abx: abilities removed, m: stat changes, proj, d: a line about it }
+  SL.VARIANT_MAP = {};
+  const DKEYS = f => Object.assign({}, f.kit, { A: f.uniqueA && f.uniqueA.id, B: f.uniqueB && f.uniqueB.id, S: f.superUnit && f.superUnit.id, FB: f.fbUnit && f.fbUnit.id, CH: f.champion && f.champion.id });
+  function dress(def, d) {
+    if (d.n) def.name = d.n;
+    if (d.look) def.look = Object.assign({}, d.look);
+    const pj = d.proj || (d.look && (d.look.proj || (SL.VERSE_PROJ || {})[d.look.weapon]));
+    if (pj) { def.proj = pj; if (def.look) def.look.proj = pj; }
+    if (d.ab || d.abx) def.ab = [...new Set([...(def.ab || []).filter(a => !(d.abx || []).includes(a)), ...(d.ab || [])])];
+    if (d.m) for (const k in d.m) if (k === 'rng') { if (def.rng >= 2 || d.m.rng >= 2) def.rng = Math.max(1, def.rng + d.m.rng); } else def[k] = Math.max(k === 'mv' ? 1 : k === 'def' ? 0 : 1, +((def[k] || 0) + d.m[k]).toFixed(2));
+    if (d.d) def.desc = d.d;
+  }
+  function applyDesign(f) {
+    const D = SL.VERSE_DESIGN && SL.VERSE_DESIGN[f.id]; if (!D) return;
+    const keys = DKEYS(f);
+    for (const k in D.base || {}) { const def = SL.UNITS[keys[k]]; if (def && !(k === 'warrior' && D.base.A && keys.A === keys.warrior)) dress(def, D.base[k]); }
+    // the Variant's own army: a copy of every unit, dressed as the other side of the story
+    const map = SL.VARIANT_MAP[f.id] = {}, v = f.variant;
+    for (const k0 in keys) {
+      const bid = keys[k0], b = SL.UNITS[bid]; if (!b || map[bid]) continue;
+      const k = bid === keys.A ? 'A' : k0; // the basic trooper is both the warrior class and unique unit A: design it as A
+      const vd = (D.variant || {})[k] || (D.variant || {})[k0], id = bid + '_V';
+      const def = Object.assign({}, b, { id, vvar: f.id, look: Object.assign({}, b.look), ab: (b.ab || []).slice() });
+      def.name = k === 'CH' ? v.leader : k === 'S' ? v.s : k === 'FB' ? v.fb : k === 'A' ? v.a : k === 'B' ? v.b : (v.units && v.units[k]) || (VEPI[f.id] ? VEPI[f.id] + ' ' + (SL.UNITS[k] ? SL.UNITS[k].name : b.name) : b.name);
+      if (vd) dress(def, vd);
+      SL.UNITS[id] = def; map[bid] = id;
+    }
+  }
   SL.buildVerse();
 
   // ------------------------------------------------------------------ skins: the Variant and the Legendary
@@ -597,6 +628,8 @@
       Object.assign(sk, { name: v.n, rarity: 'Variant', primary: v.c[0], secondary: v.c[1], skinTone: v.c[2], head: v.head, variant: v.n, vrow: v, leader: v.leader, names: {}, theme: 'variant', tag: null,
         treeColor: U.mix(f.biome.treeColor, v.c[0], 0.25), ground: U.mix(f.biome.ground, v.c[1], 0.12) });
       if (VLEAD[fid] && f.champion) sk.unitLook = { [f.champion.id]: VLEAD[fid] };
+      const vm = SL.VARIANT_MAP[fid];
+      if (vm && SL.VERSE_DESIGN && SL.VERSE_DESIGN[fid] && SL.VERSE_DESIGN[fid].variant) { sk.unitLook = {}; for (const bid in vm) sk.unitLook[bid] = Object.assign({ _r: 1 }, SL.UNITS[vm[bid]].look); }
     }
     if (idx === 5) {
       const L = f.legendary;
@@ -610,6 +643,8 @@
   SL.skinUnitName = function (type, fid, idx) {
     const f = fid && SL.FACTIONS[fid], def = SL.UNITS[type];
     if (!f || !f.verse || idx !== 1 || !def) return baseUnitName(type, fid, idx);
+    if (def.vvar) return def.name;
+    if (SL.VARIANT_MAP[fid] && SL.VARIANT_MAP[fid][type]) return SL.UNITS[SL.VARIANT_MAP[fid][type]].name;
     const v = f.variant, cls = def.baseType || type;
     if (def.champion) return v.leader;
     if (def.super) return v.s;

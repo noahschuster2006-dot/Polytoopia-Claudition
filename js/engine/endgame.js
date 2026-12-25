@@ -50,6 +50,19 @@
     return out;
   });
 
+  // ================= an Other-Verse Variant fields its own army =================
+  // every unit the faction trains or calls becomes the Variant's version of it (js/data/otherverse.js builds them)
+  G.vswap = function (g, pid, type) {
+    const p = pid != null && pid >= 0 && g.players[pid]; if (!p || (p.skin | 0) !== 1) return type;
+    const m = SL.VARIANT_MAP && SL.VARIANT_MAP[p.faction]; return (m && m[type]) || type;
+  };
+  wrap('trainOptions', function (base, g, c) {
+    const out = base(g, c);
+    for (const o of out) { const t = G.vswap(g, c.owner, o.type); if (t !== o.type) { o.type = t; o.cost = G.unitCost(g, c.owner, t); } }
+    return out;
+  });
+  wrap('spawn', function (base, g, type, owner, x, y, home) { return base.call(this, g, G.vswap(g, owner, type), owner, x, y, home); });
+
   // ================= Ascension research =================
   // every technology the faction's tree offers, Ascension aside
   G.treeTechs = (g, pid) => SL.techsFor(g.players[pid].faction).filter(id => !SL.TECHS[id].endgame && !G.techBlocked(g, pid, id));

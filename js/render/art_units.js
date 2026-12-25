@@ -172,6 +172,8 @@
     }
     if (look.torso) o.torso = TORSO_ALIAS[look.torso] || look.torso;
     if (look.back) o.back = look.back;
+    if (look.legs) o.legs = look.legs;
+    if (look.arms) o.arms = look.arms;
     if (look.robe) o.torso = null;
     if (o.metal == null) o.metal = null; // east: lacquer in the faction colour (worked out in resolve)
     if (fam === 'jungle' && o.arms === 'steel') o.arms = 'bare';
@@ -181,7 +183,8 @@
   A.resolve = function (type, fid, skin) {
     const def = SL.UNITS[type]; let f = SL.FACTIONS[fid];
     skin = skin || SL.getSkin(fid, 0);
-    const look = Object.assign({}, def.look || {}, (skin.unitLook && skin.unitLook[type]) || null); // a skin may redress one unit (a Variant's leader)
+    const ul = skin.unitLook && skin.unitLook[type]; // a skin may redress a unit: a Variant's leader, or (with _r) the Variant's whole army
+    const look = ul && ul._r ? Object.assign({}, ul) : Object.assign({}, def.look || {}, ul || null);
     const deco = new Set(skin.deco || []);
     // a themed skin dresses everyone in its own headgear, unless the people's heads are their own (beaks, ears, skulls...)
     if (skin.head && !SPECIES.has(f.head) && f.head !== skin.head) f = Object.assign(Object.create(f), { head: skin.head });
@@ -211,14 +214,25 @@
       // the outfit
       torso: out && out.torso, legs: out && out.legs, arms: out && out.arms, back: out && out.back, helm2: out && out.helm2, hair: out ? out.hair : '#4a3020', fam: out && out.fam,
       metal: out && out.metal ? out.metal : U.mix(skin.primary, '#2a1a1a', 0.45), hero: look.hero, howdah: look.howdah, swarm: look.swarm, pilot: look.pilot, roots: look.roots, tentacled: look.tentacled,
+      // Other-Verse looks (art_verse.js): add-on parts, own colours, trims
+      parts: look.parts && A.vparts ? A.vparts(look.parts) : null, partsB: look.partsB && A.vparts ? A.vparts(look.partsB) : null, partsN: look.partsN && A.vparts ? A.vparts(look.partsN) : null,
+      c1: look.c1, c2: look.c2, c3: look.c3, c4: look.c4, eye: look.eye, noBelt: look.noBelt, noSash: look.noSash, noCape: look.noCape,
+      legC: look.legC, bootC: look.bootC, bootH: look.bootH, armC: look.armC, handC: look.handC,
     };
+    if (look.pc || look.sc || look.hc || look.mc) { // a unit dressed in its own colours (a Legendary skin still tints them)
+      const lg = skin.legendary ? 0.35 : 0;
+      if (look.pc) L.primary = lg ? U.mix(look.pc, skin.primary, lg) : look.pc;
+      if (look.sc) L.secondary = lg ? U.mix(look.sc, skin.secondary, lg) : look.sc;
+      if (look.hc) L.hair = look.hc;
+      if (look.mc) L.metal = look.mc;
+    }
     if (f.toy && !skin.legendary) toyLook(L, skin);
     return L;
   };
   // a little plastic army man: every part in the army's colour, a shade darker for the gear
   function toyLook(L, skin) {
     const c = skin.primary, dk = D(c, -0.14), lt = D(c, 0.08);
-    L.toy = true; L.skin = lt; L.secondary = dk; L.metal = c; L.hair = c;
+    L.toy = true; L.primary = c; L.skin = lt; L.secondary = dk; L.metal = c; L.hair = c;
     if (L.tint) L.tint = c;
     L.aura = null; L.cape = false;
   }
@@ -319,6 +333,7 @@
   // ---------------- weapons ----------------
   function weapon(ctx, k, L, x, y) {
     const wood = '#8a5a2a', steel = '#d0d8e0', p = L.primary;
+    if (A.VWEAP && A.VWEAP[k]) { A.vdraw(ctx, L, A.VWEAP[k], 'all'); return; } // Other-Verse weapons (art_verse.js)
     switch (k) {
       case 'club': line(ctx, [x, y + 3, x + 3, y - 8], wood, 2.4); C(ctx, x + 3, y - 8, 2.2, D(wood, -0.1), 6); break;
       case 'bow': ctx.beginPath(); ctx.arc(x - 2, y - 3, 8, -1.2, 1.2); ctx.strokeStyle = wood; ctx.lineWidth = 1.6; ctx.stroke(); line(ctx, [x + 0.9, y - 10.5, x + 0.9, y + 4.5], '#eee', 0.5); break;
@@ -390,6 +405,7 @@
   // walkPh: stride phase, walkAmp: 0..1, arm: weapon-arm rotation (rad), bob: upper-body bob,
   // gaitPh/gaitAmp: quadruped legs, t: idle clock
   const POSE = { walkPh: 0, walkAmp: 0, arm: 0, bob: 0, gaitPh: 0, gaitAmp: 0, t: 0 };
+  A.POSE = POSE;
   A.POSE = POSE;
 
   // ---------------- beasts ----------------
@@ -738,6 +754,7 @@
       case 'pumpkin': if (!back) { B(0, 0, 16.8, HS + 1, HS + 1, HS + 0.4, '#ff7518'); for (const f of [-2.4, 0, 2.4]) OS(HF + 0.52, f - 0.2, f + 0.2, 17, 25.6, '#e0650f'); OF(HF + 0.52, -3, -1.2, 20.6, 22.4, '#ffe04a'); OF(HF + 0.52, 0.4, 2.2, 20.6, 22.4, '#ffe04a'); OF(HF + 0.52, -2.4, 1.6, 18, 18.8, '#ffe04a'); B(0, 0, 25.6, 1.2, 1.2, 2, '#3a6a2a'); } return true;
       case 'pixel': if (!back) { B(0, 0, 17, HS, HS, HS, L.primary); OF(HF + 0.02, -3, -1.2, 20.6, 22.4, L.aura || '#0ff'); OF(HF + 0.02, 0.4, 2.2, 20.6, 22.4, L.aura || '#0ff'); } return true;
     }
+    if (A.VHEAD && A.VHEAD[k]) { A.vdraw(ctx, L, A.VHEAD[k], back ? 'back' : 'front'); return true; } // the Other-Verse heads (art_verse.js)
     return false;
   }
   function headBlock(ctx, L) {
@@ -803,7 +820,7 @@
       case 'gems': { box(ctx, 0, 0, tb, 5, 9, th, p); box(ctx, 0.25, 0, tb + 2, 5.4, 9.4, th - 2, '#b890e8'); for (const [l, z] of [[-2.4, tb + 6], [2.4, tb + 6], [0, tb + 3.6]]) OFp(l - 1, l + 1, z - 1, z + 1, '#f0d0ff'); break; }
       case 'coral': box(ctx, 0, 0, tb, 5, 9, th, '#f08a6a'); for (let z = tb + 1; z < top; z += 2) OFp(-4, 4, z, z + 0.7, '#ffc0a0'); break;
       case 'void': { box(ctx, 0, 0, mounted ? tb : 1, 5.4, 9.4, mounted ? th : top - 1, '#1a1030'); ctx.save(); ctx.shadowColor = '#b08aff'; ctx.shadowBlur = 5; for (const [l, z] of [[-2.6, 10], [1.4, 13.6], [3.2, 8.4], [-1, 5.6]]) OFp(l - 0.4, l + 0.4, z - 0.4, z + 0.4, '#d0b0ff'); ctx.restore(); break; }
-      default: box(ctx, 0, 0, tb, 5, 9, th, p);
+      default: if (!(A.VTORSO && A.VTORSO[L.torso] && A.vtorso(ctx, L, tb, th, mounted))) box(ctx, 0, 0, tb, 5, 9, th, p);
     }
   }
   // what a unit carries on its back
@@ -842,7 +859,7 @@
       wing(-1); wing(1);
     }
     if (L.cape) box(ctx, -3.3, 0, mounted ? 4 : 1, 1, 9.5, mounted ? 13 : 16, D(L.legendary ? L.secondary : p, -0.3));
-    else if (L.hero && L.back !== 'cloak' && !L.wings) { const cc = U.mix(L.secondary, '#a01a2a', 0.45); box(ctx, -3.4, 0, mounted ? 4 : 0.6, 1, 10, mounted ? 13 : 16.4, cc); box(ctx, -3.45, 0, mounted ? 4 : 0.6, 1.05, 10.1, 0.8, '#f2c230'); }
+    else if (L.hero && L.back !== 'cloak' && !L.wings && !L.noCape) { const cc = U.mix(L.secondary, '#a01a2a', 0.45); box(ctx, -3.4, 0, mounted ? 4 : 0.6, 1, 10, mounted ? 13 : 16.4, cc); box(ctx, -3.45, 0, mounted ? 4 : 0.6, 1.05, 10.1, 0.8, '#f2c230'); }
     if (L.tail) { const tc = L.head === 'ratears' ? '#c09090' : D(p, -0.2), sw = Math.sin(POSE.t * 2.4) * 0.8; box(ctx, -3.2, 0, 7.4, 2, 1.8, 1.8, tc); box(ctx, -5, sw * 0.5, 6.6, 2, 1.6, 1.6, tc); box(ctx, -6.7, sw, 6.2, 1.8, 1.4, 1.4, D(tc, -0.05)); box(ctx, -8.1, sw * 1.4, 6.6, 1.4, 1.2, 1.6, D(tc, -0.1)); }
     if (L.banner || L.deco.has('banner')) { // a tall banner pole carried on the back
       const wv = Math.sin(POSE.t * 3) * 0.6, big = !!L.banner;
@@ -852,6 +869,7 @@
     }
     if (L.plumes) for (const [l, h, c] of [[-2.4, 11, '#1fbf8f'], [0, 14, '#e83f6f'], [2.4, 11, '#1fbf8f']]) box(ctx, -3.4, l, 15, 0.9, 1.6, h, c);
     if (L.back) backItem(ctx, L, mounted);
+    if (L.partsB) A.vdraw(ctx, L, L.partsB, 'all'); // Other-Verse add-ons behind the body (jetpacks, capes, wings)
     if ((L.fam === 'north' || L.fam === 'celt' || L.fam === 'fey') && L.torso !== null && !['hood', 'hood2', 'masked', 'closed', 'corinth', 'greathelm', 'darkhelm', 'skull', 'nemes', 'veil'].includes(L.head)) box(ctx, -4.6, 0, 13.2, 0.9, 5.6, 8.6, D(L.hair, -0.08)); // long hair down the back
     A.solid(EXT);
     A.solid(0);
@@ -859,8 +877,8 @@
     // legs and chunky boots
     const zt = L.robe ? 0 : 7; // where the torso starts
     if (!mounted && !L.robe) {
-      const lg = L.legs, legC = lg === 'greaves' ? L.metal : lg === 'bare' ? sk : L.torso === 'gi' ? '#f0ece0' : L.torso === 'dark' ? '#26262e' : D(s, -0.45);
-      const boot = lg === 'greaves' ? D(L.metal, -0.25) : lg === 'fur' ? '#7a5a3a' : L.fam === 'jungle' || lg === 'bare' ? '#8a5a2a' : '#2e2018', bh = lg === 'fur' ? 3.4 : L.fam === 'jungle' ? 1 : 2.2;
+      const lg = L.legs, legC = L.legC ? A.vcol(L, L.legC) : lg === 'greaves' ? L.metal : lg === 'bare' ? sk : L.torso === 'gi' ? '#f0ece0' : L.torso === 'dark' ? '#26262e' : D(s, -0.45);
+      const boot = L.bootC ? A.vcol(L, L.bootC) : lg === 'greaves' ? D(L.metal, -0.25) : lg === 'fur' ? '#7a5a3a' : L.fam === 'jungle' || lg === 'bare' ? '#8a5a2a' : '#2e2018', bh = L.bootH != null ? L.bootH : lg === 'fur' ? 3.4 : L.fam === 'jungle' ? 1 : 2.2;
       box(ctx, -st * 1.6, -2.1, 0, 3, 3, 7, D(legC, -0.06)); box(ctx, -st * 1.6 + 0.3, -2.1, 0, 3.6, 3.4, bh, D(boot, -0.05));
       box(ctx, st * 1.6, 2.1, 0, 3, 3, 7, legC); box(ctx, st * 1.6 + 0.3, 2.1, 0, 3.6, 3.4, bh, boot);
       if (lg === 'fur') { box(ctx, st * 1.6 + 0.3, 2.1, bh, 3.9, 3.7, 0.8, '#f0ece0'); }
@@ -868,7 +886,7 @@
       if (lg === 'kilt' || L.fam === 'classic' && !lg) box(ctx, 0, 0, 4.6, 5.4, 9.4, 3, lg === 'kilt' ? D(p, -0.1) : D(s, -0.2), { noTop: true });
     }
     // the far arm swings behind the body
-    const armC = L.arms === 'bare' ? sk : L.arms === 'steel' ? L.metal : L.arms === 'dark' ? '#26262e' : L.arms === 'lacquer' ? D(p, -0.3) : L.torso === 'jerkin' || L.torso === 'leather' ? U.mix(p, '#7a5230', 0.35) : p;
+    const armC = L.armC ? A.vcol(L, L.armC) : L.arms === 'bare' ? sk : L.arms === 'steel' ? L.metal : L.arms === 'dark' ? '#26262e' : L.arms === 'lacquer' ? D(p, -0.3) : L.torso === 'jerkin' || L.torso === 'leather' ? U.mix(p, '#7a5230', 0.35) : p;
     box(ctx, st * 0.8, -5.6, 9.5, 2.4, 2.2, 7, D(armC, -0.25));
     // torso
     const tb = mounted ? 7 : zt, th = 17 - tb;
@@ -882,14 +900,15 @@
     if (L.paint) { onFront(ctx, F, -4.5, 4.5, 14.5, 15.6, '#2a4ab0'); onSide(ctx, 4.52, -2.5, 2.5, 14.5, 15.6, '#2a4ab0'); }
     if (L.armor && !L.torso) { const ac = U.mix(p, '#c8d0d8', 0.6); box(ctx, 0.2, 0, 11.5, 5.4, 9.4, 5.6, ac); onFront(ctx, 2.92, -0.5, 0.5, 12, 16.5, D(ac, -0.18)); }
     // belt with a buckle
-    if (!['robecoat', 'coat', 'apron', 'void', 'wraps'].includes(L.torso)) { box(ctx, 0, 0, 9.2, 5.3, 9.3, 1.5, L.torso === 'gi' ? '#1a1a1a' : L.gold ? '#f2c230' : L.torso === 'dark' ? D(s, -0.2) : L.torso === 'plate' || L.torso === 'mail' ? '#5a3a20' : s, { noTop: true }); onFront(ctx, 2.67, -0.8, 0.8, 9.1, 10.9, '#e6c35c'); }
-    if (L.gold || L.hero) box(ctx, 0, 0, 16.2, 5.4, 9.4, 1, '#f2c230');
-    if (L.hero && !L.robe) { onFront(ctx, F + 0.02, -4.6, -3.2, 9.2, 16.2, '#f2c230'); onFront(ctx, F + 0.03, -3.4, -2.4, 9.2, 16.2, D(L.secondary, -0.1)); } // a sash of office
+    if (!L.noBelt && !['robecoat', 'coat', 'apron', 'void', 'wraps'].includes(L.torso)) { box(ctx, 0, 0, 9.2, 5.3, 9.3, 1.5, L.torso === 'gi' ? '#1a1a1a' : L.gold ? '#f2c230' : L.torso === 'dark' ? D(s, -0.2) : L.torso === 'plate' || L.torso === 'mail' ? '#5a3a20' : s, { noTop: true }); onFront(ctx, 2.67, -0.8, 0.8, 9.1, 10.9, '#e6c35c'); }
+    if (L.gold || L.hero && !L.noSash) box(ctx, 0, 0, 16.2, 5.4, 9.4, 1, '#f2c230');
+    if (L.hero && !L.robe && !L.noSash) { onFront(ctx, F + 0.02, -4.6, -3.2, 9.2, 16.2, '#f2c230'); onFront(ctx, F + 0.03, -3.4, -2.4, 9.2, 16.2, D(L.secondary, -0.1)); } // a sash of office
     if (L.runes) { ctx.save(); ctx.shadowColor = L.aura || '#8af'; ctx.shadowBlur = 5; onFront(ctx, F, -0.5, 0.5, 11.5, 15.5, L.aura || '#8af'); ctx.restore(); }
     if (L.deco.has('gears')) { onFront(ctx, F, 1.5, 3.5, 12, 14, '#c9a227'); onFront(ctx, F, 2.2, 2.8, 12.7, 13.3, D(p, -0.2)); }
     if (L.deco.has('spikes') && L.head !== 'spikes') { box(ctx, 0, -4.6, 17, 1.4, 1.4, 3, '#3a3a3a'); box(ctx, 0, 4.6, 17, 1.4, 1.4, 3, '#3a3a3a'); }
     if (L.lava) { ctx.save(); ctx.shadowColor = '#ff6a00'; ctx.shadowBlur = 4; onFront(ctx, F, -2, -1.2, 10.5, 15, '#ff7a1a'); onFront(ctx, F, 1, 1.8, 12, 16, '#ff7a1a'); ctx.restore(); }
     if (L.drum) { box(ctx, 1.5, 4.5, 8, 4.5, 3, 4, '#a0602a'); onSide(ctx, 6.02, -0.5, 3.5, 11.4, 12, '#f0e0c0'); }
+    if (L.parts) A.vdraw(ctx, L, L.parts, 'all'); // Other-Verse add-ons on the body (chest plates, emblems, belts)
     const hx = 0, hy = -21; // where hats sit (the old round head's centre)
     if (L.ghost) ctx.globalAlpha *= 0.85;
     headgear3d(ctx, L.head, L, 'back');
@@ -906,14 +925,15 @@
     A.solid(so[0]);
     // the near arm, with the shield on it
     A.solid(0);
-    box(ctx, -st * 0.8, 5.6, 9.5, 2.4, 2.2, 7, D(armC, -0.12)); box(ctx, -st * 0.8 + 0.2, 5.6, 8.4, 2.2, 2.2, 1.8, L.arms === 'steel' ? D(L.metal, -0.2) : sk);
+    box(ctx, -st * 0.8, 5.6, 9.5, 2.4, 2.2, 7, D(armC, -0.12)); box(ctx, -st * 0.8 + 0.2, 5.6, 8.4, 2.2, 2.2, 1.8, L.handC ? A.vcol(L, L.handC) : L.arms === 'steel' ? D(L.metal, -0.2) : sk);
     if (L.torso === 'plate' || L.torso === 'cuirass' || L.torso === 'lamellar' || L.torso === 'gems' || L.torso === 'scale') box(ctx, 0, 5.4, 14.6, 4, 3, 2.6, L.torso === 'lamellar' ? D(p, -0.3) : L.torso === 'gems' ? '#c8a0ff' : L.torso === 'scale' ? D(p, 0.1) : L.metal); // pauldron
     if (L.torso === 'furs' || L.torso === 'parka') box(ctx, 0, 0, 15.4, 6.4, 11, 2.2, '#7a5a3a');
+    if (L.partsN) A.vdraw(ctx, L, L.partsN, 'all'); // near-side add-ons (pauldrons, shields on the arm)
     A.solid(so[0]);
     if (L.shield) { const sc = L.secondary; A.solid(0); box(ctx, 0.6 - st * 0.8, 7.5, 6, 6.4, 1, 8.6, sc); onSide(ctx, 8.02, -2.2 - st * 0.8, 3.4 - st * 0.8, 6.5, 14.1, D(sc, -0.12)); onSide(ctx, 8.03, -1.6 - st * 0.8, 2.8 - st * 0.8, 7.1, 13.5, sc); box(ctx, 0.6 - st * 0.8, 8.3, 9.4, 1.8, 0.6, 1.8, L.gold ? '#f2c230' : p); A.solid(so[0]); }
     // weapon arm: the far hand holds the weapon out to the side; it sways, swings and draws
     ctx.save(); ctx.translate(4.5, -16); ctx.rotate(POSE.arm + st * 0.3 + Math.sin(POSE.t * 1.9) * 0.05); ctx.translate(-4.5, 16);
-    A.solid(0); box(ctx, 0.6, -6.4, 8.6, 2.2, 2.2, 1.8, sk); A.solid(so[0]);
+    A.solid(0); box(ctx, 0.6, -6.4, 8.6, 2.2, 2.2, 1.8, L.handC ? A.vcol(L, L.handC) : sk); A.solid(so[0]);
     weapon(ctx, L.weapon, L, 6, -10);
     ctx.restore();
     ctx.restore();
@@ -1265,6 +1285,7 @@
     else if (b === 'construct') construct(ctx, L, t);
     else if (b === 'machine') machine(ctx, L, t);
     else if (b === 'bird') giantBird(ctx, L, t);
+    else if (b === 'vmodel') { if (A.vmodel) A.vmodel(ctx, L, t); }
     else if (b === 'beast') {
       ctx.save(); const bs = L.big ? 1.5 : 1.25; ctx.scale(bs, bs);
       A.drawBeast(ctx, L.kind, L.tint, L, true);
@@ -1273,11 +1294,12 @@
     } else {
       if (L.mount) {
         const mc = L.legendary ? U.mix(BEASTS[L.mount] ? BEASTS[L.mount][5] : '#8a5a3a', L.secondary, 0.3) : null;
-        const seat = A.drawBeast(ctx, L.mount, mc, L) || { saddleY: -12, saddleX: 0 };
+        const vm = A.VMOUNT && A.VMOUNT[L.mount], seat = (vm ? A.vmount(ctx, L) : A.drawBeast(ctx, L.mount, mc, L)) || { saddleY: -12, saddleX: 0 };
         if (BEASTS[L.mount] && !(EXT > 0)) P(ctx, [-4, seat.saddleY - 1, 4, seat.saddleY - 1, 3, seat.saddleY + 2, -3, seat.saddleY + 2], L.secondary);
         ctx.save(); ctx.translate(seat.saddleX, seat.saddleY + 9 + Math.sin(POSE.gaitPh * 2) * POSE.gaitAmp * 1.2); ctx.scale(0.85, 0.85);
         const wa = POSE.walkAmp; POSE.walkAmp = 0;
         humanoid(ctx, L, true); POSE.walkAmp = wa; ctx.restore();
+        if (vm && vm.front) A.vdraw(ctx, L, vm.front, 'all'); // the mount's parts in front of the rider (handlebars, cockpit glass)
       } else {
         if (L.body === 'giant') { /* giant uses humanoid scaled */ }
         humanoid(ctx, L, false);
@@ -1414,6 +1436,7 @@
     else if (L.body === 'treant') { men = 4; n = 2; shape = 'pair'; sc = 0.56; }
     else if (L.body === 'spirit') { men = 30; n = 6; shape = 'loose'; sc = 0.42; }
     else if (L.body === 'construct' || L.body === 'machine') { men = 2; n = 2; shape = 'pair'; sc = 0.52; what = 'engines'; }
+    else if (L.body === 'vmodel') { const m = A.VMODEL && A.VMODEL[L.kind]; if (L.big || (m && m.big)) { men = 1; n = 1; shape = 'one'; sc = 0.62; } else { men = 2; n = 2; shape = 'pair'; sc = 0.52; what = 'engines'; } }
     else if (L.body === 'bird') { men = 8; n = 3; shape = 'tri'; sc = 0.48; }
     else if (L.body === 'dragon') { men = 2; n = 2; shape = 'pair'; sc = 0.52; what = 'drakes'; }
     if (!L.body || L.body === 'humanoid') {
