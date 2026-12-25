@@ -401,12 +401,12 @@
     kit: ['Green', 'rifle', 'rifle', 'walker', 'gyro', 'warrior,defender', toyKit('Green')],
     ex: ['tactics', 'Sarge\'s Heroes', 'atk'],
     ex2: [['archery', 'Vikki\'s Sniper School', { cls: { archer: { rng: 1 } } }, 'Snipers +1 range.'], ['alchemy', 'Scorch\'s Flamethrowers', { grant: [['berserker', 'burn']], cls: { berserker: { atk: 0.5 } } }, 'Flamethrowers +0.5 attack and leave the target burning.']],
-    fb: ['mechanics', 'Bravo Company', 'The Toy Box HQ', '📦', 'Riff, Machine-Gunner', 'defender', { hp: 16, atk: 3, def: 3.5, rng: 2 }, ['+guard', '+splash'], { weapon: 'rifle', helm: 'armyhelm' }, 'Bravo Company\'s heavy gunner: sprays fire two tiles, splashing neighbours, and guards the squad.'],
+    fb: ['mechanics', 'Bravo Company', 'The Toy Box HQ', '📦', 'Thick, Heavy Gunner', 'defender', { hp: 16, atk: 3, def: 3.5, rng: 2 }, ['+guard', '+splash'], { weapon: 'rifle', helm: 'armyhelm' }, 'Thick of Bravo Company, the heavy gunner: sprays fire two tiles, splashing neighbours, and guards the squad.'],
     ch: ['Sarge', 'swordsman', { hp: 28, atk: 4, def: 3.5 }, ['+command', '+rally', '+inspire', '+unyielding', '+duelist'], { weapon: 'rifle', helm: 'armyhelm', hero: true }, 'The toughest plastic soldier ever molded: leads from the front, rallies Bravo Company and never melts under fire.'],
     oath: ['kills', 5, 'Sarge\'s War: defeat 5 enemy units'], wonder: ['The Big Toy Box Fort', 'muster', 'tower'],
     quirk: ['Molded Tough', 'all', '+hp1', 'Never Leave a Man Behind', 'guard'], doom: 'Magnifying Glass Strike',
     cities: ['Green Base', 'Backyard Fort', 'The Flower Bed', 'Garden Hose Ridge', 'Treehouse Outpost', 'Sprinkler Point', 'Dog House', 'Lawn Mower Pass', 'Picnic Table HQ', 'Bird Bath', 'Rose Bush Bunker', 'Grass Hill'],
-    variant: { n: 'The Blue Army', leader: 'Captain Blue', c: ['#2a5ab0', '#1a4a90', '#2a5ab0'], head: 'armyhelm', lore: 'Bright blue plastic troopers from the bottom of a different toy bucket.',
+    variant: { n: 'The Blue Army', leader: 'Brigitte Bleu', c: ['#2a5ab0', '#1a4a90', '#2a5ab0'], head: 'armyhelm', lore: 'Bright blue plastic troopers from the bottom of a different toy bucket, run by Brigitte Bleu and her network of spies and saboteurs.',
       units: toyKit('Blue'), a: 'Blue Rifleman', b: 'Blue Tank', s: 'Blue Strike Team', fb: 'Blue Heavy Gunner', cities: ['Blue Base', 'Bathtub Port', 'Pool Deck', 'Blue Bucket', 'Sky Fort', 'Rain Barrel'] } });
 
   V({ id: 'tanarmy', verse: 'toys', n: 'The Tan Army', cat: 'evil', fam: 'toy', toy: true, persona: 'conqueror', lore: 'The sandy-coloured legions of the sandbox, endlessly scheming to conquer the backyard.',
@@ -424,7 +424,7 @@
     oath: ['captured', 2, 'Conquer the Backyard: capture 2 cities'], wonder: ['The Great Sandcastle', 'fury', 'gate'],
     quirk: ['Sandbox Grit', 'all', '+def0.25', 'Plastro\'s Schemes', 'terror'], doom: 'The Lawn Mower',
     cities: ['Tan Base', 'The Sandbox', 'Sand Dune HQ', 'Shovel Ridge', 'Bucket Fortress', 'Rake Canyon', 'Sandcastle Keep', 'Pail Point', 'Dune Bunker', 'Tan Depot', 'Sifter Valley', 'Spade Hill'],
-    variant: { n: 'The White Army', leader: 'Commander Frost', c: ['#e8e8e8', '#c8c8c8', '#e8e8e8'], head: 'armyhelm', lore: 'Snow-white plastic troops from the winter play set.',
+    variant: { n: 'The White Army', leader: 'Major Malfunction', c: ['#e8e8e8', '#c8c8c8', '#e8e8e8'], head: 'armyhelm', lore: 'Snow-white plastic troops from the space play set: Major Malfunction\'s robot-helmeted Tempest troopers with pulse rifles, hover tanks and flying saucers.',
       units: toyKit('White'), a: 'White Rifleman', b: 'White Howitzer', s: 'White Super Tank', fb: 'White Heavy Tank', cities: ['White Base', 'Freezer Fort', 'Snow Globe', 'Ice Tray', 'Frost Ridge', 'Snowman Point'] } });
 
   V({ id: 'redarmy', verse: 'toys', n: 'The Red Army', cat: 'tribe', fam: 'toy', toy: true, persona: 'raider', lore: 'Fast and fierce red plastic raiders from the patio, always first into the fight.',
