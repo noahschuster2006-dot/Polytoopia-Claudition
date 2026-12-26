@@ -1,0 +1,36 @@
+/* Faction traits — each is a real rules hook in the engine. */
+(function (SL) {
+  'use strict';
+  SL.TRAITS = {
+    forestwalk:  { name: 'Forest Walkers', desc: 'Forests cost 1 move and always give a defence bonus.' },
+    mountaineer: { name: 'Mountaineers', desc: 'Can climb mountains from the start; mountains cost 1 move.' },
+    amphibious:  { name: 'Amphibious', desc: 'Land units can wade into shallow water without boats.' },
+    harvest:     { name: 'Bountiful', desc: 'Harvesting costs 1 star less; Farms give +1 extra population.' },
+    scholars:    { name: 'Scholars', desc: 'All technologies cost 25% less.' },
+    traders:     { name: 'Traders', desc: 'Capital +1 star per turn from level 2. Markets and Customs cost 3 less.' },
+    fortress:    { name: 'Fortress Builders', desc: 'Capital starts walled; walls are stronger; Bastions cost 5 less.' },
+    bloodlust:   { name: 'Bloodlust', desc: 'Units heal 5 health and get +1 move whenever they kill.' },
+    swiftriders: { name: 'Swift Riders', desc: 'Mounted units get +1 movement and cost 1 star less.' },
+    raise:       { name: 'Raise the Fallen', desc: 'Once per turn, a kill raises a Thrall where the enemy fell.' },
+    plunder:     { name: 'Plunderers', desc: '+2 stars per kill and +5 per captured city.' },
+    regrowth:    { name: 'Regrowth', desc: 'All units heal 1 extra every turn, even after acting.' },
+    zealots:     { name: 'Zealots', desc: 'Mystic-type units cost 3 less; converted units are fully healed; units heal +2 inside your borders.' },
+    explorers:   { name: 'Explorers', desc: 'All units +1 vision, a wide starting view, and +5 stars per captured village.' },
+    ambush:      { name: 'Ambushers', desc: '+1 attack when attacking from forests or mountains, and +0.5 defence while holding them.' },
+    industrious: { name: 'Industrious', desc: 'Farms, Mines, Lumber Huts, Ports and boosters cost 1 less; Forges give +1 extra population.' },
+    nomads:      { name: 'Nomads', desc: 'A unit that has not moved can found a settlement on open land 3+ tiles from any city. The first costs 5 stars, each one after costs 2 more.' },
+    sanctified:  { name: 'Sanctified', desc: 'Shrines cost 1 less and give +1 star per turn (up to 4 cities).' },
+    marksmen:    { name: 'Marksmen', desc: 'Ranged units get +0.5 attack.' },
+    ironhide:    { name: 'Ironhide', desc: 'All units +2 maximum health.' },
+    horde:       { name: 'Horde', desc: 'Cities support 1 extra unit; start with an extra warrior.' },
+    blight:      { name: 'Blight', desc: 'Enemy units inside your territory lose 2 health each turn.' },
+    tidecaller:  { name: 'Tidecallers', desc: 'Boats +1 move and +1 defence. Ports cost 3 less.' },
+    gemrich:     { name: 'Gem Delvers', desc: 'The first Mine in each city also gives +1 star per turn (up to 4 cities). More ore.' },
+    vampiric:    { name: 'Vampiric', desc: 'All units heal half of the damage they deal.' },
+    berserkers:  { name: 'Berserkers', desc: 'Units get +50% attack below 70% health and heal 3 on each kill.' },
+    phalanx:     { name: 'Phalanx', desc: 'Units next to an ally get +0.5 defence and +0.25 attack.' },
+    skyborn:     { name: 'Skyborn', desc: 'Flying units cost 2 less and get +1 vision and +2 maximum health.' },
+    fertile:     { name: 'Fertile', desc: 'Cities of level 3+ need 1 less population to level up.' },
+    tinkerers:   { name: 'Tinkerers', desc: 'Machine units cost 3 less and get +1 movement; Workshops give +2 stars.' },
+  };
+})(globalThis.SL = globalThis.SL || {});
