@@ -739,6 +739,11 @@
 
   // saves from before these systems existed play on with them switched off
   G.migrate = function (g) {
+    // v1.2: the Toy Soldiers' Red Army became the Blue Nation; its troops, techs and lands carry over under the new id
+    if (g.players && g.players.some(p => p.faction === 'redarmy')) {
+      g = JSON.parse(JSON.stringify(g).replace(/redarmy/g, 'bluearmy'));
+      if (G.stats) for (const u of g.units || []) { if (!SL.UNITS[u.type]) continue; const mx = G.stats(g, u).maxHp; if (u.hp > mx) u.hp = mx; }
+    }
     if (!g.flags) g.flags = { wilds: false, weather: false, diplomacy: false, fog: false };
     g.dip = g.dip || {}; g.offers = g.offers || []; g.storms = g.storms || [];
     for (const p of g.players) { p.seen = p.seen || {}; p.att = p.att || {}; }

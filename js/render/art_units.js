@@ -219,22 +219,24 @@
       c1: look.c1, c2: look.c2, c3: look.c3, c4: look.c4, eye: look.eye, noBelt: look.noBelt, noSash: look.noSash, noCape: look.noCape,
       legC: look.legC, bootC: look.bootC, bootH: look.bootH, armC: look.armC, handC: look.handC,
     };
-    if (look.pc || look.sc || look.hc || look.mc) { // a unit dressed in its own colours (a Legendary skin still tints them)
-      const lg = skin.legendary ? 0.35 : 0;
+    if (look.pc || look.sc || look.hc || look.mc) { // a unit dressed in its own colours (a Legendary skin still tints them, unless the look is the Legendary's own)
+      const lg = skin.legendary && !look._own ? 0.35 : 0;
       if (look.pc) L.primary = lg ? U.mix(look.pc, skin.primary, lg) : look.pc;
       if (look.sc) L.secondary = lg ? U.mix(look.sc, skin.secondary, lg) : look.sc;
       if (look.hc) L.hair = look.hc;
       if (look.mc) L.metal = look.mc;
     }
-    if (f.toy && !skin.legendary) toyLook(L, skin);
+    if (f.toy) toyLook(L, skin, look);
     return L;
   };
   // a little plastic army man: every part in the army's colour, a shade darker for the gear
-  function toyLook(L, skin) {
-    const c = skin.primary, dk = D(c, -0.14), lt = D(c, 0.08);
+  // (a Legendary army is moulded in the Legendary's plastic and keeps its glow; a look's pc sets its own plastic)
+  function toyLook(L, skin, look) {
+    const c = (look && look.pc) || skin.primary, dk = D(c, -0.14), lt = D(c, 0.08);
     L.toy = true; L.primary = c; L.skin = lt; L.secondary = dk; L.metal = c; L.hair = c;
     if (L.tint) L.tint = c;
-    L.aura = null; L.cape = false;
+    if (!skin.legendary) L.aura = null;
+    L.cape = false;
   }
 
   // ---------------- headgear ----------------
@@ -761,10 +763,10 @@
     const sk = L.skin;
     // head: a chunky block with a face on its front
     const hz = 17, HS = 8.4, hf = HS / 2 + 0.02;
-    if (!['pumpkin', 'pixel', 'helmetDive'].includes(L.head)) {
+    if (!['pumpkin', 'pixel', 'helmetDive'].includes(L.head) && !(A.VNOCUBE && A.VNOCUBE.has(L.head))) { // a few Other-Verse heads take the cube's place
       box(ctx, 0, 0, hz - 0.5, 4.2, 4.2, 1.2, D(sk, -0.15)); // neck
       box(ctx, 0, 0, hz, HS, HS, HS, sk);
-      if (L.head !== 'greathelm' && L.head !== 'skull' && L.head !== 'visor') {
+      if (L.head !== 'greathelm' && L.head !== 'skull' && L.head !== 'visor' && !(A.VNOEYES && A.VNOEYES.has(L.head))) { // and some paint their own eyes
         const ec = L.glowEyes ? (L.aura || '#ffe680') : '#1a1a1a';
         if (L.glowEyes) { ctx.save(); ctx.shadowColor = ec; ctx.shadowBlur = 5; }
         onFront(ctx, hf, -3.3, -1.7, hz + 3.6, hz + 5.6, '#fff'); onFront(ctx, hf, 0.2, 1.8, hz + 3.6, hz + 5.6, '#fff');

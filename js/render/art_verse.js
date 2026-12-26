@@ -38,7 +38,7 @@
     let c, sh = 0;
     if (t[0] === '#') { c = t.slice(0, 7); if (t.length > 7) sh = +t.slice(7) / 10; }
     else { c = base(L, t[0]); if (t.length > 1) sh = +t.slice(1) / 10; }
-    if (L.toy && !(t[0] === 'p' || t[0] === 's' || t[0] === 'k' || t[0] === 'm' || t[0] === 'h')) { // plastic: keep only how light it was
+    if (L.toy && !(t[0] === 'p' || t[0] === 's' || t[0] === 'k' || t[0] === 'm' || t[0] === 'h') && !(t[0] >= '1' && t[0] <= '4' && L['c' + t[0]])) { // plastic: keep only how light it was (a look's own c1..c4 stay: a second plastic or a household item's paint)
       const rgb = U.hex2rgb(c), lum = (rgb[0] * 0.3 + rgb[1] * 0.55 + rgb[2] * 0.15) / 255; c = D(L.primary, (lum - 0.5) * 0.35);
     }
     if (!sh) return c;

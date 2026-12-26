@@ -17,6 +17,13 @@
     for (const fid in P.unlocked) { const a = P.unlocked[fid] || []; const had10 = a.includes(10); P.unlocked[fid] = a.filter(i => i < 9).concat(had10 ? [9] : []); }
     P.skinVer = 2; P.save();
   }
+  // v1.2: the Toy Soldiers' Red Army became the Blue Nation (bluearmy): its skins, wins and records move across, and so do saved games' labels
+  if ((P.verseVer || 1) < 2) {
+    const moved = JSON.parse(JSON.stringify(Object.assign({}, P, { save: undefined })).replace(/redarmy/g, 'bluearmy'));
+    for (const k in moved) if (k !== 'save') P[k] = moved[k];
+    const m = store.get('sl_slots', null); if (m && JSON.stringify(m).includes('redarmy')) store.set('sl_slots', JSON.parse(JSON.stringify(m).replace(/redarmy/g, 'bluearmy')));
+    P.verseVer = 2; P.save();
+  }
   P.isUnlocked = (fid, idx) => idx === 0 || (P.unlocked[fid] || []).includes(idx);
   P.unlockCount = fid => 1 + (P.unlocked[fid] || []).filter(i => SL.skinIdxFor ? SL.skinIdxFor(fid).includes(i) : true).length;
   P.unlock = (fid, idx) => { const a = P.unlocked[fid] = P.unlocked[fid] || []; if (!a.includes(idx)) { a.push(idx); return true; } return false; };
