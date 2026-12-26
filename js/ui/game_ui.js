@@ -579,7 +579,7 @@
             onclick: () => { if (G.research(g, me.id, id)) { SL.sfx('research'); W.closeModal(); W.toast('🔬 Learned ' + name); refresh(); reselect(); } else W.toast('Not enough stars'); } },
             owned ? h('span', { class: 'cost ok' }, '✔') : why ? h('span', { class: 'cost' }, '🔒') : h('span', { class: 'cost' }, '★' + cost),
             h('b', null, name), t.faction ? h('div', { class: 'excltag' }, '✦ ' + f.name + ' only') : null,
-            h('span', { class: 'dim' }, why === 'locked' ? U.tidy('Closed to the ' + f.name + '.') : t.desc),
+            h('span', { class: 'dim' }, why === 'locked' ? U.tidy('Closed to the ' + f.name + '.') : SL.techDesc(me.faction, id)),
             units.length ? h('div', { class: 'tunits' }, units.map(u => h('span', { class: 'uchip' }, u.name))) : null));
         }
         col.append(row);

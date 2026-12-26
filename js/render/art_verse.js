@@ -11,7 +11,7 @@
      'l' line [f0, l0, z0, f1, l1, z1, col, width]   'c' circle on screen [f, l, z, r, col]
      'r' a spinning rotor [f, l, z, radius, col]      'T' a flat ellipse on the ground plane [f, l, z, rf, rl, col]
      'C' a round upright cylinder [f, l, z, r, h, col]   'U' a ball [f, l, z, r, col]   'H' a dome [f, l, z, r, col]
-     '@' a group moved by [df, dl, dz, items]; '@L' / '@R' swing with the walk, '@bob' bobs, '@hover' floats
+     '@' a group moved by [df, dl, dz, items]; '@s' moved and scaled [df, dl, dz, scale, items]; '@L' / '@R' swing with the walk, '@bob' bobs, '@hover' floats
    A leading '<' puts an item behind the head (heads draw a back pass and a front pass); a leading '*' makes it glow.
    Colours are tokens: p s (the faction's colours) k (skin) m (metal) h (hair) g (gold) w (white) x (black)
    e (eye glow) v (a blade's glow: look.saber) 1 2 3 4 (the look's own c1..c4), each with an optional shade such as 'p-2' or 'w+1';
@@ -112,8 +112,9 @@
   const NOTOP = { noTop: true };
   function group(ctx, L, op, it, phase) {
     const P = pose(), st = Math.sin(P.walkPh || 0) * (P.walkAmp || 0);
-    let df = 0, dl = 0, dz = 0, items;
+    let df = 0, dl = 0, dz = 0, items, k = 0;
     if (op === '@') { df = it[1]; dl = it[2]; dz = it[3]; items = it[4]; }
+    else if (op === '@s') { df = it[1]; dl = it[2]; dz = it[3]; k = it[4]; items = it[5]; } // moved and scaled (a flight of small craft)
     else {
       items = it[1];
       if (op === '@L') df = st * 1.8; else if (op === '@R') df = -st * 1.8;
@@ -122,7 +123,7 @@
       else if (op === '@hover') dz = 1.2 + Math.sin((P.t || 0) * 2.2) * 1.1;
       else if (op === '@sway') dl = Math.sin((P.t || 0) * 2) * 0.8;
     }
-    ctx.save(); ctx.translate(PX(df, dl), PY(df, dl, dz)); try { run(ctx, L, items, phase); } finally { ctx.restore(); }
+    ctx.save(); ctx.translate(PX(df, dl), PY(df, dl, dz)); if (k) ctx.scale(k, k); try { run(ctx, L, items, phase); } finally { ctx.restore(); }
   }
   A.vdraw = function (ctx, L, items, phase) {
     if (!items || !items.length) return;

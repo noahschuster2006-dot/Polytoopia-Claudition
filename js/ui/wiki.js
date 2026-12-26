@@ -593,6 +593,7 @@
       'Boats need Sailing to enter deep ocean. Some units carry useful abilities aboard: Persist, Scout, Lifesteal, Poison, Freeze, Pierce, Regen and Heal.',
       ['Storms at sea slow boats by 1 move and stop them on entry. See ', link('Seasons', 'seasons', null, 'storms'), '.'],
       'Swimmers (Swim ability or the Amphibious trait) wade into shallow water without a boat; fliers cross anything.',
+      ['In the Other-Verse every faction sails its own craft in their place, from Quinjets and Star Destroyers to bathtub battleships, each with its own numbers and abilities: see each world\'s page (', join((SL.VERSE_ORDER || []).map(v => link(SL.VERSES[v].name, 'verse-' + v))), ').'],
     ])));
 
   // ================= pages: research =================
@@ -851,7 +852,11 @@
     const V = SL.VERSES[vid];
     page('verse-' + vid, 'Other-Verse', V.icon, V.name, () => art(
       H2(V.icon + ' ' + V.name), lead(V.blurb),
-      table(['', 'Faction', 'Leader', 'Signature', 'Building unit', 'Super unit', 'Variant', 'Personality'], SL.verseFactions(vid).map(f => [portrait(f.champion.id, f.id, 0, 52), flink(f.id), unitLink(f.champion.id), unitLink(f.uniqueB.id), f.fbUnit ? unitLink(f.fbUnit.id) : '—', unitLink(f.superUnit.id), f.variant.n + ' (' + f.variant.leader + ')', (SL.PERSONAS[SL.personaOf(f.id)] || {}).name || '']))));
+      table(['', 'Faction', 'Leader', 'Signature', 'Building unit', 'Super unit', 'Variant', 'Personality'], SL.verseFactions(vid).map(f => [portrait(f.champion.id, f.id, 0, 52), flink(f.id), unitLink(f.champion.id), unitLink(f.uniqueB.id), f.fbUnit ? unitLink(f.fbUnit.id) : '—', unitLink(f.superUnit.id), f.variant.n + ' (' + f.variant.leader + ')', (SL.PERSONAS[SL.personaOf(f.id)] || {}).name || ''])),
+      H3('Fleets'), lead('Every faction here sails its own four craft in place of the Skiff, Corsair, Ironclad and Mortar Barge: the same research and Port upgrades, but its own numbers, abilities and job.'),
+      table(['', 'Faction', 'Stands in for', 'Craft', 'ATK', 'DEF', 'MOVE', 'RNG', 'Abilities', 'What it is for'], SL.verseFactions(vid).flatMap(f => ['skiff', 'corsair', 'ironclad', 'mortar'].map(k => { const b = SL.boatFor(f.id, k);
+        return Object.assign([lazy(52, 52, () => W.unitPreview(f.kit.warrior, f.id, 0, 52, 52, { boat: k, scale: 1.1 }), 'wk-por'), flink(f.id), link(SL.BOATS[k].name, 'naval', null, 'boat-' + k), B(b.name), num(b.atk), num(b.def), b.mv, b.rng,
+          h('div', null, abChips(b.ab), b.hpBonus ? chip('+' + b.hpBonus + ' HP') : null), b.role || ''], { _id: 'boat-' + f.id + '-' + k }); })))));
   }
 
   page('seasons', 'World', '❄', 'Seasons & weather', () => art(
@@ -1071,7 +1076,8 @@
     for (const k in SL.TECHS) {
       const t = SL.TECHS[k];
       if (t.faction) add(t.name, 'Exclusive tech · ' + fname(t.faction), 'faction', t.faction, 'ex-' + k, t.desc, 2);
-      else add(t.name, 'Technology · ' + SL.BRANCHES[t.branch].name, 'techs', null, 't-' + k, t.desc, 3);
+      else if (SL.BRANCHES[t.branch]) add(t.name, 'Technology · ' + SL.BRANCHES[t.branch].name, 'techs', null, 't-' + k, t.desc, 3);
+      else add(t.name, 'Ascension research', 'ascension', null, null, t.desc, 3); // the four beyond the tree have no branch
     }
     const seen = new Set();
     for (const f of SL.FACTION_LIST) { const T = SL.treeFor(f.id); for (const k in T.names) { const t = SL.TECHS[k]; if (!t || t.faction || T.names[k] === t.name || seen.has(T.names[k])) continue; seen.add(T.names[k]); add(T.names[k], famName(f.cat) + ' name for ' + t.name, 'techs', null, 't-' + k, '', 1); } }
@@ -1085,6 +1091,7 @@
     for (const k in SL.CITY_UPGRADES) add(SL.CITY_UPGRADES[k].name, 'City upgrade', 'cities', null, 'up-' + k, SL.CITY_UPGRADES[k].desc, 2);
     for (const k in SL.PROMOTIONS) add(SL.PROMOTIONS[k].name, 'Promotion', 'promotions', null, 'pr-' + k, SL.PROMOTIONS[k].desc, 2);
     for (const k in SL.BOATS) add(SL.BOATS[k].name, 'Boat', 'naval', null, 'boat-' + k, '', 2);
+    for (const fid in SL.VERSE_BOATS || {}) for (const k in SL.VERSE_BOATS[fid]) { const b = SL.VERSE_BOATS[fid][k]; add(b.name, 'Craft · ' + fname(fid), 'verse-' + SL.FACTIONS[fid].verse, null, 'boat-' + fid + '-' + k, b.role, 3); }
     for (const f of ((SL.Feats && SL.Feats.list) || [])) add(f.name, 'Achievement', 'achievements', null, null, f.desc, 2);
     for (const f of SL.FACTION_LIST) for (const i of SL.LEGENDARY_IDX) { const s = SL.getSkin(f.id, i); add(s.name, 'Legendary skin · ' + f.name, 'faction', f.id, 'skins', '', 1); }
     return ix;

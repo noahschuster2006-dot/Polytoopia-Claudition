@@ -196,6 +196,8 @@
     if (pid < 0) return SL.wildUnitName ? SL.wildUnitName(type, g.wildSkin) : SL.UNITS[type].name;
     const p = g.players[pid]; return p ? SL.skinUnitName(type, p.faction, p.skin || 0) : SL.UNITS[type].name;
   };
+  // a unit's boat: its faction's own (an Other-Verse fleet) or the plain one
+  G.boatDef = (g, u) => { const p = u.owner >= 0 && g.players[u.owner]; return SL.boatFor ? SL.boatFor(p && p.faction, u.boat) : SL.BOATS[u.boat]; };
   // ---------- stats ----------
   G.stats = function (g, u) {
     const def = SL.UNITS[u.type];
@@ -224,7 +226,7 @@
     if (tr === 'tinkerers' && (body === 'machine' || body === 'construct')) s.mv += 1;
     if (tr === 'marksmen' && s.rng >= 2) s.atk += 0.5;
     if (u.boat) {
-      const B = SL.BOATS[u.boat];
+      const B = G.boatDef(g, u);
       s.name = B.name; s.boat = u.boat; s.atk = B.atk; s.def = B.def; s.mv = B.mv; s.rng = B.rng; s.maxHp += B.hpBonus;
       const keep = ['persist', 'scout', 'lifesteal', 'poison', 'freeze', 'pierce', 'regen', 'heal'];
       s.ab = new Set([...B.ab, ...[...s.ab].filter(a => keep.includes(a))]);
@@ -1085,7 +1087,7 @@
       const yard = U.neighbors(u.x, u.y, g.map.w, g.map.h).some(([a, b]) => { const c = G.cityAt(g, a, b); return c && c.owner === u.owner && c.upgrades.shipyard; });
       for (const k of ['corsair', 'ironclad', 'mortar']) {
         if (u.boat === k) continue;
-        const B = SL.BOATS[k];
+        const B = SL.boatFor(p.faction, k);
         const cost = Math.max(1, B.cost - (yard ? 2 : 0));
         out.push({ id: 'boat:' + k, name: 'Upgrade: ' + B.name, cost, ok: G.has(g, u.owner, B.tech) && p.stars >= cost, tech: B.tech });
       }
@@ -1153,7 +1155,7 @@
       G.terraform(g, c, u.owner);
       G.msg(g, `${p.name} founded ${c.name}.`, u.owner);
     } else if (id === 'drill') { u.xp++; u.moved = u.attacked = true; }
-    else if (id.startsWith('boat:')) { u.boat = id.slice(5); u.hp = Math.min(u.hp + SL.BOATS[u.boat].hpBonus, G.stats(g, u).maxHp); }
+    else if (id.startsWith('boat:')) { u.boat = id.slice(5); u.hp = Math.min(u.hp + G.boatDef(g, u).hpBonus, G.stats(g, u).maxHp); }
     else if (id === 'promote') { if (!G.promote(g, u, arg)) { p.stars += a.cost; return null; } }
     else if (id === 'disband') { const c = SL.UNITS[u.type].cost; p.stars += Math.floor(c / 2); G.kill(g, u, null); }
     return res;

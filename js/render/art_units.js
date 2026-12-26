@@ -1209,7 +1209,7 @@
     return k;
   };
   function baseProjectile(type, fid, skin, boat) {
-    if (boat) return boat === 'mortar' ? 'shell' : boat === 'skiff' ? 'arrow' : 'ball';
+    if (boat) { const vb = SL.boatFor && SL.boatFor(fid, boat); if (vb && vb.proj) return vb.proj; return boat === 'mortar' ? 'shell' : boat === 'skiff' ? 'arrow' : 'ball'; } // an Other-Verse craft shoots its own way
     const L = A.resolve(type, fid, skin);
     if (L.body === 'machine' && L.weapon === 'ballista') return 'arrow';
     if (L.body === 'machine') return L.kind === 'cannon' || L.weapon === 'cannon' ? 'ball' : L.kind === 'mortar' || L.weapon === 'mortar' ? 'shell' : 'rock';
@@ -1273,7 +1273,7 @@
       const gr = ctx.createRadialGradient(0, -14, 2, 0, -14, 22); gr.addColorStop(0, L.aura); gr.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = gr; ctx.fillRect(-24, -40, 48, 44); ctx.restore();
     }
-    if (o.boat) { if (!o.noShadow) A.ell(ctx, 0, 0, 15, 3, 'rgba(0,0,0,0.22)'); ctx.rotate(Math.sin(t * 1.6) * 0.05); boat(ctx, o.boat, L, t); ctx.restore(); return; }
+    if (o.boat) { if (!o.noShadow) A.ell(ctx, 0, 0, 15, 3, 'rgba(0,0,0,0.22)'); ctx.rotate(Math.sin(t * 1.6) * 0.05); const vb = SL.boatFor && SL.boatFor(o.faction, o.boat); if (!(vb && vb.look && A.vship && A.vship(ctx, L, vb.look, t))) boat(ctx, o.boat, L, t); ctx.restore(); return; }
     const b = L.body;
     if (b === 'golem') golem(ctx, L);
     else if (b === 'spirit') spirit(ctx, L, t);

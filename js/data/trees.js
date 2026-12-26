@@ -344,5 +344,6 @@
     const T = TREES[fid];
     return Object.keys(SL.TECHS).filter(id => { const t = SL.TECHS[id]; if (t.faction && t.faction !== fid) return false; return !(T && T.hidden.has(id)); });
   };
+  SL.techDesc = (fid, id) => { const T = TREES[fid]; return (T && T.descs && T.descs[id]) || (SL.TECHS[id] && SL.TECHS[id].desc) || ''; }; // an Other-Verse faction words some research its own way (js/data/verse/fleets.js)
   SL.techName = (fid, id) => { const T = TREES[fid]; return (T && T.names[id]) || (SL.TECHS[id] && SL.TECHS[id].name) || id; };
 })(globalThis.SL = globalThis.SL || {});
