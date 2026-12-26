@@ -206,7 +206,7 @@
     ascSkin(sk) { const m = this._asc || (this._asc = new Map()); let a = m.get(sk.name); if (!a) { a = Object.assign({}, sk, { name: sk.name + ' (Ascended)', aura: '#ffe680', fx: sk.fx || 'sparkle', legendary: true, deco: [...new Set([...(sk.deco || []), 'wings', 'glowEyes', 'gold'])] }); m.set(sk.name, a); } return a; }
     // seasonal recolouring of a biome: snow in winter, gold in autumn, fresh green in spring
     seasonLook(bl, fid, snowy) {
-      const se = this.g && G.season(this.g); if (!se) return bl;
+      const se = this.g && G.season(this.g); if (!se || (bl.th && bl.th.noSeason)) return bl; // space stations and deserts keep no seasons
       const key = fid + '|' + se.id + '|' + (snowy ? 1 : 0);
       this._sl = this._sl || {};
       if (this._sl[key]) return this._sl[key];
@@ -224,7 +224,13 @@
       if (this._bl[fid]) return this._bl[fid];
       const p = this.g.players.find(p => p.faction === fid);
       const sk = SL.getSkin(fid, p ? p.skin : 0);
-      return (this._bl[fid] = { ground: sk.ground, tree: sk.tree, treeColor: sk.treeColor, mountain: sk.mountain });
+      return (this._bl[fid] = { ground: sk.ground, tree: sk.tree, treeColor: sk.treeColor, mountain: sk.mountain, th: (SL.VERSE_TERRAIN && SL.VERSE_TERRAIN[fid]) || null });
+    }
+    // an Other-Verse region's water (A.VWATER), or null for the world's plain water
+    waterStyle(fid) {
+      const m = this._ws || (this._ws = {});
+      if (!(fid in m)) { const th = SL.VERSE_TERRAIN && SL.VERSE_TERRAIN[fid]; m[fid] = th && th.water && A.VWATER && A.VWATER[th.water] ? th.water : null; }
+      return m[fid];
     }
     ownerColor(pid) { if (pid < 0) return '#7a5a3a'; return (SL.cbColor && SL.cbColor(pid)) || this.skinOf(pid).primary; }
 
@@ -926,17 +932,17 @@
       if (old) this.stoodIn = true; // a sprite from the last zoom stood in for one not baked yet
       return old;
     }
-    sprite(kind, col, seed) {
-      const sc = this.spriteScale;
-      const key = kind + '|' + col + '|' + (kind === 'land' ? seed % 7 : (A.WATER ? A.WATER[0] : 0));
+    sprite(kind, col, seed, th) {
+      const sc = this.spriteScale, ws = kind !== 'land' && th ? A.VWATER[th] : null;
+      const key = kind + '|' + col + '|' + (kind === 'land' ? seed % 7 + (th ? '|' + th.pat + '/' + th.side : '') : ws ? th + (ws.seeded ? seed % ws.seeded : '') : (A.WATER ? A.WATER[0] : 0));
       let c = this.sprites.get(key);
       if (!c) { const old = this.bakeOk(key); if (old) return old; }
       if (!c) {
         const hw = A.TW / 2, hh = A.TH / 2, pad = 3, W = (A.TW + pad * 2), H = (A.TH + A.DEPTH + pad * 2 + 6);
         c = document.createElement('canvas'); c.width = Math.ceil(W * sc); c.height = Math.ceil(H * sc);
         const x = c.getContext('2d'); x.scale(sc, sc);
-        if (kind === 'land') A.drawLandBlock(x, hw + pad, hh + pad, 1, col, seed);
-        else A.drawWaterBase(x, hw + pad, hh + pad, 1, col === 'ocean');
+        if (kind === 'land') A.drawLandBlock(x, hw + pad, hh + pad, 1, col, seed, th);
+        else A.drawWaterBase(x, hw + pad, hh + pad, 1, col === 'ocean', ws ? th : null, ws && ws.seeded ? seed % ws.seeded : 0);
         c._ox = hw + pad; c._oy = hh + pad; c._w = W; c._h = H;
         this.sprites.set(key, c);
       }
@@ -978,16 +984,16 @@
       if (!c) { const old = this.bakeOk(key); if (old) return old; }
       if (!c) {
         const sc = 0.85 + size * 0.08, cc = dark ? U.shade(col, -0.06) : col;
-        c = A.popSprite(this.spriteScale, { OX: 20, OY: 44, W: 40, H: 50 }, (b, x, y) => A.drawTree(b, x, y, sc, kind, cc), { thick: 2, outline: 0.7, rim: 0.55, solid: 6 });
+        c = A.popSprite(this.spriteScale, { OX: 20, OY: 44, W: 40, H: 50 }, (b, x, y) => A.drawTree(b, x, y, sc, kind, cc, size), { thick: 2, outline: 0.7, rim: 0.55, solid: 6 });
         this.sprites.set(key, c);
       }
       return c;
     }
-    mountainSprite(col, seed) {
-      const key = 'mtn|' + col + '|' + (seed % 2);
+    mountainSprite(col, seed, kind) {
+      const vk = kind && A.VMTN && A.VMTN[kind] ? kind : null, key = 'mtn|' + col + '|' + (seed % 2) + (vk ? '|' + vk : '');
       let c = this.sprites.get(key);
       if (!c) { const old = this.bakeOk(key); if (old) return old; }
-      if (!c) { c = A.popSprite(this.spriteScale, { OX: 26, OY: 30, W: 52, H: 40 }, (b, x, y) => A.drawMountain(b, x, y, 1, col, seed, true), { thick: 3, outline: 0.8, rim: 0.6, solid: 0 }); this.sprites.set(key, c); }
+      if (!c) { c = A.popSprite(this.spriteScale, vk ? { OX: 30, OY: 46, W: 60, H: 56 } : { OX: 26, OY: 30, W: 52, H: 40 }, (b, x, y) => A.drawMountain(b, x, y, 1, col, seed, true, vk), { thick: 3, outline: 0.8, rim: 0.6, solid: 0 }); this.sprites.set(key, c); }
       return c;
     }
     stamp(ctx, c, cx, cy) { if (A._rec) A._rec(ctx, c, cx, cy, 1); ctx.drawImage(c, cx - c._ox, cy - c._oy, c._w, c._h); }
@@ -1107,9 +1113,9 @@
         const water = tile.t === 'water' || tile.t === 'ocean';
         if (lift) { gc.save(); gc.translate(0, -lift); }
         if (water) {
-          this.stamp(gc, this.sprite('water', tile.t, 0), cx, cy);
+          this.stamp(gc, this.sprite('water', tile.t, seed, this.waterStyle(bio)), cx, cy);
           if (G.inStorm(g, x, y)) { gc.globalAlpha = 0.28; A.poly(gc, A.diamond(cx, cy + A.DEPTH * 0.75, hw, hh), '#1a2232'); gc.globalAlpha = 1; }
-        } else this.stamp(gc, this.sprite('land', bl.ground, seed), cx, cy);
+        } else this.stamp(gc, this.sprite('land', bl.ground, seed, bl.th), cx, cy);
         const gy = water ? cy + A.DEPTH * 0.75 : cy;
         if (tile.terr >= 0) {
           const owner = G.terrOwner(g, tile);
@@ -1172,12 +1178,18 @@
         if (!visibleTile(x, y)) return;
         const seed = (x * 73856093 ^ y * 19349663) >>> 0, lf = lifts && lifts.get(i), ly = lf ? -lf[1] : 0;
         if (tile.t === 'water' || tile.t === 'ocean') {
-          const oy = A.DEPTH * 0.75 + ly, sd = seed % 13, deep = tile.t === 'ocean';
+          const oy = A.DEPTH * 0.75 + ly, sd = seed % 13, deep = tile.t === 'ocean', wsk = this.waterStyle(tile.biome), ws = wsk && A.VWATER[wsk];
+          if (ws && ws.stars) { // open space: no waves, only stars that twinkle
+            for (let k = 0; k < 2; k++) { const ph = (t * (0.5 + k * 0.23) + ((seed >> (k * 5)) % 97) * 0.07) % 3; if (ph > 0.8) continue;
+              const a = Math.sin(ph / 0.8 * Math.PI), gx = cx + ((seed >> (3 + k * 4)) % 36 - 18), gy = cy + oy + ((seed >> (7 + k * 3)) % 14 - 7), r = 1.6 + k, q = bpath(true, ws.stars, 0, Math.round(a * 9) / 10, true);
+              q.moveTo(gx, gy - r * 1.8); q.lineTo(gx + 0.5, gy); q.lineTo(gx, gy + r * 1.8); q.lineTo(gx - 0.5, gy); q.closePath(); q.moveTo(gx - r * 1.8, gy); q.lineTo(gx, gy - 0.5); q.lineTo(gx + r * 1.8, gy); q.lineTo(gx, gy + 0.5); q.closePath(); }
+          } else {
+          if (ws && ws.bubbles && lod) { const ph = (t * 0.7 + (seed % 53) * 0.11) % 2.2; if (ph < 1) { const bx = cx + ((seed >> 4) % 30 - 15), by = cy + oy + ((seed >> 9) % 10 - 5), q = bpath(false, ws.bubbles, 1, 0.7 * (1 - ph), true); q.moveTo(bx + 1.5 + ph * 2, by); q.arc(bx, by, 1.5 + ph * 2, 0, Math.PI * 2); } }
           if (lod) { // slow light caustics: a lighter inner diamond that breathes
             const br = 0.5 + Math.sin(t * 0.9 + sd * 1.3) * 0.5, d = A.diamond(cx, cy + oy, hw * 0.62, hh * 0.62), q = bpath(true, '#ffffff', 0, deep ? 0.035 + br * 0.035 : 0.045 + br * 0.045, true);
             q.moveTo(d[0], d[1]); for (let k = 2; k < d.length; k += 2) q.lineTo(d[k], d[k + 1]); q.closePath();
           }
-          const sx = Math.sin(t * 1.2 + sd * 0.7) * hw * 0.25, rp = bpath(false, '#e8f8ff', 1.2, 0.35, true);
+          const sx = Math.sin(t * 1.2 + sd * 0.7) * hw * 0.25, rp = bpath(false, (ws && ws.rip) || '#e8f8ff', 1.2, 0.35, true);
           seg(rp, cx - hw * 0.35 + sx, cy + oy - 2, cx - hw * 0.1 + sx, cy + oy - 2);
           seg(rp, cx + hw * 0.1 - sx, cy + oy + 5, cx + hw * 0.35 - sx, cy + oy + 5);
           if (lod) {
@@ -1185,15 +1197,16 @@
             for (const [dx, dy, pts] of [[0, -1, [cx, cy + oy - hh, cx + hw, cy + oy]], [1, 0, [cx + hw, cy + oy, cx, cy + oy + hh]], [0, 1, [cx, cy + oy + hh, cx - hw, cy + oy]], [-1, 0, [cx - hw, cy + oy, cx, cy + oy - hh]]]) if (!isW(x + dx, y + dy)) {
               const k = 0.5 + Math.sin(t * 1.8 + seed * 0.3 + dx * 2 + dy) * 0.5;
               const mx = (pts[0] + pts[2]) / 2, my = (pts[1] + pts[3]) / 2, ix = (cx - mx) * 0.12 * k, iy = (cy + oy - my) * 0.12 * k;
-              seg(bpath(false, '#f4fcff', 1.6, 0.35 + 0.35 * (1 - k), true), pts[0] + ix, pts[1] + iy, pts[2] + ix, pts[3] + iy);
+              seg(bpath(false, (ws && ws.foam) || '#f4fcff', 1.6, 0.35 + 0.35 * (1 - k), true), pts[0] + ix, pts[1] + iy, pts[2] + ix, pts[3] + iy);
             }
             // sun glints
             const gl = (t * 0.6 + (seed % 97) * 0.031) % 2.4;
-            if (gl < 0.45) { const a = Math.sin(gl / 0.45 * Math.PI), gx = cx + ((seed >> 3) % 30 - 15), gy = cy + oy + ((seed >> 7) % 12 - 6), q = bpath(true, '#ffffff', 0, a * 0.9, true);
+            if (gl < 0.45 && !(ws && ws.noGlint)) { const a = Math.sin(gl / 0.45 * Math.PI), gx = cx + ((seed >> 3) % 30 - 15), gy = cy + oy + ((seed >> 7) % 12 - 6), q = bpath(true, '#ffffff', 0, a * 0.9, true);
               q.moveTo(gx, gy - 3); q.lineTo(gx + 0.8, gy); q.lineTo(gx, gy + 3); q.lineTo(gx - 0.8, gy); q.closePath();
               q.moveTo(gx - 3, gy); q.lineTo(gx, gy - 0.6); q.lineTo(gx + 3, gy); q.lineTo(gx, gy + 0.6); q.closePath(); }
           }
-          if (tile.res === 'fish' || tile.res === 'leviathan') fish.push([cx, cy + oy]);
+          }
+          if ((tile.res === 'fish' || tile.res === 'leviathan') && !(ws && (ws.stars || ws.nofish))) fish.push([cx, cy + oy]); // nothing leaps out of space
         }
         // a soft white shimmer runs along borders when zoomed in
         if (lod && tile.terr >= 0) {
@@ -1248,11 +1261,15 @@
           }
           if (tile.t === 'forest') A.drawForest(ctx, cx, gy, s, bl.tree, bl.treeColor, seed, lod ? t : null, A.popEnabled ? this.treeFn : null);
           else if (tile.t === 'mountain') {
-            if (A.popEnabled) { ctx.globalAlpha = 0.2; A.ell(ctx, cx + 4, gy + 4, 17, 5.5, '#000'); ctx.globalAlpha = 1; this.stamp(ctx, this.mountainSprite(bl.mountain, seed), cx, gy); }
-            else A.drawMountain(ctx, cx, gy, s, bl.mountain, seed);
+            if (A.popEnabled) { ctx.globalAlpha = 0.2; A.ell(ctx, cx + 4, gy + 4, 17, 5.5, '#000'); ctx.globalAlpha = 1; this.stamp(ctx, this.mountainSprite(bl.mountain, seed, bl.th && bl.th.mtn), cx, gy); }
+            else A.drawMountain(ctx, cx, gy, s, bl.mountain, seed, false, bl.th && bl.th.mtn);
           }
           if (lift) { ctx.restore(); ctx.globalAlpha = lift / 5 * 0.5; A.poly(ctx, A.diamond(cx, gy - lift, hw, hh), '#fff8d8'); ctx.globalAlpha = 1; }
-          if (tile.res && !tile.imp) { if (A.popEnabled && (tile.res === 'fruit' || tile.res === 'game' || tile.res === 'ore')) popDraw((b, x, y, tq) => A.drawResource(b, x, y, s, tile.res, tq), cx, gy, null, 'res|' + tile.res); else A.drawResource(ctx, cx, gy, s, tile.res, t + (seed % 7)); }
+          if (tile.res && !tile.imp) {
+            const vk = bl.th && bl.th.rk[tile.res], fl = vk && A.VRES && !water; // the region's own resources; those on land stand still
+            if (A.popEnabled && (fl || tile.res === 'fruit' || tile.res === 'game' || tile.res === 'ore')) popDraw((b, x, y, tq) => A.drawResource(b, x, y, s, tile.res, tq, vk), cx, gy, null, 'res|' + tile.res + (vk ? '|' + vk : ''));
+            else A.drawResource(ctx, cx, gy, s, tile.res, t + (seed % 7), vk);
+          }
           if (tile.imp) {
             const o = G.terrOwner(g, tile), t0 = this.impFx.get(i);
             const k = t0 != null ? cl((t - t0) / 0.55, 0, 1) : 1;

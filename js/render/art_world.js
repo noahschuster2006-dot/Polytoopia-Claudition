@@ -9,12 +9,17 @@
   // diamond top at center (cx,cy)
   A.diamond = (cx, cy, hw, hh) => [cx, cy - hh, cx + hw, cy, cx, cy + hh, cx - hw, cy];
 
-  A.drawLandBlock = function (ctx, cx, cy, s, col, seed) {
+  // th: an Other-Verse region (SL.VERSE_TERRAIN) whose sides and ground pattern replace the earth and grass (js/render/verse/worlds.js)
+  A.drawLandBlock = function (ctx, cx, cy, s, col, seed, th) {
     const hw = A.TW / 2 * s, hh = A.TH / 2 * s, d = A.DEPTH * s;
     const v = ((seed % 7) - 3) * 0.012;
     const top = D(col, v), r = U.makeRng(seed % 7 + 1 + (col.charCodeAt(1) || 0) * 7);
-    // earth sides with layered strata
     const L = [cx - hw, cy, cx, cy + hh, cx, cy + hh + d, cx - hw, cy + d], Rt = [cx + hw, cy, cx, cy + hh, cx, cy + hh + d, cx + hw, cy + d];
+    const side = th && A.VSIDE && A.VSIDE[th.side], pat = th && A.VGROUND && A.VGROUND[th.pat];
+    let lip = true;
+    if (side) lip = side(ctx, cx, cy, hw, hh, d, col, top, r, s, L, Rt) !== false;
+    else {
+    // earth sides with layered strata
     P(ctx, L, D(col, -0.24)); P(ctx, Rt, D(col, -0.4));
     if (ctx.createLinearGradient) { // sides darken toward the base, like a lit toy block
       const gs = ctx.createLinearGradient(0, cy, 0, cy + hh + d); gs.addColorStop(0, 'rgba(255,255,255,0.08)'); gs.addColorStop(1, 'rgba(0,8,20,0.28)');
@@ -24,14 +29,17 @@
     const soilL = D(D(col, -0.45), 0), dirt = '#6a4a30';
     ctx.globalAlpha = 0.35; P(ctx, [cx - hw, cy + d * 0.45, cx, cy + hh + d * 0.45, cx, cy + hh + d, cx - hw, cy + d], dirt); P(ctx, [cx + hw, cy + d * 0.45, cx, cy + hh + d * 0.45, cx, cy + hh + d, cx + hw, cy + d], soilL); ctx.globalAlpha = 1;
     ctx.globalAlpha = 0.25; A.line(ctx, [cx - hw, cy + d * 0.45, cx, cy + hh + d * 0.45, cx + hw, cy + d * 0.45], '#000', 0.6 * s); ctx.globalAlpha = 1;
+    }
     // grassy lip hanging over the edge
-    ctx.globalAlpha = 0.9; for (let i = 0; i < 6; i++) { const k = (i + 0.5) / 6, side = i < 3 ? -1 : 1, kk = i < 3 ? k * 2 : (k - 0.5) * 2; const x = side < 0 ? cx - hw + kk * hw : cx + kk * hw, y = side < 0 ? cy + kk * hh : cy + hh - kk * hh; P(ctx, [x - 2.5 * s, y, x, y + (1.6 + r() * 1.6) * s, x + 2.5 * s, y], D(top, -0.12)); } ctx.globalAlpha = 1;
+    if (lip) ctx.globalAlpha = 0.9; if (lip) for (let i = 0; i < 6; i++) { const k = (i + 0.5) / 6, side = i < 3 ? -1 : 1, kk = i < 3 ? k * 2 : (k - 0.5) * 2; const x = side < 0 ? cx - hw + kk * hw : cx + kk * hw, y = side < 0 ? cy + kk * hh : cy + hh - kk * hh; P(ctx, [x - 2.5 * s, y, x, y + (1.6 + r() * 1.6) * s, x + 2.5 * s, y], D(top, -0.12)); } ctx.globalAlpha = 1;
     // top: a soft light-to-shade gradient across the face
     P(ctx, A.diamond(cx, cy, hw, hh), top);
     if (ctx.createLinearGradient) { const gr = ctx.createLinearGradient(cx - hw * 0.4, cy - hh, cx + hw * 0.4, cy + hh); gr.addColorStop(0, 'rgba(255,255,240,0.10)'); gr.addColorStop(0.55, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,10,30,0.08)'); P(ctx, A.diamond(cx, cy, hw, hh), gr); }
     P(ctx, [cx, cy - hh, cx + hw, cy, cx, cy + hh], D(top, -0.035));
     // speckle: tufts, pebbles and darker patches, inside the diamond
     const inD = (x, y) => Math.abs(x - cx) / hw + Math.abs(y - cy) / hh < 0.82;
+    if (pat) pat(ctx, cx, cy, hw, hh, s, top, r, inD, seed);
+    else {
     for (let i = 0; i < 3; i++) { const x = cx + (r() - 0.5) * hw * 1.3, y = cy + (r() - 0.5) * hh * 1.3; if (inD(x, y)) { ctx.globalAlpha = 0.12; A.ell(ctx, x, y, (5 + r() * 6) * s, (2.5 + r() * 3) * s, D(top, r() < 0.5 ? -0.2 : 0.15)); } }
     ctx.globalAlpha = 1;
     for (let i = 0; i < 7; i++) {
@@ -40,6 +48,7 @@
       if (q < 0.55) { const c = D(top, -0.18 + r() * 0.08); A.line(ctx, [x - 1.2 * s, y, x - 1.6 * s, y - 2.2 * s], c, 0.7 * s); A.line(ctx, [x, y, x + 0.2 * s, y - 2.8 * s], c, 0.7 * s); A.line(ctx, [x + 1.2 * s, y, x + 1.8 * s, y - 2 * s], c, 0.7 * s); }
       else if (q < 0.8) { A.ell(ctx, x, y, 1.3 * s, 0.8 * s, D(top, -0.25)); A.ell(ctx, x - 0.3 * s, y - 0.3 * s, 0.8 * s, 0.45 * s, D(top, 0.2)); }
       else { ctx.globalAlpha = 0.85; C(ctx, x, y, 0.75 * s, ['#fff4d0', '#ffd8e8', '#f8f070', '#d0e0ff'][(r() * 4) | 0], 5); ctx.globalAlpha = 1; }
+    }
     }
     // bevel: a bright band on the back edges and a shaded band on the front ones make the top look rounded
     const bv = 2.2 * s;
@@ -51,9 +60,12 @@
     ctx.globalAlpha = 0.18; A.line(ctx, [cx - hw, cy, cx, cy + hh, cx + hw, cy], '#0a1420', 0.8 * s); ctx.globalAlpha = 1;
   };
   // the flat base of a water tile: a depth gradient, a faint lighter rim and glints
-  A.drawWaterBase = function (ctx, cx, cy, s, deep) {
-    const hw = A.TW / 2 * s, hh = A.TH / 2 * s, oy = A.DEPTH * s * 0.75, base = deep ? (A.WATER ? A.WATER[1] : '#2b74b8') : (A.WATER ? A.WATER[0] : '#4fb3e0');
+  // style: an Other-Verse water (A.VWATER, js/render/verse/worlds.js): space, a toxic sludge, a swimming pool...
+  A.drawWaterBase = function (ctx, cx, cy, s, deep, style, seed) {
+    const ws = style && A.VWATER && A.VWATER[style];
+    const hw = A.TW / 2 * s, hh = A.TH / 2 * s, oy = A.DEPTH * s * 0.75, base = ws ? ws.c[deep ? 1 : 0] : deep ? (A.WATER ? A.WATER[1] : '#2b74b8') : (A.WATER ? A.WATER[0] : '#4fb3e0');
     P(ctx, A.diamond(cx, cy + oy, hw + 0.4, hh + 0.4), base);
+    if (ws && ws.base) { ws.base(ctx, cx, cy + oy, hw, hh, s, deep, seed || 0); return; }
     if (ctx.createLinearGradient) { const gr = ctx.createLinearGradient(cx, cy + oy - hh, cx, cy + oy + hh); gr.addColorStop(0, deep ? 'rgba(90,170,230,0.18)' : 'rgba(170,240,255,0.22)'); gr.addColorStop(1, deep ? 'rgba(10,30,80,0.16)' : 'rgba(20,90,150,0.1)'); P(ctx, A.diamond(cx, cy + oy, hw + 0.4, hh + 0.4), gr); }
   };
   A.drawWater = function (ctx, cx, cy, s, deep, t, seed) {
@@ -78,10 +90,11 @@
   };
 
   // ---- trees ----
-  A.drawTree = function (ctx, x, y, s, kind, col) {
+  A.drawTree = function (ctx, x, y, s, kind, col, v) {
     const dk = D(col, -0.12), lt = D(col, 0.1), trunk = '#7a5230';
     // palms, dead trees and coral keep their branching shapes (thick rods); the rest are blocks
     if (kind === 'palm' || kind === 'dead' || kind === 'coral') return flatTree(ctx, x, y, s, kind, col);
+    if (A.VTREE && A.VTREE[kind]) return A.VTREE[kind](ctx, x, y, s, col, v | 0); // the Other-Verse forests (js/render/verse/worlds.js)
     A.isoAt(ctx, x, y, s, (B, Pyr, Gab, OS) => {
       switch (kind) {
         case 'pine': case 'snowpine':
@@ -117,16 +130,17 @@
     for (let i = 0; i < n; i++) {
       const x = cx + spots[i][0] * s, y = cy + spots[i][1] * s;
       // wind: a gust travels across the map, plus a gentle per-tree sway
-      const sw = t == null ? 0 : (Math.sin(t * 1.3 + i * 1.7 + (seed % 17)) * 0.05 + Math.max(0, Math.sin(t * 0.4 - cx * 0.004)) * 0.06) * (kind === 'crystal' || kind === 'cactus' ? 0.2 : 1);
+      const sw = t == null ? 0 : (Math.sin(t * 1.3 + i * 1.7 + (seed % 17)) * 0.05 + Math.max(0, Math.sin(t * 0.4 - cx * 0.004)) * 0.06) * (kind === 'crystal' || kind === 'cactus' || (A.VTREE_STIFF && A.VTREE_STIFF.has(kind)) ? 0.2 : 1);
       // skew about the trunk base, then undo (cheaper than save/restore per tree)
       ctx.globalAlpha = 0.16; A.ell(ctx, x + 2 * s, y + 0.5 * s, 6 * s, 2.2 * s, '#000'); ctx.globalAlpha = 1;
       if (sw) ctx.transform(1, 0, -sw, 1, sw * y, 0);
       if (sprite) { const c = sprite(kind, col, (seed >> i) % 3, i % 2); ctx.drawImage(c, x - c._ox * s, y - c._oy * s, c._w * s, c._h * s); }
-      else A.drawTree(ctx, x, y, s * (0.85 + ((seed >> i) % 3) * 0.08), kind, i % 2 ? D(col, -0.06) : col);
+      else A.drawTree(ctx, x, y, s * (0.85 + ((seed >> i) % 3) * 0.08), kind, i % 2 ? D(col, -0.06) : col, (seed >> i) % 3);
       if (sw) ctx.transform(1, 0, sw, 1, -sw * y, 0);
     }
   };
-  A.drawMountain = function (ctx, cx, cy, s, col, seed, noShadow) {
+  A.drawMountain = function (ctx, cx, cy, s, col, seed, noShadow, kind) {
+    if (kind && A.VMTN && A.VMTN[kind]) { if (!noShadow) { ctx.globalAlpha = 0.18; A.ell(ctx, cx + 4 * s, cy + 4 * s, 16 * s, 5 * s, '#000'); ctx.globalAlpha = 1; } A.VMTN[kind](ctx, cx, cy, s, col, seed); return; } // the Other-Verse peaks
     const peaks = seed % 2 ? [[-7, 3, 15, 9], [7, 2, 12, 8]] : [[0, 2, 19, 11], [-10, 5, 9, 6]];
     if (!noShadow) { ctx.globalAlpha = 0.18; A.ell(ctx, cx + 4 * s, cy + 4 * s, 16 * s, 5 * s, '#000'); ctx.globalAlpha = 1; }
     for (const [dx, dy, h, w] of peaks) {
@@ -141,7 +155,9 @@
     }
   };
   // ---- resources ----
-  A.drawResource = function (ctx, cx, cy, s, res, t) {
+  // vk: an Other-Verse region's own look for the resource (A.VRES key, with an optional '#rrggbb' colour)
+  A.drawResource = function (ctx, cx, cy, s, res, t, vk) {
+    if (vk && A.VRES) { const i = vk.indexOf('#'), f = A.VRES[i < 0 ? vk : vk.slice(0, i)]; if (f) { f(ctx, cx, cy, s, t || 0, i < 0 ? null : vk.slice(i)); return; } }
     switch (res) {
       case 'fruit': for (const [dx, dy] of [[-6, 2], [5, 4]]) A.isoAt(ctx, cx + dx * s, cy + dy * s, s, (B, Pyr, Gab, OS, OF) => { B(0, 0, 0, 6.4, 6.4, 4.6 + Math.sin(t * 2 + dx) * 0.15, '#3f8f3a'); B(0, 0, 4.6, 4, 4, 1.4, '#4fa045'); for (const [l, z] of [[-1.6, 2.2], [1.4, 3.4], [0.2, 1.2]]) OS(3.22, l - 0.6, l + 0.6, z, z + 1.2, '#e8483a'); OF(3.22, -0.6, 0.6, 2.4, 3.6, '#e8483a'); }); break;
       case 'crop': for (let i = -2; i <= 2; i++) { const x = cx + i * 4 * s, y = cy + Math.abs(i) * 1 * s, w = Math.sin(t * 2.2 + i * 0.8) * 1.6 * s; A.line(ctx, [x, y + 3 * s, x + w * 0.5, y - 2 * s, x + w, y - 6 * s], '#c8a030', 1.2 * s); P(ctx, [x + w - 1.5 * s, y - 5 * s, x + w * 1.3, y - 9 * s, x + w + 1.5 * s, y - 5 * s], '#f0c840'); } break;

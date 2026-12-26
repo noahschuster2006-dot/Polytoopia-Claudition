@@ -283,7 +283,8 @@
     const f = SL.FACTIONS[t.biome];
     const body = h('div', { class: 'body' });
     const owner = G.terrOwner(g, t);
-    body.append(h('div', { class: 'title' }, TERR[t.t], t.res ? h('span', { class: 'chip' }, RES[t.res]) : null, t.imp ? h('span', { class: 'chip' }, SL.BUILDINGS[t.imp].name) : null, t.village ? h('span', { class: 'chip' }, 'Village') : null, t.ruin ? h('span', { class: 'chip' }, 'Ruins') : null, t.camp ? h('span', { class: 'chip wildchip' }, '⛺ ' + G.campInfo(t).name) : null, t.road ? h('span', { class: 'chip' }, 'Road') : null, G.snowy(g, t) ? h('span', { class: 'chip' }, '❄ Snow') : null, G.inStorm(g, x, y) ? h('span', { class: 'chip' }, '⛈ Storm') : null, owner >= 0 ? ownerTag(owner) : null));
+    const vt = SL.VERSE_TERRAIN && SL.VERSE_TERRAIN[t.biome]; // an Other-Verse region names its own land, water and resources
+    body.append(h('div', { class: 'title' }, (vt && vt.tn[t.t]) || TERR[t.t], t.res ? h('span', { class: 'chip' }, (vt && vt.rn[t.res]) || RES[t.res]) : null, t.imp ? h('span', { class: 'chip' }, SL.BUILDINGS[t.imp].name) : null, t.village ? h('span', { class: 'chip' }, 'Village') : null, t.ruin ? h('span', { class: 'chip' }, 'Ruins') : null, t.camp ? h('span', { class: 'chip wildchip' }, '⛺ ' + G.campInfo(t).name) : null, t.road ? h('span', { class: 'chip' }, 'Road') : null, G.snowy(g, t) ? h('span', { class: 'chip' }, '❄ Snow') : null, G.inStorm(g, x, y) ? h('span', { class: 'chip' }, '⛈ Storm') : null, owner >= 0 ? ownerTag(owner) : null));
     if (t.camp) { const C = G.campInfo(t); body.append(h('div', { class: 'dim', style: 'font-size:13px' }, 'Tier ' + (t.campTier || 1) + ' ' + SL.CAMP_TIERS[(t.campTier || 1) - 1] + ((t.campTier || 1) < 5 ? ' (grows in ' + (SL.CAMP_TIER_TURNS - ((g.turn - (t.campBorn || 0)) % SL.CAMP_TIER_TURNS)) + ' turns; at tier 5 its Warlord rides out)' : ' (maxed out: its Warlord leads the raids)') + '. Raiders (' + [...new Set(C.raid.map(r => SL.UNITS[r[0]].name))].join(', ') + ') come out every ' + ((t.campTier || 1) >= 5 ? 2 : (t.campTier || 1) >= 3 ? 3 : 4) + ' turns. Move a unit onto it and raze it for ★' + C.bounty + ({ stars: ' plus a hidden stash', pop: ' and freed captives', tech: ' and stolen lore' }[C.loot] || '') + '.')); }
     if (G.snowy(g, t)) body.append(h('div', { class: 'dim', style: 'font-size:12px' }, 'Deep snow: units entering this tile stop (cold-climate factions are used to it).'));
     if (G.inStorm(g, x, y)) body.append(h('div', { class: 'dim', style: 'font-size:12px' }, 'A storm: boats entering stop, and boats inside move 1 less.'));
@@ -365,10 +366,12 @@
     const skin = p ? SL.getSkin(fid, p.skin) : SL.getSkin(fid, 0), f = SL.FACTIONS[fid], A = SL.Art;
     const props = view.cityProps(c);
     return W.liveCanvas(w, hh, (ctx, cw, ch, t) => {
-      const sky = ctx.createLinearGradient(0, 0, 0, ch); sky.addColorStop(0, '#9fd8f0'); sky.addColorStop(1, '#e8f4d8'); ctx.fillStyle = sky; ctx.fillRect(0, 0, cw, ch);
-      const cx = cw / 2, cy = ch * 0.56, bl = view.biomeLook(g.map.tiles[c.y * g.map.w + c.x].biome);
+      const cx = cw / 2, cy = ch * 0.56, bl = view.biomeLook(g.map.tiles[c.y * g.map.w + c.x].biome), th = bl.th, space = th && (th.water === 'space' || th.water === 'cosmic');
+      const sky = ctx.createLinearGradient(0, 0, 0, ch); sky.addColorStop(0, space ? '#06081a' : '#9fd8f0'); sky.addColorStop(1, space ? (th.water === 'cosmic' ? '#3a2462' : '#1e2448') : '#e8f4d8'); ctx.fillStyle = sky; ctx.fillRect(0, 0, cw, ch);
+      if (space) for (let i = 0; i < 40; i++) { ctx.globalAlpha = 0.4 + 0.5 * Math.abs(Math.sin(t * 0.7 + i * 1.9)); A.ell(ctx, (i * 97.3) % cw, (i * 53.1) % (ch * 0.7), 0.9, 0.9, '#ffffff'); } // the worlds out in space hang among the stars
+      ctx.globalAlpha = 1;
       // the city's ground: its own tile and a ring of land around it
-      for (let r = 2; r >= 0; r--) for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const x = cx + (dx - dy) * 66, y = cy + (dx + dy) * 33; A.drawLandBlock(ctx, x, y, 2.06, r ? U.shade(bl.ground, -0.04 * r) : bl.ground, (dx * 7 + dy * 3 + 9) | 0); }
+      for (let r = 2; r >= 0; r--) for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const x = cx + (dx - dy) * 66, y = cy + (dx + dy) * 33; A.drawLandBlock(ctx, x, y, 2.06, r ? U.shade(bl.ground, -0.04 * r) : bl.ground, (dx * 7 + dy * 3 + 9) | 0, th); }
       ctx.save(); ctx.globalAlpha = 0.25; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(cx, cy + 4, 70, 30, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       const ordered = props.slice(0, HUB_SPOTS.length).map((b, i) => [b, HUB_SPOTS[i], W.bDef(b.k)]);
       const back = ordered.filter(o => o[1][1] < 0), front = ordered.filter(o => o[1][1] >= 0);

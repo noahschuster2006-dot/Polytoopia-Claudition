@@ -183,6 +183,7 @@
 
   const mix = (a, b, k) => (a && b ? U.mix(a, b, k) : a || b);
   const SCACHE = new Map();
+  SL.clearSkins = () => SCACHE.clear(); // a later file that changes a faction's biome (js/data/verse/worlds.js) starts the skins afresh
   SL.getSkin = function (fid, idx) {
     idx = idx | 0; if (idx === 10) idx = 9; if (idx < 0 || idx >= SL.SKIN_COUNT) idx = 0;
     const key = fid + ':' + idx; if (SCACHE.has(key)) return SCACHE.get(key);

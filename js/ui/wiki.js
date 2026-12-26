@@ -720,7 +720,7 @@
         h('div', { class: 'dim wk-small' }, 'Requires ', t.req ? techLink(t.req, fid) : 'nothing')); }),
       T.locked.size ? [H3('Locked technologies'), P(fname(fid) + ' can never research: ', join([...T.locked].map(id => techLink(id, fid))), '.')] : [H3('Locked technologies'), P(h('span', { class: 'dim' }, 'None: every shared tech is open to ' + f.name + '.'))],
       renamed.length ? [H3('Tech names'), h('div', { class: 'wk-inline' }, join(renamed.map(id => [h('span', { class: 'dim' }, SL.TECHS[id].name), ' → ', B(T.names[id])]), ' · '))] : null,
-      wd ? [H3('Wonder', 'wonder'), h('div', { class: 'wk-ucard' }, lazy(120, 100, () => W.canvas(120, 100, ctx => { const s = 100 / 50; SL.Art.drawLandBlock(ctx, 60, 62, s, f.biome.ground, 2); SL.Art.drawWonder(ctx, 60, 62, s, wd.shape, f.primary, f.secondary, 0); })),
+      wd ? [H3('Wonder', 'wonder'), h('div', { class: 'wk-ucard' }, lazy(120, 100, () => W.canvas(120, 100, ctx => { const s = 100 / 50; SL.Art.drawLandBlock(ctx, 60, 62, s, f.biome.ground, 2, SL.VERSE_TERRAIN && SL.VERSE_TERRAIN[f.id]); SL.Art.drawWonder(ctx, 60, 62, s, wd.shape, f.primary, f.secondary, 0); })),
         h('div', null, B(wd.name), P(wb ? B(wb.name + ': ') : null, wb ? wb.desc : ''), h('div', { class: 'dim wk-small' }, 'Build it once, in any level ' + SL.WONDER_LEVEL + '+ city, for ' + star(SL.WONDER_COST) + '. +' + SL.WONDER_SCORE + ' score. See ', link('Wonders', 'wonders'), '.')))] : null,
       H3('Skins', 'skins'),
       h('div', { class: 'wk-skins' }, SL.skinIdxFor(fid).map(i => {

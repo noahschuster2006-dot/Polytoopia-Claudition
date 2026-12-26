@@ -627,6 +627,7 @@
     chaos: { weapon: 'staff', helm: 'skull', skinCol: '#b8c0c8' },
   };
   const baseGetSkin = SL.getSkin, VCACHE = new Map();
+  SL.clearVerseSkins = () => VCACHE.clear(); // js/data/verse/worlds.js re-themes the lands after the skins are first built
   SL.getSkin = function (fid, idx) {
     const f = SL.FACTIONS[fid];
     if (!f || !f.verse) return baseGetSkin(fid, idx);

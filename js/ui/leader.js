@@ -145,7 +145,7 @@
       gl.addColorStop(0, U.rgba(MOOD_COL[mood] || '#ffffff', 0.28 + Math.sin(t * 2) * 0.05)); gl.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = gl; ctx.fillRect(0, 0, cw, ch);
       // their capital behind
-      A.drawLandBlock(ctx, cw * 0.68, ch * 0.5, 2.4, sk.ground, 2);
+      A.drawLandBlock(ctx, cw * 0.68, ch * 0.5, 2.4, sk.ground, 2, SL.VERSE_TERRAIN && SL.VERSE_TERRAIN[q.faction]);
       A.drawCity(ctx, cw * 0.68, ch * 0.5, 2.3, { style: sk.city || f.city, level: Math.max(3, lvl), primary: sk.primary, secondary: sk.secondary, capital: true, walls: lvl >= 4 || (cap && cap.walls), spec: cap ? cap.spec || null : null, legendary: sk.legendary, aura: sk.aura, deco: sk.deco, t, ground: sk.ground, seed: cap ? cap.id + ':' + cap.name : q.faction, tree: sk.tree, treeColor: sk.treeColor });
       // the leader
       A.unitLoop(ctx, cw * 0.36, ch * 0.9, 5.2, { type: champ, faction: q.faction, skin: sk }, t, { period: 2.6, frames: 14, dpr: window.devicePixelRatio || 1 });
