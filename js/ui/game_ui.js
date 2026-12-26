@@ -224,6 +224,7 @@
       u.promos.length ? [' · ', h('span', { class: 'gold' }, u.promos.map(k => SL.PROMOTIONS[k].name).join(', '))] : null,
       u.frozen ? h('span', { class: 'chip' }, '❄ Frozen') : null, u.poison ? h('span', { class: 'chip' }, '☠ Poisoned') : null));
     body.append(h('div', null, W.abChips(s.ab)));
+    if (def.heroSlot) body.append(h('div', { class: 'gold', style: 'font-size:12px' }, def.named ? '★ Named champion ' + def.heroSlot + ' of 3: called only once, and gone for good if it falls.' : '★ Generic champion: can be called again and again.'));
     const qk = u.owner >= 0 && SL.QUIRKS[p.faction];
     if (qk && (def.champion || G.inGroup(def, u, qk[1]))) body.append(h('div', { class: 'gold', style: 'font-size:12px' }, '✧ ' + (def.champion ? qk[3] + ': ' + SL.quirkText(qk[4]) : qk[0] + ': ' + SL.quirkText(qk[2])) + (s.ascended ? ' · ✨ Ascended: ' + SL.ABILITIES[SL.ascPower(p.faction)].name : '')));
     if (u.tier > 1) body.append(h('div', { class: 'dim', style: 'font-size:12px' }, 'Tier ' + u.tier + ' raider: tougher than most.'));
@@ -533,10 +534,13 @@
     const f = G.F(g, c.owner);
     if (lvl === 'S') return specModal(c);
     const opts = SL.LEVEL_REWARDS[lvl];
+    // the Super Unit reward calls the next champion in the faction's line
+    const sup = G.nextSuper(g, c.owner), supName = G.uName(g, G.vswap(g, c.owner, sup), c.owner), sd = SL.UNITS[sup];
+    const supDesc = !sd.heroSlot ? SL.REWARDS.super.desc : sd.named ? 'Named champion ' + sd.heroSlot + ' of 3. Each answers only once: if they fall, they are gone for good.' : 'All three named champions have been called: this generic champion answers every time.';
     W.modal(h('div', { class: 'mbox panel' }, h('h2', null, c.name + ' — Level ' + (c.level - c.pending.filter(k => k !== 'S').length + 1) + '!'), h('div', { class: 'dim', style: 'text-align:center' }, 'Choose a reward'),
-      h('div', { class: 'choices' }, opts.map(k => h('button', { class: 'choice', onclick: () => { G.chooseReward(g, c.id, k); SL.sfx('coin'); W.closeModal(); if (k === 'super') W.toast(f.superUnit.name + ' has arrived!'); afterAction(); if (c.pending.length) rewardModal(c); else reselect(); } },
-        k === 'super' ? W.unitPreview(f.superUnit.id, f.id, cur().skin, 120, 90) : null,
-        h('b', null, k === 'super' ? f.superUnit.name : SL.REWARDS[k].name), h('span', { class: 'dim' }, SL.REWARDS[k].desc))))), false);
+      h('div', { class: 'choices' }, opts.map(k => h('button', { class: 'choice', onclick: () => { G.chooseReward(g, c.id, k); SL.sfx('coin'); W.closeModal(); if (k === 'super') W.toast(supName + ' has arrived!'); afterAction(); if (c.pending.length) rewardModal(c); else reselect(); } },
+        k === 'super' ? W.unitPreview(sup, f.id, cur().skin, 120, 90) : null,
+        h('b', null, k === 'super' ? supName : SL.REWARDS[k].name), h('span', { class: 'dim' }, k === 'super' ? supDesc : SL.REWARDS[k].desc))))), false);
   }
   // a level-3 city chooses what it will be known for; each choice shows the town as it would look
   function specModal(c) {

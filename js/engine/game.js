@@ -391,7 +391,7 @@
     if (!G.canAttack(g, u)) return [];
     const s = G.stats(g, u);
     const conv = s.ab.has('convert');
-    return g.units.filter(o => G.enemy(g, o.owner, u.owner) && U.dist(o.x, o.y, u.x, u.y) <= s.rng && !G.hidden(g, u.owner, o) && !(conv && SL.UNITS[o.type].champion));
+    return g.units.filter(o => G.enemy(g, o.owner, u.owner) && U.dist(o.x, o.y, u.x, u.y) <= s.rng && !G.hidden(g, u.owner, o) && !(conv && (SL.UNITS[o.type].champion || SL.UNITS[o.type].named)));
   };
   const adjAlly = (g, u, pred) => g.units.some(o => o !== u && o.owner === u.owner && U.dist(o.x, o.y, u.x, u.y) === 1 && (!pred || pred(o)));
   G.defBonus = function (g, d, ds) {
@@ -530,7 +530,7 @@
     const vdef = SL.UNITS[victim.type], vs = G.stats(g, victim);
     if (vdef.champion && killer && killer.owner >= 0 && victim.owner >= 0 && G.remember && !(vs.ab.has('rebirth') && !victim.reborn)) G.remember(g, victim.owner, killer.owner, 'slew', vdef.name, -4);
     // a unit with Rebirth that falls in battle rises again in one of its cities, once
-    if (vs.ab.has('rebirth') && !victim.reborn && victim.hp <= 0 && victim.owner >= 0) {
+    if (vs.ab.has('rebirth') && !victim.reborn && !vdef.named && victim.hp <= 0 && victim.owner >= 0) {
       const home = g.cities.filter(c => c.owner === victim.owner).sort((a, b) => (b.capital - a.capital) || (b.level - a.level))
         .map(c => G.unitAt(g, c.x, c.y) ? G.freeNear(g, c.x, c.y) : [c.x, c.y]).find(Boolean);
       if (home) {
@@ -545,6 +545,8 @@
     g.units.splice(i, 1);
     if (victim.owner >= 0) g.players[victim.owner].losses++;
     if (vdef.champion && victim.owner >= 0) { g.players[victim.owner].champFell = g.turn; G.msg(g, `${vdef.name}, leader of the ${g.players[victim.owner].name}, has fallen!`, victim.owner); }
+    // a named champion falls for good: it is never called again
+    if (vdef.named && victim.owner >= 0) { const p = g.players[victim.owner], hid = G.heroBase(victim.type); p.heroDead = (p.heroDead || []).concat(hid); G.msg(g, `${G.uName(g, victim.type, victim.owner)}, champion of the ${p.name}, has fallen and will never return.`, victim.owner); }
     G.event(g, { type: 'death', x: victim.x, y: victim.y, owner: victim.owner, utype: victim.type });
     // a martyr takes its neighbours with it
     if (vs.ab.has('martyr')) {
@@ -739,6 +741,33 @@
   // what the city can train right now (tech, building and champion rules all met)
   G.trainable = (g, c) => G.trainOptions(g, c).filter(o => o.ok).map(o => ({ type: o.type, cost: o.cost, champion: o.champion }));
   // ---- champions ----
+  // ---- champions of the Super Unit reward (Other-Verse): three named heroes in turn, then a generic one ----
+  // a unit type back to its champion place in the faction's line (a Variant's copy ends in _V)
+  G.heroBase = type => { const d = SL.UNITS[type]; return d && d.vvar && type.endsWith('_V') ? type.slice(0, -2) : type; };
+  // the super unit the reward calls next: the first named champion not yet called, else the generic one
+  G.nextSuper = function (g, pid) {
+    const p = g.players[pid], f = SL.FACTIONS[p.faction], line = f.heroLine;
+    if (!line) return f.superUnit.id;
+    const used = p.heroUsed || [];
+    for (let i = 0; i < 3; i++) if (!used.includes(line[i])) return line[i];
+    return line[3];
+  };
+  // where the faction stands with its champions: [{ id, name, state: 'ready' | 'field' | 'fallen' | 'waiting' }]
+  G.heroRoll = function (g, pid) {
+    const p = g.players[pid], f = SL.FACTIONS[p.faction], line = f.heroLine; if (!line) return null;
+    const used = p.heroUsed || [], dead = p.heroDead || [], next = G.nextSuper(g, pid);
+    return line.map((id, i) => ({ id, type: G.vswap ? G.vswap(g, pid, id) : id, named: i < 3, state: i === 3 ? (next === id ? 'ready' : 'waiting') : dead.includes(id) ? 'fallen' : used.includes(id) ? 'field' : next === id ? 'ready' : 'waiting' }));
+  };
+  G.callSuper = function (g, c, pos) {
+    const p = g.players[c.owner], id = G.nextSuper(g, c.owner), d = SL.UNITS[id];
+    const u = G.spawn(g, id, c.owner, pos[0], pos[1], null);
+    if (d && d.named) {
+      p.heroUsed = (p.heroUsed || []).concat(id);
+      const left = 3 - p.heroUsed.length;
+      G.msg(g, `${G.uName(g, u.type, c.owner)} answers the call at ${c.name}! ` + (left ? left + ' named champion' + (left > 1 ? 's' : '') + ' still to come.' : 'All three named champions have now been called.'), c.owner);
+    }
+    return u;
+  };
   G.championOf = (g, pid) => g.units.find(u => u.owner === pid && SL.UNITS[u.type].champion) || null;
   // why this city cannot call its faction's champion now (null when it can)
   G.championBlock = function (g, c) {
@@ -840,9 +869,8 @@
       case 'park': c.park++; break;
       case 'citadel': c.citadel = true; c.walls = true; break;
       case 'super': {
-        const f = G.F(g, c.owner);
-        let pos = G.unitAt(g, c.x, c.y) ? G.freeNear(g, c.x, c.y) : [c.x, c.y];
-        if (pos) G.spawn(g, f.superUnit.id, c.owner, pos[0], pos[1], null);
+        const pos = G.unitAt(g, c.x, c.y) ? G.freeNear(g, c.x, c.y) : [c.x, c.y];
+        if (pos) G.callSuper(g, c, pos);
         break;
       }
     }

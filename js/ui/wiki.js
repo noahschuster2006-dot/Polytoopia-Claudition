@@ -304,7 +304,7 @@
       P('A city can support level + 1 units at a time (Horde: one more). Units trained there count against it until they die. A city can only train when no unit stands on it.'),
       H3('Level rewards'),
       table(['Reaching', 'Choose one of'], lv.map(l => [B('Level ' + l + (l === 5 ? '+' : '')), h('div', { class: 'wk-opts' }, SL.LEVEL_REWARDS[l].map(k => h('div', null, B(SL.REWARDS[k].name), ' — ', SL.REWARDS[k].desc)))])),
-      note('Every level from 5 upwards offers the level 5 choices again. The Super Unit reward summons your faction\'s ', link('super unit', 'units', null, 'super-units'), '.'),
+      note('Every level from 5 upwards offers the level 5 choices again. The Super Unit reward summons your faction\'s ', link('super unit', 'units', null, 'super-units'), '. In the Other-Verse it calls the faction\'s champions instead: three named heroes in turn, each only once a game and gone for good if it falls, then a generic champion every time after.'),
       H3('Specialisations', 'specialisations'),
       P('When a city reaches level 3 it also chooses, once and for good, what it will be known for. Each specialisation adds its own building to the town, built in that town\'s architecture and colours.'),
       table(['Specialisation', 'Effect'], (SL.SPECS || []).map(k => Object.assign([B(SL.REWARDS[k].icon + ' ' + SL.REWARDS[k].name), SL.REWARDS[k].desc], { _id: 'spec-' + k }))),
@@ -536,7 +536,8 @@
     const roles = [];
     if (f && f.uniqueA && f.uniqueA.id === id) roles.push(['Unique unit: replaces the ', unitLink(f.uniqueA.replaces), ' for ' + f.name + '.']);
     if (f && f.uniqueB && f.uniqueB.id === id) roles.push(['Signature unit of ' + f.name + ', unlocked by ', techLink(u.tech, f.id), '.']);
-    if (u.super) roles.push('Super unit: summoned by choosing the Super Unit reward when a city reaches level 5. Worth 250 score; cannot be disbanded.');
+    if (u.heroSlot) roles.push(u.named ? 'Champion ' + u.heroSlot + ' of 3: called by the level 5 Super Unit reward once the champions before it have answered. It answers only once a game; if it falls it is gone for good and cannot be brought back or converted.' : 'Generic champion: called by the Super Unit reward once all three named champions have answered, and as often as you like after that.');
+    else if (u.super) roles.push('Super unit: summoned by choosing the Super Unit reward when a city reaches level 5. Worth 250 score; cannot be disbanded.');
     if (u.wild) roles.push(['Monster of the Wilds. Pays a bounty of ' + star(u.bounty || 2) + ' when slain.' + (u.water ? ' Swims the sea.' : ''), ' See ', link('The Wilds', 'wilds'), '.']);
     if (u.summon) roles.push(['Raised from a fallen enemy by factions with the ', link(SL.TRAITS.raise ? SL.TRAITS.raise.name : 'Raise', 'traits', null, 'tr-raise'), ' trait.']);
     if (u.variant && u.perk) roles.push('This faction\'s version has a stat perk over the standard class (highlighted below).');
@@ -699,7 +700,9 @@
       h('div', { class: 'wk-ucards' },
         uniqueCard(uA, 'Unique unit', ['Replaces the ', unitLink(uA.replaces)]),
         uB ? uniqueCard(uB, 'Signature unit', ['Unlocked by ', techLink(uB.tech, fid)]) : null,
-        uS ? uniqueCard(uS, 'Super unit', 'Summoned with the level 5 Super Unit reward') : null),
+        uS && !f.heroLine ? uniqueCard(uS, 'Super unit', 'Summoned with the level 5 Super Unit reward') : null),
+      f.heroLine ? [H3('Champions', 'champions'), P('The level 5 Super Unit reward calls these champions in order. A named champion answers only once a game: if it falls it is gone for good, and nothing can bring it back. After all three have been called, the generic champion answers every time.'),
+        h('div', { class: 'wk-ucards' }, f.heroLine.map((id, i) => uniqueCard(SL.UNITS[id], i < 3 ? 'Champion ' + (i + 1) + ' of 3' : 'Generic champion', SL.UNITS[id].desc || null)))] : null,
       H3('Full roster'),
       P('Stats that differ from the standard class are marked.'),
       table(['', 'Class', 'Unit', ...STAT_HEAD, 'Needs', 'Abilities'], roster.map(id => {
@@ -707,9 +710,9 @@
         return [portrait(id, fid, 0, 48), sig ? { v: '~', c: h('span', { class: 'gold' }, 'Signature') } : { v: base.name, c: unitLink(bc) }, { v: u.name, c: [unitLink(id), u.unique ? ' ★' : ''] }, ...statCells(u, sig || base === u ? null : base), { v: u.tech || '', c: techLink(u.tech, fid) }, h('div', null, abChips(u.ab))];
       }), { sort: true }),
       f.verse && SL.VARIANT_MAP[fid] ? [H3('Variant army — ' + f.variant.n, 'variant'), P(h('i', null, f.variant.lore), ' Led by ', B(f.variant.leader), '. Every troop is recast as the other side of the story: its own look, moves and abilities.'),
-        table(['', 'Class', 'Unit', ...STAT_HEAD, 'Abilities'], [...new Set([...roster, uS && uS.id, f.fbUnit && f.fbUnit.id, f.champion && f.champion.id].filter(Boolean))].filter(id => SL.VARIANT_MAP[fid][id]).map(id => {
+        table(['', 'Class', 'Unit', ...STAT_HEAD, 'Abilities'], [...new Set([...roster, ...(f.heroLine || [uS && uS.id]), f.fbUnit && f.fbUnit.id, f.champion && f.champion.id].filter(Boolean))].filter(id => SL.VARIANT_MAP[fid][id]).map(id => {
           const v = SL.UNITS[SL.VARIANT_MAP[fid][id]], u = SL.UNITS[id], bc = u.replaces || baseClassOf(u) || id;
-          return [portrait(v.id, fid, 1, 48), u.champion ? { v: 'Leader', c: h('span', { class: 'gold' }, 'Leader') } : u.super ? { v: 'Super', c: 'Super unit' } : u.fbUnit ? { v: 'Building', c: 'Building unit' } : { v: SL.UNITS[bc].name, c: unitLink(bc) },
+          return [portrait(v.id, fid, 1, 48), u.champion ? { v: 'Leader', c: h('span', { class: 'gold' }, 'Leader') } : u.heroSlot ? { v: 'Champion', c: u.named ? 'Champion ' + u.heroSlot : 'Generic champion' } : u.super ? { v: 'Super', c: 'Super unit' } : u.fbUnit ? { v: 'Building', c: 'Building unit' } : { v: SL.UNITS[bc].name, c: unitLink(bc) },
             { v: v.name, c: [B(v.name), v.desc ? h('div', { class: 'dim wk-small' }, v.desc) : null] }, ...statCells(v, null), h('div', null, abChips(v.ab))];
         }), { sort: true })] : null,
       H3('Research'),
@@ -852,7 +855,7 @@
     const V = SL.VERSES[vid];
     page('verse-' + vid, 'Other-Verse', V.icon, V.name, () => art(
       H2(V.icon + ' ' + V.name), lead(V.blurb),
-      table(['', 'Faction', 'Leader', 'Signature', 'Building unit', 'Super unit', 'Variant', 'Personality'], SL.verseFactions(vid).map(f => [portrait(f.champion.id, f.id, 0, 52), flink(f.id), unitLink(f.champion.id), unitLink(f.uniqueB.id), f.fbUnit ? unitLink(f.fbUnit.id) : '—', unitLink(f.superUnit.id), f.variant.n + ' (' + f.variant.leader + ')', (SL.PERSONAS[SL.personaOf(f.id)] || {}).name || ''])),
+      table(['', 'Faction', 'Leader', 'Signature', 'Building unit', 'Champions', 'Variant', 'Personality'], SL.verseFactions(vid).map(f => [portrait(f.champion.id, f.id, 0, 52), flink(f.id), unitLink(f.champion.id), unitLink(f.uniqueB.id), f.fbUnit ? unitLink(f.fbUnit.id) : '—', f.heroLine ? join(f.heroLine.slice(0, 3).map(id => unitLink(id))) : unitLink(f.superUnit.id), f.variant.n + ' (' + f.variant.leader + ')', (SL.PERSONAS[SL.personaOf(f.id)] || {}).name || ''])),
       H3('Fleets'), lead('Every faction here sails its own four craft in place of the Skiff, Corsair, Ironclad and Mortar Barge: the same research and Port upgrades, but its own numbers, abilities and job.'),
       table(['', 'Faction', 'Stands in for', 'Craft', 'ATK', 'DEF', 'MOVE', 'RNG', 'Abilities', 'What it is for'], SL.verseFactions(vid).flatMap(f => ['skiff', 'corsair', 'ironclad', 'mortar'].map(k => { const b = SL.boatFor(f.id, k);
         return Object.assign([lazy(52, 52, () => W.unitPreview(f.kit.warrior, f.id, 0, 52, 52, { boat: k, scale: 1.1 }), 'wk-por'), flink(f.id), link(SL.BOATS[k].name, 'naval', null, 'boat-' + k), B(b.name), num(b.atk), num(b.def), b.mv, b.rng,
@@ -1070,7 +1073,8 @@
     for (const f of SL.VERSE_LIST || []) { add(f.name, 'Other-Verse · ' + SL.VERSES[f.verse].name, 'faction', f.id, null, f.lore + ' ' + f.champion.name + ' ' + f.variant.n, 4); add(f.champion.name, 'Leader · ' + f.name, 'faction', f.id, null, '', 3); }
     for (const id in SL.UNITS) {
       const u = SL.UNITS[id], f = u.faction && SL.FACTIONS[u.faction], bc = baseClassOf(u);
-      add(u.name, u.wild ? 'Monster' : u.super ? 'Super unit' + (f ? ' · ' + f.name : '') : f ? (u.unique ? 'Unique unit' : 'Unit') + ' · ' + f.name : 'Unit class', 'unit', id, null, bc && !u.super ? SL.UNITS[bc].name : '', u.faction ? (u.unique || u.super ? 3 : 0) : 3);
+      if (u.retired) continue;
+      add(u.name, u.wild ? 'Monster' : u.heroSlot ? (u.named ? 'Champion' : 'Generic champion') + (f ? ' · ' + f.name : '') : u.super ? 'Super unit' + (f ? ' · ' + f.name : '') : f ? (u.unique ? 'Unique unit' : 'Unit') + ' · ' + f.name : 'Unit class', 'unit', id, null, bc && !u.super ? SL.UNITS[bc].name : '', u.faction ? (u.unique || u.super ? 3 : 0) : 3);
     }
     for (const k in SL.ABILITIES) if (k !== 'carry') add(SL.ABILITIES[k].name, 'Ability', 'abilities', null, 'ab-' + k, SL.ABILITIES[k].desc, 3);
     for (const k in SL.TECHS) {

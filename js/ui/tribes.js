@@ -121,7 +121,7 @@
             (pz => pz ? h('span', { class: 'pill', title: 'AI personality: ' + pz.desc }, pz.icon + ' ', pz.name) : null)(SL.PERSONAS && SL.PERSONAS[SL.personaOf(f.id)]),
             h('span', { class: 'pill' }, '⚔ ', f.uniqueA.name),
             h('span', { class: 'pill' }, '⚔ ', f.uniqueB.name),
-            h('span', { class: 'pill' }, '♛ ', f.superUnit.name)),
+            f.heroLine ? h('span', { class: 'pill', title: 'Champions, called by the level 5 Super Unit reward' }, '♛ ', f.heroLine.slice(0, 3).map(id => SL.UNITS[id].name).join(', ')) : h('span', { class: 'pill' }, '♛ ', f.superUnit.name)),
           h('div', { class: 'trait' }, SL.TRAITS[f.trait].desc),
           ex.length ? h('div', { class: 'pills' }, h('b', null, 'Exclusive techs: '), ex.map(n => h('span', { class: 'pill excl' }, '✦ ', n))) : null),
         h('div', { class: 'scbtns' },
