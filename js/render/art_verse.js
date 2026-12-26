@@ -11,6 +11,7 @@
      'l' line [f0, l0, z0, f1, l1, z1, col, width]   'c' circle on screen [f, l, z, r, col]
      'r' a spinning rotor [f, l, z, radius, col]      'T' a flat ellipse on the ground plane [f, l, z, rf, rl, col]
      'C' a round upright cylinder [f, l, z, r, h, col]   'U' a ball [f, l, z, r, col]   'H' a dome [f, l, z, r, col]
+     'K' a round cone [f, l, z, r, h, col]   'G' a gabled roof, ridge along f [f, l, z, sf, sl, h, col, endCol]
      '@' a group moved by [df, dl, dz, items]; '@s' moved and scaled [df, dl, dz, scale, items]; '@L' / '@R' swing with the walk, '@bob' bobs, '@hover' floats
    A leading '<' puts an item behind the head (heads draw a back pass and a front pass); a leading '*' makes it glow.
    Colours are tokens: p s (the faction's colours) k (skin) m (metal) h (hair) g (gold) w (white) x (black)
@@ -59,6 +60,11 @@
     ctx.fillStyle = ctx.createLinearGradient ? shadeGrad(ctx, x - rx, x + rx, y0, c) : c; ctx.fill();
     ctx.beginPath(); ctx.ellipse(x, y1, rx, ry, 0, 0, Math.PI * 2); ctx.fillStyle = D(c, 0.2); ctx.fill();
   }
+  function coneR(ctx, f, l, z, r, h, c) {
+    const x = PX(f, l), y0 = PY(f, l, z), ya = PY(f, l, z + h), rx = r * RX, ry = r * RY;
+    ctx.beginPath(); ctx.ellipse(x, y0, rx, ry, 0, 0, Math.PI); ctx.lineTo(x, ya); ctx.closePath();
+    ctx.fillStyle = ctx.createLinearGradient ? shadeGrad(ctx, x - rx, x + rx, y0, c) : c; ctx.fill();
+  }
   function ball(ctx, f, l, z, r, c, dome) {
     const x = PX(f, l), y = PY(f, l, z), rx = r * 1.13, ry = r * 1.1;
     const g = ctx.createRadialGradient ? ctx.createRadialGradient(x - rx * 0.35, y - ry * 0.4, r * 0.15, x, y, rx * 1.05) : null;
@@ -80,7 +86,7 @@
       if (op[0] === '@') { group(ctx, L, op, it, phase); continue; }
       const mirror = op === 'B' || op === 'Y' || op === 'FF';
       if (!mirror && phase !== 'all' && (phase === 'back') !== back) continue;
-      const cIdx = { b: 7, B: 7, y: 7, Y: 7, F: 6, FF: 6, S: 6, P: 3, Q: 3, o: 6, O: 6, l: 7, c: 5, r: 5, T: 6, C: 6, U: 5, H: 5 }[op];
+      const cIdx = { b: 7, B: 7, y: 7, Y: 7, F: 6, FF: 6, S: 6, P: 3, Q: 3, o: 6, O: 6, l: 7, c: 5, r: 5, T: 6, C: 6, U: 5, H: 5, K: 6, G: 7 }[op];
       const c = col(L, it[cIdx]);
       if (glow) { ctx.save(); ctx.shadowColor = c; ctx.shadowBlur = 5; }
       switch (op) {
@@ -100,6 +106,8 @@
         case 'C': cyl(ctx, it[1], it[2], it[3], it[4], it[5], c); break;
         case 'U': ball(ctx, it[1], it[2], it[3], it[4], c, false); break;
         case 'H': ball(ctx, it[1], it[2], it[3], it[4], c, true); break;
+        case 'K': coneR(ctx, it[1], it[2], it[3], it[4], it[5], c); break;
+        case 'G': A.isoGable(ctx, it[1], it[2], it[3], it[4], it[5], it[6], c, it[8] ? col(L, it[8]) : undefined); break;
         case 'c': ctx.beginPath(); ctx.arc(PX(it[1], it[2]), PY(it[1], it[2], it[3]), it[4], 0, Math.PI * 2); ctx.fillStyle = c; ctx.fill(); break;
         case 'r': { const a = pose().t * 18, r = it[4], f = it[1], l = it[2], z = it[3];
           iline(ctx, f + Math.cos(a) * r, l + Math.sin(a) * r, z, f - Math.cos(a) * r, l - Math.sin(a) * r, z, c, 1.3);

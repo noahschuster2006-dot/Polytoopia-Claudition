@@ -606,6 +606,7 @@
     const [fam, opt0] = FAMILY[o.style] || FAMILY.hut, opt = opt0, t = o.t || 0, lvl = Math.max(1, o.level || 1);
     const pal = palette(o, opt, fam), r = U.makeRng(U.hash('city:' + (o.seed != null ? o.seed : o.style + lvl)));
     const tier = tierOf(lvl, o.capital);
+    const VC = A.VCITY && A.VCITY[o.style], VL = VC ? { primary: pal.p, secondary: pal.sc, metal: '#a8b0ba' } : null; // an Other-Verse town (js/render/verse/cities.js)
     // the ground the town stands on: a raised plinth, paved as the town grows
     { const g0 = D(o.ground || '#c8b890', -0.08), hw = A.TW * 0.45 * s, hh = A.TH * 0.45 * s, y0 = cy + 1 * s, th = 3 * s, so = A.solid(0);
       poly(ctx, [cx - hw, y0, cx, y0 + hh, cx, y0 + hh + th, cx - hw, y0 + th], D(g0, -0.22)); poly(ctx, [cx + hw, y0, cx, y0 + hh, cx, y0 + hh + th, cx + hw, y0 + th], D(g0, -0.38));
@@ -634,14 +635,16 @@
       taken.push([x, y, 8]); items.push({ x, y, k: 'house', sd: (r() * 1e9) | 0 }); i++;
     }
     if (lvl >= 2) { // the town's own signature building
-      const feat = FEATURES[(r() * FEATURES.length) | 0];
+      const feat = VC && VC.feat ? (r() * VC.feat.length) | 0 : FEATURES[(r() * FEATURES.length) | 0];
       for (let tries = 0; tries < 40; tries++) { const x = (r() - 0.5) * 40, y = 3 + (r() - 0.5) * 20; if (fits(x, y, 7)) { taken.push([x, y, 7]); items.push({ x, y, k: 'feat', f: feat, sd: (r() * 1e9) | 0 }); break; } }
     }
-    const props = ['tree', 'tree', 'well', 'hay', 'crates'];
-    if (tier >= 1) props.push('stall', 'lamp', 'tree');
-    if (tier >= 2) props.push(r() < 0.5 ? 'fountain' : 'statue', 'stall', 'lamp');
-    if (tier >= 3) props.push(r() < 0.5 ? 'obelisk' : 'statue', 'fountain');
-    if (o.spec === 'market') props.push('stall', 'stall', 'crates', 'stall');
+    const props = VC ? VC.props.slice() : ['tree', 'tree', 'well', 'hay', 'crates'];
+    if (VC) { if (tier >= 2) props.push(...VC.props); }
+    else if (tier >= 1) props.push('stall', 'lamp', 'tree');
+    if (!VC && tier >= 2) props.push(r() < 0.5 ? 'fountain' : 'statue', 'stall', 'lamp');
+    if (!VC && tier >= 3) props.push(r() < 0.5 ? 'obelisk' : 'statue', 'fountain');
+    if (VC) { /* a themed town keeps to its own street furniture */ }
+    else if (o.spec === 'market') props.push('stall', 'stall', 'crates', 'stall');
     else if (o.spec === 'temple') props.push('obelisk', 'statue', 'lamp');
     else if (o.spec === 'harbour') props.push('crates', 'crates', 'lamp');
     else if (o.spec === 'fortress') props.push('crates', 'lamp');
@@ -655,13 +658,14 @@
     for (const it of items) {
       const x = cx + it.x * s, y = cy + it.y * s;
       ctx.save(); ctx.translate(x, y);
-      if (it.k === 'lm') { ctx.scale(lmS, lmS); landmark(ctx, fam, opt, pal, tier, r, t); }
-      else if (it.k === 'feat') { ctx.scale(hs, hs); feature(ctx, it.f, fam, pal, U.makeRng(it.sd), t); }
-      else if (it.k === 'house') { ctx.scale(hs, hs); house(ctx, fam, opt, pal, U.makeRng(it.sd), lvl, t); }
+      if (it.k === 'lm') { ctx.scale(lmS, lmS); if (VC) A.vdraw(ctx, VL, VC.lm(tier, r, t), 'all'); else landmark(ctx, fam, opt, pal, tier, r, t); }
+      else if (it.k === 'feat') { ctx.scale(hs, hs); if (VC) A.vdraw(ctx, VL, VC.feat[it.f](U.makeRng(it.sd), t), 'all'); else feature(ctx, it.f, fam, pal, U.makeRng(it.sd), t); }
+      else if (it.k === 'house') { ctx.scale(hs, hs); if (VC) A.vdraw(ctx, VL, VC.house(U.makeRng(it.sd), lvl, t), 'all'); else house(ctx, fam, opt, pal, U.makeRng(it.sd), lvl, t); }
       else if (it.k === 'spec') {
         ctx.scale(s * 1.15, s * 1.15);
         specBuilding(ctx, o.spec, fam, opt, pal, t, o);
       }
+      else if (VC && VC.prop[it.k]) { ctx.scale(s, s); A.vdraw(ctx, VL, VC.prop[it.k](U.makeRng(it.sd), t), 'all'); }
       else { ctx.scale(s, s); prop(ctx, it.k, pal, U.makeRng(it.sd), t, o.tree, o.treeColor); }
       ctx.restore();
     }
