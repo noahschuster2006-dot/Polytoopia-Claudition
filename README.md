@@ -1,4 +1,4 @@
-# Shardlands — v1.1 Complete Edition
+# Shardlands — v1.2 Complete Edition
 
 **[⬇ Download Shardlands for Windows](https://github.com/noahschuster2006-dot/Polytoopia-Claudition/releases/latest/download/Shardlands-Windows.zip)** · [all downloads](https://github.com/noahschuster2006-dot/Polytoopia-Claudition/releases/latest)
 
@@ -30,6 +30,28 @@ The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`; a ready-built cop
 - **Short screens.** Menus, the top bar and the info panel rearrange for 1366×768 and 1280×800 screens with the browser bar showing.
 - **Performance mode.** On by itself on a Chromebook or any computer with four cores or 4 GB of memory or less, and switchable in Settings. While nothing moves, the map redraws 30 times a second instead of 60; mist, weather and the city hub's picture are lighter; pieces bake half the breathing steps; high-DPI screens start at one canvas pixel per screen point; and the endless pulsing glows hold still. Input brings back full speed straight away.
 - **Faster drawing for everyone.** The ground (blocks, water, borders, roads, clouds over unexplored land) is drawn once into a cached layer and reused while the camera pans within its margin; ripples, foam and glints are batched into a few draw calls; name tags, health badges and shadows are baked sprites; the sight map is worked out once a frame; and the next menu demo plays its opening turns a few milliseconds at a time. On a simulated budget Chromebook a crowded late game draws about twice as fast as before.
+
+## Other-Verse worlds (v1.2)
+
+Every Other-Verse faction now lives in its own world, with its own towns, fleets, heroes and Legendary army.
+
+- **Worlds.** Each faction's land, water, forests, peaks and resources are re-themed to where its story happens: the Avengers fight across New York City (streets, Central Park, skyscrapers, the East River), the Empire over the Death Star's metal plains, Thanos on Titan, the Guardians on Knowhere, Gondor in the White Mountains, the Orks in a scrapyard, Chaos in the Eye of Terror, and the toy armies in the backyard, the sandbox, the pool deck and the swamp.
+- **Fleets.** The four boats are now each faction's own craft, each with new stats, abilities and a role: Lambda shuttles, TIE wings and Star Destroyers for the Empire; the Quinjet and the Helicarrier for the Avengers; Swan-ships of Dol Amroth for Gondor; Thunderhawks and Battle Barges for the Imperium; paper boats and bathtub battleships for the Green Nation. Naval research is renamed to match.
+- **Cities.** Every faction builds its own kind of town, from New York blocks and Imperial garrisons to Elven tree-halls and sandcastles. Each world's farms, mines, workshops and other improvements have their own models and names. A faction that grows its own capital to level 3 raises its **capital landmark**, such as Avengers Tower, Barad-dûr, Meduseld, the Imperial Cathedral or the Toy Fort, which gives a bonus that fits it.
+- **Champions.** Every faction has three champions from its story (Luke Skywalker, Han Solo and Chewbacca for the Rebels; Faramir, Boromir and Gandalf for Gondor; Kharn, Ahriman and Typhus for Chaos), each with their own health, stats, powers and look. Each appears only once: a fallen champion is gone for good and cannot be raised. After all three, further champions are unnamed elites of the faction. Ordinary troops are now the faction's rank and file, not named characters.
+- **Legendary armies.** Each Legendary skin now redresses the whole army as a moment from its story, not just a glow:
+  - the Avengers in white-and-red Quantum Realm suits, with Captain America holding Mjölnir and his shield;
+  - the Empire's troopers in the black of the Death Star crews, with the Emperor's throne behind him;
+  - Gondor marching as the green ghosts of the Army of the Dead behind King Aragorn;
+  - Rohan's whole army on horseback;
+  - the Imperium as gilded Custodians;
+  - Chaos as the black-and-gold Black Legion;
+  - the Tyranids as Hive Fleet Behemoth;
+  - the Green Nation's soldiers as hand-painted figures;
+  - and every other faction in a look of its own.
+
+  Vehicles and creatures take the Legendary's colours, and each Leader gets a signature item, such as the floating Eye over Sauron, the Chaos star behind Abaddon, Eldrad's runes or Jabba's palace dais.
+- **Toy Soldiers.** The four nations were reworked from the toy-soldier lore: the Green Nation (Sarge), the Tan Republic (General Plastro), the Blue Nation (Brigitte Bleu) and the Grey Nation (Marshal Slate). Their Variants are more than recolours: Colonel Blintz's Rebels, Operation Vengeance, the Space Aliens and Dr. Madd's Greys.
 
 ## Other-Verse remake (v1.1)
 
@@ -81,11 +103,11 @@ A separate mode of themed worlds from favourite stories (a private fan mode). Pi
 | 🌌 Star Wars Galaxy | Galactic Empire (Emperor Palpatine), Rebel Alliance (Princess Leia), The Hutt Clans (Jabba the Hutt), Mandalorians (Din Djarin) |
 | 💍 Middle-earth | Gondor (Aragorn), Mordor (Sauron), The Dwarves of Erebor (Thorin Oakenshield), The Elves (Galadriel), Rohan (Théoden) |
 | 💀 The 41st Millennium | The Imperium of Man (Roboute Guilliman), The Ork Waaagh! (Ghazghkull), Legions of Chaos (Abaddon), The Aeldari (Eldrad Ulthran), The Tyranid Hive Fleet (The Swarmlord) |
-| 🪖 Toy Soldiers | The Green Army (Sarge), The Tan Army (General Plastro), The Red Army (Colonel Crimson), The Grey Army (General Blintz) |
+| 🪖 Toy Soldiers | The Green Nation (Sarge), The Tan Republic (General Plastro), The Blue Nation (Brigitte Bleu), The Grey Nation (Marshal Slate) |
 
-- Every Leader is a different famous figure with their own health, attack, defence and powers. Other heroes of the story are each faction's signature unit, building unit and super unit (the Hulk, Darth Vader, Gandalf, an Imperial Knight, Bravo Company...). Every troop has its name from the story.
-- Each world has its own research names, city names, home landscapes and seas (deep space in the Star Wars galaxy, paddling-pool blue in the backyard). Toy Soldiers are drawn as one-colour plastic figures on little bases.
-- **Variants:** win once with a faction to earn its Variant, a reskin into a related power of the same story with its own leader, colours, troop names and cities: the X-Men, the Kree, the Frost Giants, the Ravagers, HYDRA; the First Order, the Jedi Order, Crimson Dawn, Death Watch; Númenor, Isengard, the Iron Hills, Mirkwood, the Dunlendings; the Adeptus Mechanicus, the Kroot, the Necrons, the Drukhari, the Genestealer Cults; the Blue, White, Orange and Black Armies. Win again to earn the faction's Legendary skin and its Legendary army.
+- Every Leader is a different famous figure with their own health, attack, defence and powers. Three more heroes of the story are each faction's champions (Iron Man, Darth Vader, Gandalf, Saint Celestine, Bravo Company...); the troops are the faction's own rank and file.
+- Each faction has its own research names, city names, towns, fleets, landscapes and seas (deep space around the Death Star, pool-blue water on the pool deck). Toy Soldiers are drawn as one-colour plastic figures on little bases.
+- **Variants:** win once with a faction to earn its Variant, a reskin into a related power of the same story with its own leader, colours, troop names and cities: the X-Men, the Kree, the Frost Giants, the Ravagers, HYDRA; the First Order, the Jedi Order, Crimson Dawn, Death Watch; Númenor, Isengard, the Iron Hills, Mirkwood, the Dunlendings; the Adeptus Mechanicus, the Kroot, the Necrons, the Drukhari, the Genestealer Cults; Colonel Blintz's Rebels, Operation Vengeance, the Space Aliens, Dr. Madd's Greys. Win again to earn the faction's Legendary skin and its Legendary army.
 
 ## Features
 

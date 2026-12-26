@@ -60,7 +60,7 @@
         h('button', { class: 'btn', onclick: () => M.help() }, '❓ How to Play'),
         SL.Wiki ? h('button', { class: 'btn', title: 'Every rule, unit, tech and faction (W)', onclick: () => SL.Wiki.open() }, '📖 Game Wiki') : null,
       ),
-      h('div', { class: 'version' }, 'Shardlands v1.1 · Complete Edition · an original strategy game')));
+      h('div', { class: 'version' }, 'Shardlands v1.2 · Complete Edition · an original strategy game')));
   };
 
   function page(title, back, ...body) {
