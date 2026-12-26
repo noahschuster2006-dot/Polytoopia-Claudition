@@ -1,4 +1,8 @@
-# Shardlands — v1.0.1 Complete Edition
+# Shardlands — v1.1 Complete Edition
+
+**[⬇ Download Shardlands for Windows](https://github.com/noahschuster2006-dot/Polytoopia-Claudition/releases/latest/download/Shardlands-Windows.zip)** · [all downloads](https://github.com/noahschuster2006-dot/Polytoopia-Claudition/releases/latest)
+
+Open the zip and double-click `Shardlands.exe`. Windows may say it protected your PC because the app is not signed: choose **More info → Run anyway**.
 
 An original turn-based, low-poly 4X strategy game for the browser. Explore a fog-covered isometric world, expand from villages into cities, research techs and fight for control of land and sea.
 
@@ -16,7 +20,7 @@ Every rule, unit, tech and faction is explained in the in-game wiki: press **�
 cd desktop && npm install && npm run build:win
 ```
 
-The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`. Players can open the zip and double-click `Shardlands.exe` right there: the app notices it is running from Windows' temporary unzip folder, copies itself to `%LOCALAPPDATA%\Programs\Shardlands` (no administrator rights needed), puts the shortcuts there and restarts from that copy (`desktop/install.js`). Unzipped to a folder of their own, it runs from that folder instead. Either way, on its first launch it adds two shortcuts to the Desktop and Start menu, **Shardlands** (the app) and **Shardlands (Browser)** (the same game in the default web browser); deleted shortcuts stay deleted, and moved folders are followed (`desktop/shortcuts.js`).
+The result is `desktop/dist/win32-x64/Shardlands-Windows.zip`; a ready-built copy is attached to each [release](https://github.com/noahschuster2006-dot/Polytoopia-Claudition/releases/latest). Players can open the zip and double-click `Shardlands.exe` right there: the app notices it is running from Windows' temporary unzip folder, copies itself to `%LOCALAPPDATA%\Programs\Shardlands` (no administrator rights needed), puts the shortcuts there and restarts from that copy (`desktop/install.js`). Unzipped to a folder of their own, it runs from that folder instead. Either way, on its first launch it adds two shortcuts to the Desktop and Start menu, **Shardlands** (the app) and **Shardlands (Browser)** (the same game in the default web browser); deleted shortcuts stay deleted, and moved folders are followed (`desktop/shortcuts.js`).
 
 ### Chromebook
 
