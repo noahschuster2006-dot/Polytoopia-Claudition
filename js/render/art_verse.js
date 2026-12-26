@@ -33,13 +33,23 @@
       default: return NAMED[k] || '#ff00ff';
     }
   }
+  // a Legendary's two-tone scheme (look.duo = [dark, light, amount]): every colour keeps how light it was but moves
+  // toward the scheme, except skin, hair, glows and bright accents (eyes, gems, gold trim) that keep their own colour
+  const DUO = new Map();
+  function duo(c, d) {
+    const key = c + d[0] + d[1] + d[2] + (d[3] || ''); let v = DUO.get(key); if (v !== undefined) return v;
+    const rgb = U.hex2rgb(c), mx = Math.max(rgb[0], rgb[1], rgb[2]), mn = Math.min(rgb[0], rgb[1], rgb[2]), lum = (rgb[0] * 0.3 + rgb[1] * 0.55 + rgb[2] * 0.15) / 255;
+    v = mx - mn > 150 && lum > 0.42 ? c : U.mix(c, U.mix(d[0], d[1], d[3] ? Math.max(0, Math.min(1, (lum * 1.15 - 0.5) * d[3] + 0.5)) : Math.min(1, lum * 1.15)), d[2]); // d[3]: contrast, pushing mid tones to one side
+    if (DUO.size > 4000) DUO.clear(); DUO.set(key, v); return v;
+  }
   // a colour token to a colour
   function col(L, t) {
     if (t == null) return L.primary;
     let c, sh = 0;
     if (t[0] === '#') { c = t.slice(0, 7); if (t.length > 7) sh = +t.slice(7) / 10; }
     else { c = base(L, t[0]); if (t.length > 1) sh = +t.slice(1) / 10; }
-    if (L.toy && !(t[0] === 'p' || t[0] === 's' || t[0] === 'k' || t[0] === 'm' || t[0] === 'h') && !(t[0] >= '1' && t[0] <= '4' && L['c' + t[0]])) { // plastic: keep only how light it was (a look's own c1..c4 stay: a second plastic or a household item's paint)
+    if (L.duo && t[0] !== 'k' && t[0] !== 'h' && t[0] !== 'e' && t[0] !== 'v') c = duo(c, L.duo);
+    if (L.toy && !L.paint && !(t[0] === 'p' || t[0] === 's' || t[0] === 'k' || t[0] === 'm' || t[0] === 'h') && !(t[0] >= '1' && t[0] <= '4' && L['c' + t[0]])) { // plastic: keep only how light it was (a look's own c1..c4 stay: a second plastic or a household item's paint)
       const rgb = U.hex2rgb(c), lum = (rgb[0] * 0.3 + rgb[1] * 0.55 + rgb[2] * 0.15) / 255; c = D(L.primary, (lum - 0.5) * 0.35);
     }
     if (!sh) return c;

@@ -207,7 +207,7 @@
       tint: look.tint ? (skin.idx ? U.mix(look.tint, skin.primary, 0.45) : look.tint) : null,
       head, weapon: look.weapon, shield: look.shield, armor: look.armor, robe: look.robe, mount, body: look.body || 'humanoid', kind: look.kind,
       cape: look.cape || deco.has('cape'), wings: look.wings || deco.has('wings'), batWings: f.cat === 'evil' && !skin.legendary, bone: look.bone, glowEyes: deco.has('glowEyes'), gold: look.gold || deco.has('gold'),
-      aura: skin.aura, legendary: skin.legendary, ghost: skin.ghost, small: look.small, big: look.big, deco, fx: skin.fx,
+      aura: skin.aura, legendary: skin.legendary, ghost: skin.ghost || look.ghost, small: look.small, big: look.big, deco, fx: skin.fx,
       pet: look.pet, tail: look.tail, drum: look.drum, paint: look.paint, pelt: look.pelt, lava: look.lava || deco.has('lava'), glow: look.glow,
       super: !!def.super, long: look.long, runes: look.runes || deco.has('runes'), gem: look.gem, flowers: look.flowers, cauldron: look.cauldron,
       plumes: look.plumes, banner: look.banner, rocket: look.rocket, horn: look.horn, beard: look.beard || (f.head === 'beard' && head !== 'beard'), visor: look.visor,
@@ -218,6 +218,7 @@
       parts: look.parts && A.vparts ? A.vparts(look.parts) : null, partsB: look.partsB && A.vparts ? A.vparts(look.partsB) : null, partsN: look.partsN && A.vparts ? A.vparts(look.partsN) : null,
       c1: look.c1, c2: look.c2, c3: look.c3, c4: look.c4, eye: look.eye, noBelt: look.noBelt, noSash: look.noSash, noCape: look.noCape,
       legC: look.legC, bootC: look.bootC, bootH: look.bootH, armC: look.armC, handC: look.handC,
+      duo: look.duo, // a Legendary's two-tone scheme (art_verse.js)
     };
     if (look.pc || look.sc || look.hc || look.mc) { // a unit dressed in its own colours (a Legendary skin still tints them, unless the look is the Legendary's own)
       const lg = skin.legendary && !look._own ? 0.35 : 0;
@@ -237,6 +238,8 @@
     if (L.tint) L.tint = c;
     if (!skin.legendary) L.aura = null;
     L.cape = false;
+    // a hand-painted figure (a Legendary toy army): flesh faces, dark boots and gear, every part in its own paint
+    if (look && look.painted) { L.paint = true; L.skin = look.skinCol || '#e0b090'; L.hair = look.hc || '#4a3020'; L.secondary = look.sc || D(c, -0.3); L.metal = look.mc || '#6a6a6a'; }
   }
 
   // ---------------- headgear ----------------

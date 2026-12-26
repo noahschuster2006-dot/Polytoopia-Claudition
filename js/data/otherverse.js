@@ -376,7 +376,7 @@
     A: ['warrior', 'Termagant', { hp: 8, mv: 2 }, ['+swarm', '+dash'], { body: 'beast', kind: 'scorpion', tint: '#8a3a8a' }],
     B: ['warrior', 'Hormagaunt Brood', { hp: 9, atk: 2.5, mv: 2 }, ['+pounce', '+swarm'], { body: 'beast', kind: 'spider', tint: '#6a2a6a' }, 'hunting'],
     S: ['Hierophant Bio-Titan', {}, ['+trample', '+splash', '+terror'], { body: 'beast', kind: 'scorpion', tint: '#5a1a5a', big: true }],
-    L: ['Hive Fleet Leviathan', '#3a1a3a', '#ff4a4a', '#ff8a8a', 'spores', ['eyes', 'glowEyes', 'spikes']],
+    L: ['Hive Fleet Behemoth', '#1a2a5a', '#d83030', '#ff8a8a', 'spores', ['eyes', 'glowEyes', 'spikes']],
     kit: ['Hive', 'claws', 'spit', 'drake', 'bat', 'warrior,warbeast', N('warrior:Termagant;archer:Devourer Gaunt;rider:Ravener;spearman:Tyranid Warrior;skirmisher:Spore Mine Cluster;scout:Ripper Swarm;defender:Tyrant Guard;swordsman:Genestealer;berserker:Ravener Brood;catapult:Biovore;knight:Screamer-Killer;mystic:Zoanthrope;herald:Neurothrope;warbeast:Carnifex;crossbowman:Hive Guard;ballista:Exocrine;sapper:Spore Mine;assassin:Deathleaper Brood;glider:Gargoyle')],
     ex: ['granaries', 'Devour the World', 'growth'],
     ex2: [['husbandry', 'Synapse Web', { cls: { all: { def: 0.25 } }, grant: [['sig', 'command']] }, 'All units +0.25 defence; signature units command the swarm.'], ['archery', 'Adaptive Biology', { cls: { all: { hp: 1 } }, grant: [['melee', 'regen']] }, 'All units +1 health; melee units regenerate.']],

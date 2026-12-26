@@ -225,7 +225,7 @@
       swordsman: { n: 'Ravager Cutthroat', look: lk('mv_rav_long', 'mv_ravager', 'twinblades', rv('#f0c8a8')), ab: ['duelist'], abx: ['dash'], d: 'A long-haired knife-fighter, like Halfnut.' },
       berserker: { n: 'Ravager Mutineer', look: lk('mv_taserface', 'mv_ravager_grey', 'ravknife', rv('#a88a78', '#3c3a38')), d: 'Taserface\'s mutineers: a metal crest, a wild beard and no loyalty.' },
       catapult: { n: 'Ravager Cannon', look: model('ravcannon'), ab: ['splash'], d: 'A heavy deck cannon dragged off the Eclector.' },
-      knight: { n: 'Aero-Rig Captain', look: lk('mv_rav_mohawk', 'mv_ravager', 'ravrifle', Object.assign({ partsB: 'mv_aerorig' }, rv('#e0b898'))), ab: ['fly'], d: 'A crested Ravager captain like Kraglin, flying on an aero-rig.' },
+      knight: { n: 'Aero-Rig Captain', look: lk('mv_rav_mohawk', 'mv_ravager', 'ravrifle', Object.assign({ partsB: 'mv_aerorig' }, rv('#e0b898'))), ab: ['fly'], d: 'A crested Ravager captain who flies into the fight on an aero-rig.' },
       mystic: { n: 'Krugarr', look: lk('mv_krugarr', null, 'goldrings', Object.assign({ skinCol: '#b8482a' }, ROBE('#5a1a14'))), d: 'Krugarr, the tentacled sorcerer of Stakar\'s crew, weaving golden circles.' },
       herald: { n: 'Ravager Bosun', look: lk('mv_rav_bald', 'mv_ravager_brown', 'ravpistol', Object.assign({ banner: true }, rv('#d8b090', '#4e3826'))), ab: ['plunder'], abx: ['guard'], d: 'A grizzled bosun like Tullk, keeping the crew in line and the loot flowing.' },
       warbeast: { n: 'Charlie-27', look: lk('mv_charlie', 'mv_charlie', 'mvfist', Object.assign({ big: true, skinCol: '#6a4a30' }, C('#c8a020', '#c8a020', '#6a4a30', '#3a2a1a'))), ab: ['shove'], d: 'Charlie-27 of Jupiter: a strongman in a yellow suit.' },
