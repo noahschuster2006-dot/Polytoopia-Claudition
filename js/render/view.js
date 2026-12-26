@@ -46,6 +46,7 @@
     }
     setGame(g, viewer) {
       A.WATER = g.verse && SL.VERSES && SL.VERSES[g.verse] ? SL.VERSES[g.verse].water : null; // each Other-Verse world has its own seas
+      A.IMPWORLD = g.verse || null; // and builds its own farms, mines and ports (A.VIMP)
       this.g = g; this.viewer = viewer; this.anims = []; this.ghosts = []; this.particles = []; this.offsets = {}; this.poses = {};
       this.projectiles = []; this.ufx = new Map(); this.cfx = new Map(); this.impFx = new Map(); this.reveal = new Map(); this.tfx = new Map(); this.birds = []; this.snap = null; this._bl = null; this.shore = null;
       this.clouds = [0, 1, 2].map(i => ({ x: Math.random(), y: Math.random(), r: 90 + Math.random() * 80, v: 6 + Math.random() * 5 }));
@@ -138,7 +139,7 @@
       else if (t.camp) { const ck = SL.campOf(t), tr = t.campTier | 0; key = 'c' + ck + tr; draw = baked((c, X, Y) => { A.drawCamp(c, X, Y, 1, 0, ck); A.drawCampTier(c, X, Y, 1, tr, 0); }, tr >= 3 ? { OX: 38, OY: 56, W: 76, H: 70 } : null); }
       else if (t.mon) { const mf = SL.FACTIONS[t.monFid] ? t.monFid : 'valdren', ms = (SL.WONDERS[mf] || {}).shape || 'obelisk'; key = 'M' + t.mon + ms; draw = baked((c, X, Y) => A.drawMonument(c, X, Y, 1, t.mon, ms, '#888', '#aaa', 0), { OX: 36, OY: 74, W: 72, H: 86 }); }
       else if (t.ruin) { const rk = A.ruinKind(x, y, G.isWater(t)); key = 'r' + rk; draw = baked((c, X, Y) => A.drawRuin(c, X, Y, 1, rk)); }
-      else if (t.imp && t.city < 0) { key = 'i' + t.imp; draw = baked((c, X, Y) => A.drawImprovement(c, X, Y, 1, t.imp, '#888', 0)); }
+      else if (t.imp && t.city < 0) { key = 'i' + t.imp + (A.IMPWORLD || ''); draw = baked((c, X, Y) => A.drawImprovement(c, X, Y, 1, t.imp, '#888', 0)); }
       if (!key || typeof document === 'undefined') return null;
       key += pop ? '' : '|flat';
       this._prof = this._prof || new Map();
@@ -1275,7 +1276,7 @@
             const k = t0 != null ? cl((t - t0) / 0.55, 0, 1) : 1;
             if (k < 1) { ctx.save(); ctx.translate(cx, gy); const e = E.elastic(k); ctx.scale(0.4 + 0.6 * e, e); ctx.translate(-cx, -gy); } else if (t0 != null) this.impFx.delete(i);
             const ic = o >= 0 ? this.ownerColor(o) : '#a0a0a0';
-            popDraw((b, x, y, tq) => A.drawImprovement(b, x, y, s, tile.imp, ic, tq), cx, gy, null, 'imp|' + tile.imp + '|' + ic);
+            popDraw((b, x, y, tq) => A.drawImprovement(b, x, y, s, tile.imp, ic, tq), cx, gy, null, 'imp|' + tile.imp + '|' + ic + '|' + (A.IMPWORLD || ''));
             if (k < 1) ctx.restore();
           }
           if (tile.village) popDraw((b, x, y, tq) => A.drawVillage(b, x, y, s, tq), cx, gy, null, 'vil');

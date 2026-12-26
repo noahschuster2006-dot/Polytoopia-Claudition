@@ -85,15 +85,24 @@
   G.tfx = function (g, pid) {
     if (pid < 0) return NOFX;
     const p = g.players[pid]; if (!p) return NOFX;
-    const n = Object.keys(p.techs).length;
+    // an Other-Verse faction's landmark works while it holds its own capital at level 3 or more
+    const lm = G.landmarkOn(g, pid), n = Object.keys(p.techs).length * 2 + (lm ? 1 : 0);
     if (p._fx && p._fxN === n) return p._fx;
     const fx = {};
     // numbers add up; grants collect; per-group tables merge
     const merge = (into, from) => { for (const e in from) { const v = from[e]; if (typeof v === 'number') into[e] = (into[e] || 0) + v; else if (Array.isArray(v)) into[e] = (into[e] || []).concat(v); else merge(into[e] = into[e] || {}, v); } };
     for (const k in p.techs) { const T = SL.TECHS[k]; if (T && T.fx) merge(fx, T.fx); }
+    if (lm) merge(fx, lm.fx);
     Object.defineProperty(p, '_fx', { value: fx, writable: true, configurable: true, enumerable: false });
     Object.defineProperty(p, '_fxN', { value: n, writable: true, configurable: true, enumerable: false });
     return fx;
+  };
+  // the landmark of an Other-Verse faction (SL.VERSE_CITY), when it is working for this player, else null
+  G.landmarkOn = function (g, pid) {
+    const p = pid >= 0 && g.players[pid], L = p && SL.VERSE_CITY && SL.VERSE_CITY[p.faction];
+    if (!L) return null;
+    for (const c of g.cities) if (c.capital && c.owner === pid && c.founder === pid && c.level >= 3) return L;
+    return null;
   };
   G.mounted = def => !!(def.look && (def.look.mount || def.look.body === 'beast'));
   // does a unit belong to an effect group (see the exclusive techs in trees.js)?
@@ -603,6 +612,7 @@
       c.level++;
       c.pending.push(Math.min(5, c.level));
       if (c.level === 3 && !c.spec && !c.pending.includes('S')) c.pending.push('S'); // and it may specialise
+      if (c.level === 3 && c.capital && c.owner >= 0 && c.owner === c.founder) { const L = SL.VERSE_CITY && SL.VERSE_CITY[g.players[c.owner].faction]; if (L) G.msg(g, `${L.name} rises over ${c.name}: ${L.d}`, c.owner); }
       if (c.granary) { c.granary = 0; c.pop += 1; }
       G.event(g, { type: 'levelup', city: c.id, owner: c.owner, level: c.level });
     }
@@ -1029,26 +1039,26 @@
     const own = G.terrOwner(g, t) === pid && t.city < 0;
     const occEnemy = (() => { const o = G.unitAt(g, x, y); return o && G.enemy(g, o.owner, pid); })();
     const add = (id, name, cost, tech, extra) => out.push(Object.assign({ id, name, cost, tech, ok: (!tech || G.has(g, pid, tech)) && p.stars >= cost && !occEnemy }, extra));
-    const tr = G.trait(g, pid);
+    const tr = G.trait(g, pid), IN = k => SL.impName ? SL.impName(p.faction, k) : SL.BUILDINGS[k].name; // an Other-Verse world names its own improvements
     if (own) {
       if (t.res && SL.HARVEST[t.res]) {
         const h = SL.HARVEST[t.res];
         add('harvest', h.name, Math.max(1, h.cost - (tr === 'harvest' ? 1 : 0)), h.tech);
       }
       if (!t.imp) {
-        if (t.res === 'crop') add('farm', 'Build Farm', bcost(g, pid, 'farm'), 'farming');
-        if (t.res === 'ore' && t.t === 'mountain') add('mine', 'Build Mine', bcost(g, pid, 'mine'), 'mining');
-        if (t.t === 'forest' && !t.res) add('hut', 'Build Lumber Hut', bcost(g, pid, 'hut'), 'forestry');
-        if (t.t === 'water' && !t.res) add('port', 'Build Port', bcost(g, pid, 'port'), 'fishing');
+        if (t.res === 'crop') add('farm', 'Build ' + IN('farm'), bcost(g, pid, 'farm'), 'farming');
+        if (t.res === 'ore' && t.t === 'mountain') add('mine', 'Build ' + IN('mine'), bcost(g, pid, 'mine'), 'mining');
+        if (t.t === 'forest' && !t.res) add('hut', 'Build ' + IN('hut'), bcost(g, pid, 'hut'), 'forestry');
+        if (t.t === 'water' && !t.res) add('port', 'Build ' + IN('port'), bcost(g, pid, 'port'), 'fishing');
         if (t.t === 'field' && !t.res && !t.village) {
           for (const k of ['mill', 'sawmill', 'forge', 'market', 'customs']) {
             const d = SL.BUILDINGS[k];
             if (d.near && !U.neighbors(x, y, g.map.w, g.map.h).some(([a, b]) => G.T(g, a, b).imp === d.near)) continue;
-            add(k, 'Build ' + d.name, bcost(g, pid, k), d.tech);
+            add(k, 'Build ' + IN(k), bcost(g, pid, k), d.tech);
           }
         }
         const shrines = g.map.tiles.filter(o => o.terr === t.terr && o.imp === 'shrine').length;
-        if (!t.res && t.t !== 'ocean' && !t.village && shrines < 1) add('shrine', 'Build Shrine', bcost(g, pid, 'shrine'), G.isWater(t) ? 'aquaculture' : 'rites');
+        if (!t.res && t.t !== 'ocean' && !t.village && shrines < 1) add('shrine', 'Build ' + IN('shrine'), bcost(g, pid, 'shrine'), G.isWater(t) ? 'aquaculture' : 'rites');
         if (t.t === 'forest' && !t.res) add('clear', 'Clear Forest (+2★)', 0, 'forestry');
         if (t.t === 'field' && !t.res) add('grow', 'Grow Forest', 5, 'carpentry');
       }

@@ -703,6 +703,8 @@
         uS && !f.heroLine ? uniqueCard(uS, 'Super unit', 'Summoned with the level 5 Super Unit reward') : null),
       f.heroLine ? [H3('Champions', 'champions'), P('The level 5 Super Unit reward calls these champions in order. A named champion answers only once a game: if it falls it is gone for good, and nothing can bring it back. After all three have been called, the generic champion answers every time.'),
         h('div', { class: 'wk-ucards' }, f.heroLine.map((id, i) => uniqueCard(SL.UNITS[id], i < 3 ? 'Champion ' + (i + 1) + ' of 3' : 'Generic champion', SL.UNITS[id].desc || null)))] : null,
+      SL.VERSE_CITY && SL.VERSE_CITY[fid] ? [H3('Capital landmark — ' + SL.VERSE_CITY[fid].name, 'landmark'), P(SL.VERSE_CITY[fid].d + ' It rises over your own capital once that city reaches level 3, and works for as long as you hold it.'),
+        lazy(220, 150, () => W.cityPreview(fid, 0, 220, 150, 5), 'wk-por')] : null,
       H3('Full roster'),
       P('Stats that differ from the standard class are marked.'),
       table(['', 'Class', 'Unit', ...STAT_HEAD, 'Needs', 'Abilities'], roster.map(id => {
@@ -856,6 +858,10 @@
     page('verse-' + vid, 'Other-Verse', V.icon, V.name, () => art(
       H2(V.icon + ' ' + V.name), lead(V.blurb),
       table(['', 'Faction', 'Leader', 'Signature', 'Building unit', 'Champions', 'Variant', 'Personality'], SL.verseFactions(vid).map(f => [portrait(f.champion.id, f.id, 0, 52), flink(f.id), unitLink(f.champion.id), unitLink(f.uniqueB.id), f.fbUnit ? unitLink(f.fbUnit.id) : '—', f.heroLine ? join(f.heroLine.slice(0, 3).map(id => unitLink(id))) : unitLink(f.superUnit.id), f.variant.n + ' (' + f.variant.leader + ')', (SL.PERSONAS[SL.personaOf(f.id)] || {}).name || ''])),
+      H3('Cities and landmarks'), lead('Every faction here builds its own kind of town, and its capital raises a landmark at level 3 that works for as long as it holds the city.'),
+      table(['', 'Faction', 'Landmark', 'What it does'], SL.verseFactions(vid).map(f => [lazy(96, 72, () => W.cityPreview(f.id, 0, 96, 72, 4), 'wk-por'), flink(f.id), B(SL.VERSE_CITY[f.id].name), SL.VERSE_CITY[f.id].d])),
+      SL.VERSE_IMP && SL.VERSE_IMP[vid] ? [H3('Improvements'), P('What this world calls the improvements built on its tiles. They work as in a normal game.'),
+        table(['Improvement', 'Here it is'], Object.keys(SL.VERSE_IMP[vid]).map(k => [link(SL.BUILDINGS[k].name, 'tiles', null, 'b-' + k), B(SL.VERSE_IMP[vid][k])]))] : null,
       H3('Fleets'), lead('Every faction here sails its own four craft in place of the Skiff, Corsair, Ironclad and Mortar Barge: the same research and Port upgrades, but its own numbers, abilities and job.'),
       table(['', 'Faction', 'Stands in for', 'Craft', 'ATK', 'DEF', 'MOVE', 'RNG', 'Abilities', 'What it is for'], SL.verseFactions(vid).flatMap(f => ['skiff', 'corsair', 'ironclad', 'mortar'].map(k => { const b = SL.boatFor(f.id, k);
         return Object.assign([lazy(52, 52, () => W.unitPreview(f.kit.warrior, f.id, 0, 52, 52, { boat: k, scale: 1.1 }), 'wk-por'), flink(f.id), link(SL.BOATS[k].name, 'naval', null, 'boat-' + k), B(b.name), num(b.atk), num(b.def), b.mv, b.rng,

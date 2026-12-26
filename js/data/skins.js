@@ -228,10 +228,11 @@
     const sk = SL.getSkin(fid, idx), f = SL.FACTIONS[fid];
     if (!idx) return 'The ' + f.name + ' as they are.';
     const bits = [];
-    if (sk.city) bits.push('builds ' + (CITY_WORD[sk.city] || sk.city));
+    if (sk.city && sk.city !== f.city) bits.push('builds ' + (CITY_WORD[sk.city] || sk.city));
     if (sk.mount) bits.push('rides ' + sk.mount.replace(/([A-Z])/g, ' $1').toLowerCase() + 's');
     if (sk.proj) bits.push('shoots ' + (SHOT_WORD[sk.proj] || sk.proj));
     if (sk.names) bits.push('fields ' + [sk.names.warrior, sk.names.archer, sk.names.knight].join(', ') + '…');
+    if (!bits.length) return 'The ' + f.name + ' in new colours.' + (sk.homage ? ' A nod to ' + sk.homage + '.' : '');
     let t = bits.join(' · ');
     t = t.charAt(0).toUpperCase() + t.slice(1) + '.';
     if (sk.homage) t += ' A nod to ' + sk.homage + '.';

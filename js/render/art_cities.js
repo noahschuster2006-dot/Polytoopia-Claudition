@@ -606,7 +606,7 @@
     const [fam, opt0] = FAMILY[o.style] || FAMILY.hut, opt = opt0, t = o.t || 0, lvl = Math.max(1, o.level || 1);
     const pal = palette(o, opt, fam), r = U.makeRng(U.hash('city:' + (o.seed != null ? o.seed : o.style + lvl)));
     const tier = tierOf(lvl, o.capital);
-    const VC = A.VCITY && A.VCITY[o.style], VL = VC ? { primary: pal.p, secondary: pal.sc, metal: '#a8b0ba' } : null; // an Other-Verse town (js/render/verse/cities.js)
+    const VC = A.VCITY && A.VCITY[o.style], VL = VC ? { primary: pal.p, secondary: pal.sc, metal: '#a8b0ba', skin: '#d8a880' } : null; // an Other-Verse town (js/render/verse/cities.js)
     // the ground the town stands on: a raised plinth, paved as the town grows
     { const g0 = D(o.ground || '#c8b890', -0.08), hw = A.TW * 0.45 * s, hh = A.TH * 0.45 * s, y0 = cy + 1 * s, th = 3 * s, so = A.solid(0);
       poly(ctx, [cx - hw, y0, cx, y0 + hh, cx, y0 + hh + th, cx - hw, y0 + th], D(g0, -0.22)); poly(ctx, [cx + hw, y0, cx, y0 + hh, cx, y0 + hh + th, cx + hw, y0 + th], D(g0, -0.38));
